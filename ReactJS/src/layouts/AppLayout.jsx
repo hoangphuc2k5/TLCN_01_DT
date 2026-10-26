@@ -370,7 +370,10 @@ const AppLayout = () => {
   const isDashboard = location.pathname === '/dashboard';
   const items = useMemo(() => dashboardMenuByRole(user?.role, user), [user]);
   const selectableItems = useMemo(() => items.flatMap((item) => item.children || [item]), [items]);
-  const selectedItem = selectableItems.find((item) => location.pathname.startsWith(item.key));
+  const selectedItem = selectableItems
+    .filter((item) => item.key !== '/dashboard')
+    .sort((a, b) => b.key.length - a.key.length)
+    .find((item) => location.pathname === item.key || location.pathname.startsWith(`${item.key}/`));
   const selected = selectedItem?.key || '/dashboard';
   const selectedGroup = items.find((item) => item.children?.some((child) => child.key === selected));
   const defaultOpenGroup = selectedGroup?.key || items.find((item) => item.children)?.key;

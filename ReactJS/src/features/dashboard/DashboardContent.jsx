@@ -1,4 +1,5 @@
 import { ROLES } from '../../constants/roles';
+import { canVisit } from '../../utils/permissions';
 import {
   AppstoreOutlined,
   AuditOutlined,
@@ -138,7 +139,7 @@ const metricValue = (metric, stats, analytics) => {
   return readStat(stats, metric[0]);
 };
 
-const DashboardContent = ({ data, role, analytics = {}, activities = [], navigate }) => {
+const DashboardContent = ({ data, role, user, analytics = {}, activities = [], navigate }) => {
   const config = roleContent[role];
   const stats = data?.stats || [];
   if (!config) return <div className="role-dashboard-empty"><h1>Tổng quan</h1><p>Chưa có dữ liệu dashboard cho vai trò này.</p></div>;
@@ -222,6 +223,17 @@ const DashboardContent = ({ data, role, analytics = {}, activities = [], navigat
     ))}</dl>;
   };
 
+  const renderGradeSummary = () => {
+    const grades = analytics.grades;
+    return <div>
+      <dl className="dashboard-stat-list">
+        <div className="dashboard-stat-row"><dt>Điểm trung bình</dt><dd>{formatNumber(grades.average)}</dd></div>
+        <div className="dashboard-stat-row"><dt>Bảng điểm đã có điểm</dt><dd>{formatNumber(grades.scoredCount)} / {formatNumber(grades.sheetCount)}</dd></div>
+        {(grades.distribution || []).map((item) => <div className="dashboard-stat-row" key={item.label}><dt>{item.label}</dt><dd>{formatNumber(item.value)}</dd></div>)}
+      </dl>
+    </div>;
+  };
+
   const gradeRows = (data?.grades || []).slice(0, 5).map((grade) => ({
     student: grade.studentId?.name || '', subject: grade.subjectId?.name || 'Môn học', semester: grade.semester ? `Học kỳ ${grade.semester}` : '—',
     average: grade.average ?? null,
@@ -242,15 +254,16 @@ const DashboardContent = ({ data, role, analytics = {}, activities = [], navigat
 
   const highlights = config.highlights?.map(([key, label, detail, source]) => {
     const value = source === 'attendance' ? analytics.attendance?.attendanceRate : source === 'assignments' ? analytics.assignments?.[key] : readStat(stats, key);
-    return { label, detail, value };
-  }).filter((item) => item.value != null) || [];
+    const path = { pendingLeave: '/leave', unpaid: '/fees', overdue: '/fees', facilities: '/facilities' }[key];
+    return { label, detail, value, path };
+  }).filter((item) => item.value != null && (!item.path || canVisit(user, item.path))) || [];
   const invoices = [ROLES.STUDENT, ROLES.PARENT].includes(role) ? data?.invoices || [] : [];
   const invoiceHighlights = invoices.slice(0, 3).map((invoice) => ({
     label: invoice.title || 'Khoản thu học phí', detail: invoice.dueDate ? `Hạn ${new Date(invoice.dueDate).toLocaleDateString('vi-VN')}` : statusText(invoice.status),
-    value: formatMoney(invoice.amount), overdue: invoice.status === 'OVERDUE' || invoice.status === 'UNPAID',
-  }));
+    value: formatMoney(invoice.amount), overdue: invoice.status === 'OVERDUE' || invoice.status === 'UNPAID', path: '/fees',
+  })).filter((item) => canVisit(user, item.path));
   const rightItems = invoiceHighlights.length ? invoiceHighlights : highlights;
-  const quickLinks = config.quickLinks.filter(([, path]) => path && path !== '/dashboard');
+  const quickLinks = config.quickLinks.filter(([, path]) => path && path !== '/dashboard' && canVisit(user, path));
   const secondaryRoute = {
     [ROLES.SUPER_ADMIN]: '/audit-logs',
     [ROLES.CLUSTER_ADMIN]: '/fees',
@@ -263,6 +276,12 @@ const DashboardContent = ({ data, role, analytics = {}, activities = [], navigat
     [ROLES.STUDENT]: '/fees',
     [ROLES.PARENT]: '/fees',
   }[role] || '/dashboard';
+  const supplementalPanels = [
+    [analytics.attendance && config.primary !== 'attendance', 'Thống kê chuyên cần', renderAttendance],
+    [analytics.fees && config.primary !== 'fees', 'Thống kê học phí', renderFees],
+    [analytics.grades, 'Thống kê học tập', renderGradeSummary],
+    [analytics.assignments && config.primary !== 'assignments', 'Thống kê bài tập', renderAssignments],
+  ].filter(([available]) => available);
 
   return (
     <main className="role-dashboard">
@@ -294,10 +313,10 @@ const DashboardContent = ({ data, role, analytics = {}, activities = [], navigat
             <p className="dashboard-panel-caption">Số liệu theo phạm vi và quyền của tài khoản đang đăng nhập.</p>
           </article>
           <article className="dashboard-panel dashboard-secondary-panel">
-            <div className="dashboard-panel-heading"><h2>{config.secondaryTitle}</h2><button type="button" onClick={() => navigate(secondaryRoute)}>Xem tất cả <RightOutlined aria-hidden="true" /></button></div>
+            <div className="dashboard-panel-heading"><h2>{config.secondaryTitle}</h2>{canVisit(user, secondaryRoute) && <button type="button" onClick={() => navigate(secondaryRoute)}>Xem tất cả <RightOutlined aria-hidden="true" /></button>}</div>
             <div className="dashboard-highlight-list">
               {rightItems.length ? rightItems.map((item, index) => (
-                <button className="dashboard-highlight" key={`${item.label}-${index}`} type="button" onClick={() => navigate(secondaryRoute)}>
+                <button className="dashboard-highlight" key={`${item.label}-${index}`} type="button" disabled={!canVisit(user, item.path || secondaryRoute)} onClick={() => navigate(item.path || secondaryRoute)}>
                   <img src={priorityDot} alt="" /><span className="dashboard-highlight-copy"><strong>{item.label}</strong><small>{item.detail}</small></span><b className={item.overdue ? 'is-priority' : ''}>{typeof item.value === 'string' ? item.value : formatNumber(item.value)}</b>
                 </button>
               )) : <EmptyState>Không có mục cần theo dõi.</EmptyState>}
@@ -306,13 +325,17 @@ const DashboardContent = ({ data, role, analytics = {}, activities = [], navigat
         </section>
       )}
 
-      <section className="dashboard-panel dashboard-shortcuts">
+      {supplementalPanels.length > 0 && <section className="dashboard-panel-grid" aria-label="Thống kê bổ sung">
+        {supplementalPanels.map(([, title, render]) => <article className="dashboard-panel" key={title}><h2>{title}</h2>{render()}</article>)}
+      </section>}
+
+      {quickLinks.length > 0 && <section className="dashboard-panel dashboard-shortcuts">
         <h2>Truy cập nhanh</h2><p>Lối tắt theo nghiệp vụ của vai trò</p>
         <div className="dashboard-shortcut-list">{quickLinks.map(([label, path]) => (
           <button key={`${label}-${path}`} type="button" onClick={() => navigate(path)}><img src={quickLinkDot} alt="" /><span>{label}</span></button>
         ))}</div>
         <small>Số liệu trong các khu vực trên được tải từ API theo tài khoản hiện tại.</small>
-      </section>
+      </section>}
     </main>
   );
 };
