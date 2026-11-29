@@ -1,5 +1,7 @@
 # Luồng VNPay theo KeyhubStore
 
+> Hướng dẫn cấu hình merchant toàn hệ thống trong tài liệu này đã cũ. Cấu hình hiện hành được lưu theo từng trường; xem [hướng dẫn cấu hình VNPay theo trường](phase2-vnpay-per-school.md).
+
 > Trạng thái: đã hoàn tác trên nhánh `feat/vnpay-new-sandbox-terminal` theo yêu cầu khôi phục luồng Return frontend. Tài liệu này được giữ lại để đối chiếu lịch sử triển khai.
 
 Ngày thực hiện: 13/09/2026. Nhánh tính năng: `feat/vnpay-keyhub-flow`; nhánh tích hợp: `integration/phase3`.

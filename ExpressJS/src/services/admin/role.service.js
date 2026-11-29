@@ -233,7 +233,7 @@ function createRoleService(dependencies) {
           : [ROLES.STUDENT, ROLES.PARENT].includes(code)
           ? (code === ROLES.PARENT ? ['PAY_ONLINE', 'REQUEST_APPOINTMENTS', 'SUBMIT_SURVEYS'] : ['PAY_ONLINE'])
           : [ROLES.SCHOOL_ADMIN, ROLES.ACADEMIC_AFFAIRS, ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(code)
-            ? ['MANAGE_APPOINTMENTS', 'MANAGE_REWARDS', ...([ROLES.SCHOOL_ADMIN, ROLES.ACADEMIC_AFFAIRS].includes(code) ? ['MANAGE_ADMISSIONS', 'MANAGE_DOCUMENTS'] : []), ...(code === ROLES.SCHOOL_ADMIN ? ['MANAGE_FACILITIES', 'VIEW_MONITORING'] : [])] : [];
+            ? ['MANAGE_APPOINTMENTS', 'MANAGE_REWARDS', ...([ROLES.SCHOOL_ADMIN, ROLES.ACADEMIC_AFFAIRS].includes(code) ? ['MANAGE_ADMISSIONS', 'MANAGE_DOCUMENTS'] : []), ...(code === ROLES.SCHOOL_ADMIN ? ['MANAGE_FACILITIES', 'VIEW_MONITORING', 'MANAGE_PAYMENT_SETTINGS'] : [])] : [];
         if (newBaseline.length) {
           const next = mergePermissionEntries([
             ...(existing.permissions || []),
