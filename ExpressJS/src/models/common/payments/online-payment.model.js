@@ -7,6 +7,7 @@ const onlinePaymentSchema = new mongoose.Schema(
     studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     amount: { type: Number, required: true, min: 1 },
     provider: { type: String, enum: ['MOCK', 'MOMO', 'VNPAY'], required: true },
+    providerConfigId: { type: mongoose.Schema.Types.ObjectId, ref: 'SchoolPaymentSettings', default: null },
     providerOrderId: { type: String, required: true, trim: true },
     requestKey: { type: String },
     status: { type: String, enum: ['PENDING', 'PAID', 'FAILED', 'CANCELLED'], default: 'PENDING' },

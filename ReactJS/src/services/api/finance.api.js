@@ -23,3 +23,9 @@ export const getOnlinePaymentsApi = (params) => axios.get('/v1/api/online-paymen
 export const getOnlinePaymentApi = (id) => axios.get(`/v1/api/online-payments/${id}`);
 
 export const verifyVnpayReturnApi = query => axios.get(`/v1/api/online-payments/vnpay/return${query}`);
+
+export const getVnpaySchoolSettingsApi = () => axios.get('/v1/api/school-payment-settings/vnpay');
+
+export const saveVnpaySchoolSettingsApi = data => axios.put('/v1/api/school-payment-settings/vnpay', data);
+
+export const disableVnpaySchoolSettingsApi = () => axios.delete('/v1/api/school-payment-settings/vnpay');

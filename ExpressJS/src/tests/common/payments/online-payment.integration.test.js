@@ -8,8 +8,7 @@ const { MongoMemoryReplSet } = require('mongodb-memory-server');
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'online-payment-test-secret';
 process.env.PAYMENT_MOCK_SECRET = 'online-payment-mock-secret';
-process.env.VNPAY_TMN_CODE = 'TESTCODE';
-process.env.VNPAY_HASH_SECRET = 'isolated-vnpay-secret';
+process.env.PAYMENT_CONFIG_ENCRYPTION_KEY = 'a'.repeat(64);
 process.env.VNPAY_RETURN_URL = 'http://localhost:5173/payments/vnpay-return';
 process.env.VNPAY_URL = 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html';
 
@@ -25,20 +24,22 @@ const FeeInvoice = require("../../../models/finance/fee-invoice.model");
 const Payment = require("../../../models/finance/payment.model");
 const { canonical } = require("../../../config/container").services["payment-gateway"];
 const OnlinePayment = require("../../../models/common/payments/online-payment.model");
+const TEST_VNPAY_SECRET = 'isolated-vnpay-secret';
 
 // Independently encode callbacks instead of reusing the adapter under test.
-const signedVnpay = payload => {
+const signedVnpay = (payload, secret = TEST_VNPAY_SECRET) => {
   const query = Object.keys(payload).filter(k => k.startsWith('vnp_') && k !== 'vnp_SecureHash').sort()
     .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(payload[k]).replace(/%20/g, '+')}`).join('&');
-  return { ...payload, vnp_SecureHash: crypto.createHmac('sha512', process.env.VNPAY_HASH_SECRET).update(query).digest('hex') };
+  return { ...payload, vnp_SecureHash: crypto.createHmac('sha512', secret).update(query).digest('hex') };
 };
-const vnpCallback = row => ({ vnp_TmnCode: 'TESTCODE', vnp_TxnRef: row.providerOrderId,
+const vnpCallback = (row, merchantCode = 'TESTCODE') => ({ vnp_TmnCode: merchantCode, vnp_TxnRef: row.providerOrderId,
   vnp_Amount: String(row.amount * 100), vnp_ResponseCode: '00', vnp_TransactionStatus: '00', vnp_TransactionNo: '12345678' });
 const vnpCall = async (payload, endpoint = 'ipn') => {
   const res = await fetch(`${origin}/v1/api/online-payments/vnpay/${endpoint}?${new URLSearchParams(payload)}`);
   return { httpStatus: res.status, ...await res.json() };
 };
 const newVnpay = async () => {
+  await request('PUT', '/school-payment-settings/vnpay', admin, { merchantCode: 'TESTCODE', hashSecret: TEST_VNPAY_SECRET });
   const bill = await FeeInvoice.create({ schoolId: school._id, studentId: student._id, academicYearId: year._id, title: 'VNPay test', amount: 100000, dueDate: new Date() });
   const result = await request('POST', '/online-payments', student, { invoiceId: bill._id, provider: 'VNPAY', returnUrl: 'https://untrusted.invalid' });
   assert.equal(result.status, 201);
@@ -70,6 +71,12 @@ before(async () => {
   server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
+  const settings = await request('PUT', '/school-payment-settings/vnpay', admin, {
+    merchantCode: 'TESTCODE', hashSecret: TEST_VNPAY_SECRET,
+  });
+  assert.equal(settings.status, 200);
+  assert.equal(settings.data.secretConfigured, true);
+  assert.equal(JSON.stringify(settings).includes(TEST_VNPAY_SECRET), false);
 });
 
 after(async () => {
@@ -106,6 +113,58 @@ test('parent can pay a child invoice but cannot access another student invoice',
   const otherInvoice = await FeeInvoice.create({ schoolId: school._id, studentId: other._id, academicYearId: year._id, title: 'Other', amount: 100, dueDate: new Date(Date.now() + 86400000) });
   const denied = await request('POST', '/online-payments', parent, { invoiceId: otherInvoice._id, provider: 'MOCK' });
   assert.equal(denied.status, 404);
+});
+
+test('VNPay configuration is school scoped, rejects missing setup, and verifies each merchant secret', async () => {
+  const unsupportedSchool = await School.create({ name: 'No VNPay School', code: 'NVP', subdomain: 'no-vnpay' });
+  const unsupportedYear = await Year.create({ schoolId: unsupportedSchool._id, name: '2026', startDate: '2026-08-01', endDate: '2027-06-30' });
+  const unsupportedStudent = await User.create({ name: 'no-vnpay-student', email: 'no-vnpay@online.invalid', role: 'STUDENT', schoolId: unsupportedSchool._id });
+  const unsupportedInvoice = await FeeInvoice.create({ schoolId: unsupportedSchool._id, studentId: unsupportedStudent._id, academicYearId: unsupportedYear._id, title: 'No gateway', amount: 100000, dueDate: new Date() });
+  const unsupported = await request('POST', '/online-payments', unsupportedStudent, { invoiceId: unsupportedInvoice._id, provider: 'VNPAY' });
+  assert.equal(unsupported.status, 503);
+  assert.match(unsupported.EM, /Trường chưa hỗ trợ thanh toán VNPay/);
+
+  const secondSchool = await School.create({ name: 'Second VNPay School', code: 'SVP', subdomain: 'second-vnpay' });
+  const secondYear = await Year.create({ schoolId: secondSchool._id, name: '2026', startDate: '2026-08-01', endDate: '2027-06-30' });
+  const secondAdmin = await User.create({ name: 'second-admin', email: 'second-admin@online.invalid', role: 'SCHOOL_ADMIN', schoolId: secondSchool._id });
+  const secondStudent = await User.create({ name: 'second-student', email: 'second-student@online.invalid', role: 'STUDENT', schoolId: secondSchool._id });
+  const secondInvoice = await FeeInvoice.create({ schoolId: secondSchool._id, studentId: secondStudent._id, academicYearId: secondYear._id, title: 'Second school tuition', amount: 90000, dueDate: new Date() });
+  const forbiddenSettings = await request('GET', '/school-payment-settings/vnpay', student);
+  assert.equal(forbiddenSettings.status, 403);
+
+  const secondSecret = 'second-school-vnpay-secret';
+  const duplicateMerchant = await request('PUT', '/school-payment-settings/vnpay', secondAdmin, {
+    merchantCode: 'TESTCODE', hashSecret: secondSecret,
+  });
+  assert.equal(duplicateMerchant.status, 409);
+  const configured = await request('PUT', '/school-payment-settings/vnpay', secondAdmin, { merchantCode: 'SECOND01', hashSecret: secondSecret });
+  assert.equal(configured.status, 200);
+  const secondCheckout = await request('POST', '/online-payments', secondStudent, { invoiceId: secondInvoice._id, provider: 'VNPAY' });
+  assert.equal(secondCheckout.status, 201);
+  const checkoutParams = Object.fromEntries(new URL(secondCheckout.data.checkoutUrl).searchParams);
+  assert.equal(checkoutParams.vnp_TmnCode, 'SECOND01');
+
+  const callback = vnpCallback(secondCheckout.data, 'SECOND01');
+  assert.equal((await vnpCall(signedVnpay(callback))).RspCode, '97');
+  assert.equal((await vnpCall(signedVnpay(callback, secondSecret))).RspCode, '00');
+  assert.equal((await FeeInvoice.findById(secondInvoice._id)).paidAmount, 90000);
+  assert.equal(await Payment.countDocuments({ schoolId: secondSchool._id }), 1);
+
+  const disabled = await request('DELETE', '/school-payment-settings/vnpay', secondAdmin);
+  assert.equal(disabled.status, 200);
+  assert.equal(disabled.data.enabled, false);
+  const afterDisableInvoice = await FeeInvoice.create({ schoolId: secondSchool._id, studentId: secondStudent._id, academicYearId: secondYear._id, title: 'After disable', amount: 5000, dueDate: new Date() });
+  const afterDisable = await request('POST', '/online-payments', secondStudent, { invoiceId: afterDisableInvoice._id, provider: 'VNPAY' });
+  assert.equal(afterDisable.status, 503);
+});
+
+test('credential rotation preserves callback verification for an existing checkout', async () => {
+  const row = await newVnpay();
+  const nextSettings = await request('PUT', '/school-payment-settings/vnpay', admin, {
+    merchantCode: 'TESTNEXT', hashSecret: 'rotated-vnpay-secret',
+  });
+  assert.equal(nextSettings.status, 200);
+  assert.equal((await vnpCall(signedVnpay(vnpCallback(row)))).RspCode, '00');
 });
 
 
@@ -181,11 +240,12 @@ test('VNPay rolls back settlement if invoice has already been collected', async 
 
 test('VNPay requires configuration and rejects fractional VND', async () => {
   const gateway = require("../../../config/container").services["vnpay-gateway"];
-  await assert.rejects(gateway.createPayment({ orderId: 'test', amount: 1.1 }), { statusCode: 400 });
+  const config = { merchantCode: 'TESTCODE', hashSecret: TEST_VNPAY_SECRET };
+  await assert.rejects(gateway.createPayment({ orderId: 'test', amount: 1.1, config }), { statusCode: 400 });
   const original = process.env.VNPAY_RETURN_URL;
   try {
     delete process.env.VNPAY_RETURN_URL;
-    await assert.rejects(gateway.createPayment({ orderId: 'test', amount: 10000 }), { statusCode: 503 });
+    await assert.rejects(gateway.createPayment({ orderId: 'test', amount: 10000, config }), { statusCode: 503 });
   } finally { process.env.VNPAY_RETURN_URL = original; }
 });
 

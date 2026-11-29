@@ -55,7 +55,18 @@ test('unsigned VNPay return cannot display a successful payment', async ({ page 
   const token = await page.evaluate(() => localStorage.getItem('access_token'));
   await page.goto('/payments/vnpay-return?vnp_ResponseCode=00&vnp_TxnRef=fake');
   await expect(page.getByRole('button', { name: 'Kiểm tra lại' })).toBeVisible();
-  await expect(page.getByText('Chữ ký VNPay không hợp lệ', { exact: true })).toBeVisible();
+  await expect(page.getByText('Không tìm thấy giao dịch', { exact: true })).toBeVisible();
   await expect(page.getByText('Đã ghi nhận thanh toán', { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('access_token'))).toBe(token);
+});
+
+test('school principal configures and disables the school merchant', async ({ page }) => {
+  await login(page, 'admin0');
+  await page.goto('/fees');
+  await expect(page.getByText('Merchant hiện tại: TESTCODE', { exact: true })).toBeVisible();
+  await page.getByLabel('Mã merchant VNPay (TMN Code)').fill('UITEST01');
+  await page.getByLabel('Secret VNPay').fill('ui-test-vnpay-secret');
+  await page.getByRole('button', { name: 'Lưu và bật VNPay' }).click();
+  await expect(page.getByText('Merchant hiện tại: UITEST01', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Secret VNPay')).toHaveValue('');
 });
