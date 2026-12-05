@@ -1,5 +1,7 @@
 # VNPay sandbox — terminal mới và khôi phục luồng Return cũ
 
+> Hướng dẫn cấu hình merchant toàn hệ thống trong tài liệu này đã cũ. Cấu hình hiện hành được lưu theo từng trường; xem [hướng dẫn cấu hình VNPay theo trường](phase2-vnpay-per-school.md).
+
 Ngày thực hiện: 13/09/2026. Nhánh tính năng: `feat/vnpay-new-sandbox-terminal`; nhánh tích hợp: `integration/phase3`.
 
 ## Thay đổi
