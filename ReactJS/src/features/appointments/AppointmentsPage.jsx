@@ -29,8 +29,8 @@ const statusColor = {
 const AppointmentsPage = () => {
   const { user } = useSelector((s) => s.auth);
   const isParent = user?.role === ROLES.PARENT;
-  const canManage = can(user, 'appointments', 'update');
-  const canRequest = can(user, 'appointments', 'create');
+  const canManage = !isParent && can(user, 'appointments', 'update');
+  const canRequest = isParent && can(user, 'appointments', 'create');
   const canSurvey = can(user, 'surveys', 'create');
   const [rows, setRows] = useState([]);
   const [teachers, setTeachers] = useState([]);

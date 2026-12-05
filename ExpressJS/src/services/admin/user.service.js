@@ -7,7 +7,7 @@ function createUserService(dependencies) {
   const { ROLES } = require("../../config/constants/roles.config");
   const { STATUS } = require("../../config/constants/status.config");
   const roleCache = dependencies.services["role-permission-cache"];
-  const { assertCanManageLevel, getActorLevel, canManageLevel } = dependencies.services["role"];
+  const { assertCanManageLevel, getActorLevel, canManageLevel, canManageAccountRole } = dependencies.services["role"];
   const { visibleRole } = dependencies.services["role"];
   const { targetSchool, reference } = dependencies.services["write-scope"];
   const Class = "class";
@@ -61,6 +61,8 @@ function createUserService(dependencies) {
   
   const assertCanManageUser = async (actor, target) => {
     assertScope(actor, target);
+    const role = await roleCache.getRole(target.role);
+    if (!canManageAccountRole(actor, role || { code: target.role })) throw new ApiError(403, 'Nhóm tài khoản ngoài phạm vi quản lý');
     const targetLevel = await roleCache.getRoleLevel(target.role);
     await assertCanManageLevel(actor, targetLevel);
   };
@@ -69,15 +71,9 @@ function createUserService(dependencies) {
     const code = String(roleCode || '')
       .toUpperCase()
       .trim();
-    const role = await persistence.roleFindOne({ code, status: STATUS.ACTIVE });
-    if (role && !visibleRole(actor, role)) throw new ApiError(403, 'Vai trò ngoài phạm vi');
-    if (!role) {
-      // fallback cache / static
-      const cached = await roleCache.getRole(code);
-      if (!cached) throw new ApiError(400, 'Vai trò không tồn tại hoặc đã ngưng');
-      await assertCanManageLevel(actor, cached.level);
-      return cached;
-    }
+    const role = await persistence.roleFindOne({ code, status: STATUS.ACTIVE }) || await roleCache.getRole(code);
+    if (!role) throw new ApiError(400, 'Vai trò không tồn tại hoặc đã ngưng');
+    if (!visibleRole(actor, role) || !canManageAccountRole(actor, role)) throw new ApiError(403, 'Vai trò ngoài phạm vi');
     await assertCanManageLevel(actor, role.level);
     return role;
   };
@@ -100,7 +96,7 @@ function createUserService(dependencies) {
       const actorLevel = await getActorLevel(actor);
       const cache = await roleCache.ensureLoaded();
       const managedCodes = [...cache.values()]
-        .filter((r) => canManageLevel(actor, actorLevel, r.level))
+        .filter((r) => canManageLevel(actor, actorLevel, r.level) && canManageAccountRole(actor, r))
         .map((r) => r.code);
       if (query.role) {
         if (!managedCodes.includes(String(query.role).toUpperCase())) return [];
