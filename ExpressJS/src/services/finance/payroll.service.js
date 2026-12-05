@@ -2,6 +2,7 @@ function createPayrollService(dependencies) {
   const persistence = dependencies.persistence;
   const ApiError = require("../../utils/common/http/api-error.util");
   const User = "user";
+  const roleCache = dependencies.services['role-permission-cache'];
   const { schoolScope, objectId } = dependencies.services["data-scope"];
   const { reference, targetSchool } = dependencies.services["write-scope"];
   
@@ -30,6 +31,10 @@ function createPayrollService(dependencies) {
     if (!record) throw new ApiError(404, 'Khong tim thay bang luong');
     const next = String(status || '').toUpperCase();
     if (!['APPROVED', 'PAID'].includes(next)) throw new ApiError(400, 'status khong hop le');
+    const action = next === 'APPROVED' ? 'execute' : 'update';
+    if (!(await roleCache.canAccess(actor.role, 'payroll', action))) {
+      throw new ApiError(403, 'Không có quyền cập nhật trạng thái bảng lương');
+    }
     if (next === 'APPROVED' && record.status !== 'DRAFT') throw new ApiError(409, 'Chi duyet bang luong nhap');
     if (next === 'APPROVED' && String(record.createdBy) === String(actor._id)) throw new ApiError(403, 'Người lập bảng lương không được tự duyệt');
     if (next === 'PAID' && record.status !== 'APPROVED') throw new ApiError(409, 'Bang luong phai duoc duyet truoc');

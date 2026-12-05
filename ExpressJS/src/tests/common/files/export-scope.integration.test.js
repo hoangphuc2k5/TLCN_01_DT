@@ -86,8 +86,8 @@ const rows = async (type, actor, query) => {
 const codes = records => [...new Set(records.map(r => r.MaHS))].sort();
 
 for (const type of ['grades', 'fees', 'attendance']) {
-  test(`${type}: JSON list enforces personal and cluster scope too`, async () => {
-    for (const [actor, expected] of [[students[0], ['ST0']], [actors.parent, ['ST0', 'ST2']], [actors.cluster, ['ST0', 'ST1', 'ST2', 'ST3']]]) {
+  test(`${type}: JSON list enforces personal scope`, async () => {
+    for (const [actor, expected] of [[students[0], ['ST0']], [actors.parent, ['ST0', 'ST2']]]) {
       const response = await fetch(`${origin}/v1/api/${type}`, { headers: { Authorization: `Bearer ${jwt.sign({ _id: actor._id }, process.env.JWT_SECRET)}` } });
       assert.equal(response.status, 200);
       const data = (await response.json()).data;
@@ -100,7 +100,11 @@ for (const type of ['grades', 'fees', 'attendance']) {
   test(`${type}: school admin and custom reader remain school scoped`, async () => {
     for (const actor of [actors.school, actors.reader]) assert.deepEqual(codes(await rows(type, actor)), ['ST0', 'ST1', 'ST2']);
   });
-  test(`${type}: cluster excludes foreign cluster`, async () => assert.deepEqual(codes(await rows(type, actors.cluster)), ['ST0', 'ST1', 'ST2', 'ST3']));
+  test(`${type}: cluster aggregate access does not grant individual records`, async () => {
+    assert.equal((await request(type, actors.cluster)).status, 403);
+    const response = await fetch(`${origin}/v1/api/${type}`, { headers: { Authorization: `Bearer ${jwt.sign({ _id: actors.cluster._id }, process.env.JWT_SECRET)}` } });
+    assert.equal(response.status, 403);
+  });
   test(`${type}: super admin may export all schools`, async () => assert.equal(codes(await rows(type, actors.global)).length, 5));
   test(`${type}: query cannot override tenant or parent scope`, async () => {
     assert.deepEqual(await rows(type, actors.school, `?schoolId=${schools[2]._id}`), []);

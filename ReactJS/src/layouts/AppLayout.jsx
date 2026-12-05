@@ -117,6 +117,15 @@ const dashboardMenuByRole = (role, user) => {
   for (const item of legacyItems) {
     if (!entries.has(item.key)) entries.set(item.key, item.label?.props?.children || item.key);
   }
+  if (role === ROLES.SUPER_ADMIN) {
+    const platformPaths = new Set([
+      ...sourceGroups.flatMap(([, items]) => items.map(([, path]) => path)),
+      '/subscriptions', '/templates', '/monitoring', '/jobs',
+    ]);
+    for (const path of entries.keys()) {
+      if (!platformPaths.has(path)) entries.delete(path);
+    }
+  }
 
   const groupLabels = ['TỔ CHỨC', 'NGƯỜI DÙNG & QUYỀN', 'HỌC VỤ', 'VẬN HÀNH', 'TÀI KHOẢN'];
   const groupedEntries = new Map(groupLabels.map((label) => [label, []]));

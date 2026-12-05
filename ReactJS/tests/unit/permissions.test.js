@@ -33,6 +33,7 @@ test('student and parent retain personal pages but not management routes', () =>
   for (const role of ['STUDENT', 'PARENT']) {
     const user = { role, permissionEntries: [{ resource: 'own_data', actions: ['view'] }] };
     for (const page of ['grades', 'fees', 'attendance', 'conduct']) assert.equal(canVisit(user, '/' + page), true);
+    assert.equal(canVisit(user, '/appointments'), false);
     assert.equal(canVisit(user, '/users'), false);
     assert.equal(can(user, 'fees', 'create'), false);
   }
@@ -54,5 +55,9 @@ test('teacher export requires module view and personal export requires own_data'
   const reports = [{ resource: 'reports', actions: ['view'] }];
   assert.equal(canExport({ role: 'SUBJECT_TEACHER', permissionEntries: reports }, 'fees'), false);
   assert.equal(canExport({ role: 'PARENT', permissionEntries: reports }, 'grades'), false);
+  assert.equal(canExport({ role: 'ACCOUNTANT', permissionEntries: reports }, 'grades'), false);
+  assert.equal(canExport({ role: 'CLUSTER_ADMIN', permissionEntries: reports }, 'fees'), false);
+  assert.equal(canVisit({ role: 'ACCOUNTANT', permissionEntries: [{ resource: 'fees', actions: ['view'] }] }, '/payroll'), false);
+  assert.equal(canVisit({ role: 'SUBJECT_TEACHER', permissionEntries: [{ resource: 'facilities', actions: ['view'] }] }, '/equipment-maintenance'), false);
   assert.equal(canExport(reader, 'unknown'), false);
 });

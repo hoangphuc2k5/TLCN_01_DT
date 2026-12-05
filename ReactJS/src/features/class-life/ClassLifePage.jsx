@@ -7,7 +7,7 @@ import {
   getClassesApi,
   getParentMeetingsApi,
   publishClassActivityApi,} from '../../services/api.service';
-import { can } from '../../utils/permissions';
+import { can, sameId } from '../../utils/permissions';
 import dayjs from 'dayjs';
 import ClassLifeDialogs from './ClassLifeDialogs';
 
@@ -21,6 +21,7 @@ export default function ClassLifePage() {
   const { user } = useSelector((s) => s.auth);
   const manage = can(user, 'class_activities', 'execute');
   const parent = user?.role === 'PARENT';
+  const homeroomTeacherId = user?.role === 'HOMEROOM_TEACHER' ? user._id : null;
 
   const [activities, setActivities] = useState([]);
   const [meetings, setMeetings] = useState([]);
@@ -43,12 +44,15 @@ export default function ClassLifePage() {
     (async () => {
       if (manage) {
         const [c, y] = await Promise.all([getClassesApi(), getAcademicYearsApi()]);
-        setClasses(c?.data || []);
+        const available = c?.data || [];
+        setClasses(homeroomTeacherId
+          ? available.filter(row => sameId(row.homeroomTeacherId, homeroomTeacherId))
+          : available);
         setYears(y?.data || []);
       }
       await load();
     })();
-  }, [load, manage]);
+  }, [load, manage, homeroomTeacherId]);
 
   const activityColumns = [
     { title: 'Tiêu đề hoạt động', dataIndex: 'title' },
