@@ -23,8 +23,6 @@ if (!Number.isInteger(fixturePort) || fixturePort < 1024 || fixturePort > 65535)
 }
 
 Object.assign(process.env, {
-  VNPAY_TMN_CODE: useConfiguredVnpay ? process.env.VNPAY_TMN_CODE : 'TESTCODE',
-  VNPAY_HASH_SECRET: useConfiguredVnpay ? process.env.VNPAY_HASH_SECRET : 'isolated-vnpay-fixture-secret',
   VNPAY_URL: useConfiguredVnpay
     ? (process.env.VNPAY_URL || 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html')
     : 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
@@ -32,6 +30,7 @@ Object.assign(process.env, {
     ? (process.env.E2E_VNPAY_RETURN_URL || process.env.PHASE0_VNPAY_RETURN_URL || 'http://127.0.0.1:5177/payments/vnpay-return')
     : 'http://127.0.0.1:5175/payments/vnpay-return',
   NODE_ENV: 'test', JWT_SECRET: 'e2e-local-fixture-secret', AUTH_MFA_ENCRYPTION_KEY: 'ab'.repeat(32),
+  PAYMENT_CONFIG_ENCRYPTION_KEY: 'cd'.repeat(32),
   ALLOW_PASSWORD_LOGIN: 'true', AUTH_GMAIL_ONLY: 'false',
   GOOGLE_CLIENT_ID: '', GMAIL_USER: '', GMAIL_APP_PASSWORD: '',
   FILE_STORAGE_DRIVER: 'local', FILE_MAX_BYTES: '10485760', FILE_DEFAULT_QUOTA_BYTES: '5368709120',
@@ -76,6 +75,9 @@ async function start() {
     await Role.create({ code: `QA_LOCAL_${i}`, name: `QA Local Role ${i}`, level: 35, schoolId: school._id, permissions: [{ resource: 'grades', actions: ['view'] }] });
     const year = await Year.create({ schoolId: school._id, name: '2026-2027', startDate: '2026-08-01', endDate: '2027-06-01' });
     const cls = await Class.create({ schoolId: school._id, academicYearId: year._id, name: `QA Class ${i}`, gradeLevel: 10 });
+    const transferClass = i === 0
+      ? await Class.create({ schoolId: school._id, academicYearId: year._id, name: 'QA Transfer Class 0', gradeLevel: 10 })
+      : null;
     const subject = await Subject.create({ schoolId: school._id, name: 'QA Math', code: 'MATH' });
     const user = (name, role, extra = {}) => User.create({ name: `${name} ${i}`, email: `${name}${i}@test.invalid`, password, role, schoolId: school._id, clusterId: cluster._id, ...extra });
     const teacher = await user('teacher', 'SUBJECT_TEACHER');
@@ -85,11 +87,23 @@ async function start() {
     await user('security', 'SUBJECT_TEACHER');
     const student = await user('student', 'STUDENT', { classId: cls._id, code: `QA-ST${i}` });
     const peer = await user('peer', 'STUDENT', { classId: cls._id, code: `QA-PEER${i}` });
+    const transferStudent = transferClass
+      ? await user('transfer', 'STUDENT', { classId: transferClass._id, code: 'QA-TR0' })
+      : null;
     await user('parent', 'PARENT', { parentOf: [student._id] });
     await user('reader', 'QA_READER');
     await user('creator', 'QA_CREATOR');
     const librarian = await user('librarian', 'LIBRARIAN');
     const admin = await user('admin', 'SCHOOL_ADMIN');
+    if (i === 0) {
+      await require('../src/config/container').services['school-payment-settings'].saveVnpaySettings(
+        { _id: admin._id, role: admin.role, schoolId: school._id },
+        {
+          merchantCode: useConfiguredVnpay ? process.env.VNPAY_TMN_CODE : 'TESTCODE',
+          hashSecret: useConfiguredVnpay ? process.env.VNPAY_HASH_SECRET : 'isolated-vnpay-fixture-secret',
+        }
+      );
+    }
     await require("../src/models/admin/job.model").create({ schoolId: school._id, kind: 'NOTIFICATION_EMAIL', resourceId: new mongoose.Types.ObjectId(), label: `QA Job ${i}`, status: 'FAILED', attempts: 2, maxAttempts: 2, totalAttempts: 2, lastError: 'SMTP_UNCONFIGURED' });
     await Assignment.create({ schoolId: school._id, teacherId: teacher._id, classId: cls._id, subjectId: subject._id, academicYearId: year._id });
     await require("../src/models/common/academics/homework.model").create({ schoolId: school._id, classId: cls._id, subjectId: subject._id, academicYearId: year._id, teacherId: teacher._id, title: `QA Homework ${i}`, instructions: 'Submit a short solution.', availableFrom: '2026-08-15T00:00:00.000Z', dueAt: '2027-01-15T23:59:00.000Z', maxScore: 10, status: 'PUBLISHED' });
@@ -98,7 +112,7 @@ async function start() {
     await require("../src/models/teacher/parent-meeting.model").create({ schoolId: school._id, classId: cls._id, academicYearId: year._id, organizerId: teacher._id, title: `QA Parent Meeting ${i}`, scheduledAt: '2026-10-01T09:00:00.000Z', meetingUrl: 'https://meet.example.test/qa', agenda: 'Term review', status: 'SCHEDULED' });
     await require("../src/models/common/campus/club.model").create({ schoolId: school._id, name: `QA Science Club ${i}`, description: 'Fixture club', capacity: 20, coordinatorId: admin._id, status: 'OPEN' });
     await require("../src/models/admin/timetable.model").create({ schoolId: school._id, classId: cls._id, academicYearId: year._id, status: 'APPROVED', slots: [{ dayOfWeek: 1, period: 1, teacherId: teacher._id, subjectId: subject._id, room: `QA Room ${i}` }] });
-    for (const pupil of [student, peer]) {
+    for (const pupil of [student, peer, ...(transferStudent ? [transferStudent] : [])]) {
       await require("../src/models/teacher/grade.model").create({ schoolId: school._id, classId: cls._id, subjectId: subject._id, academicYearId: year._id, studentId: pupil._id, teacherId: teacher._id, average: 8 });
       await require("../src/models/finance/fee-invoice.model").create({ schoolId: school._id, studentId: pupil._id, academicYearId: year._id, title: `QA Tuition ${pupil.name}`, amount: 100, dueDate: '2027-01-01' });
     }
