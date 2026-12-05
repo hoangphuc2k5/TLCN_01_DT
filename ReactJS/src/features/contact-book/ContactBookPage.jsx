@@ -20,7 +20,8 @@ const PERIOD_TYPE_LABELS = {
 
 export default function ContactBookPage() {
   const { user } = useSelector((s) => s.auth);
-  const manage = can(user, 'contact_books', 'execute');
+  const canCreate = can(user, 'contact_books', 'create');
+  const canPublish = can(user, 'contact_books', 'execute');
   const parent = user?.role === 'PARENT';
 
   const [rows, setRows] = useState([]);
@@ -40,14 +41,14 @@ export default function ContactBookPage() {
 
   useEffect(() => {
     (async () => {
-      if (manage) {
+      if (canCreate) {
         const [c, y] = await Promise.all([getClassesApi(), getAcademicYearsApi()]);
         setClasses(c?.data || []);
         setYears(y?.data || []);
       }
       await load();
     })();
-  }, [load, manage]);
+  }, [load, canCreate]);
 
   const handleClassChange = async (classId) => {
     form.setFieldValue('studentId', undefined);
@@ -82,7 +83,7 @@ export default function ContactBookPage() {
       title: 'Thao tác',
       render: (_, r) => (
         <Space>
-          {manage && r.status === 'DRAFT' && (
+          {canPublish && r.status === 'DRAFT' && (
             <Button
               size="small"
               type="primary"
@@ -117,7 +118,7 @@ export default function ContactBookPage() {
     <Card
       title="Sổ liên lạc điện tử định kỳ"
       extra={
-        manage && (
+        canCreate && (
           <Button
             type="primary"
             onClick={() => {

@@ -6,10 +6,10 @@ function createRoleService(dependencies) {
     RESOURCES,
     ACTIONS,
     DEFAULT_ROLE_LEVELS,
-    legacyPermissionsToEntries,
     mergePermissionEntries,
   } = require("../../config/constants/permission-catalog.config");
   const { ROLE_PERMISSIONS } = require("../../config/constants/permissions.config");
+  const { defaultRolePermissions } = require("../../config/constants/default-role-permissions.config");
   const { ROLE_LABELS, ROLES } = require("../../config/constants/roles.config");
   const { STATUS } = require("../../config/constants/status.config");
   const { objectId } = dependencies.services["data-scope"];
@@ -49,6 +49,16 @@ function createRoleService(dependencies) {
   const canManageLevel = (actor, actorLevel, targetLevel) => {
     if (allowsPeerManage(actor)) return actorLevel <= targetLevel;
     return actorLevel < targetLevel;
+  };
+  const canManageAccountRole = (actor, role) => {
+    if (actor.role === ROLES.CLUSTER_ADMIN) {
+      return role.code === ROLES.SCHOOL_ADMIN ||
+        (!role.schoolId && role.clusterId && String(role.clusterId) === String(actor.clusterId));
+    }
+    if (actor.role === ROLES.ACADEMIC_AFFAIRS) {
+      return [ROLES.STUDENT, ROLES.PARENT, ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(role.code);
+    }
+    return true;
   };
   
   const assertCanManageLevel = async (actor, targetLevel) => {
@@ -91,7 +101,7 @@ function createRoleService(dependencies) {
     await roleCache.ensureLoaded();
     const roles = await persistence.rolesFind2({ status: STATUS.ACTIVE }, { level: 1 });
     return roles
-      .filter((r) => visibleRole(actor, r) && canManageLevel(actor, actorLevel, r.level))
+      .filter((r) => visibleRole(actor, r) && canManageLevel(actor, actorLevel, r.level) && canManageAccountRole(actor, r))
       .map(roleCache.normalizeRoleDoc);
   };
   
@@ -213,44 +223,20 @@ function createRoleService(dependencies) {
   };
   
   const seedSystemRoles = async ({ force = false } = {}) => {
-    for (const [code, legacyKeys] of Object.entries(ROLE_PERMISSIONS)) {
+    for (const code of Object.keys(ROLE_PERMISSIONS)) {
+      const permissions = defaultRolePermissions(code);
       const existing = await persistence.existingFindOne({ code });
       if (existing && !force) {
-        // giữ permissions đã chỉnh trên role hệ thống; chỉ đảm bảo metadata
-        let dirty = false;
-        if (!existing.isSystem) {
+        const previous = mergePermissionEntries(existing.permissions);
+        const level = existing.level ?? DEFAULT_ROLE_LEVELS[code];
+        const changed = JSON.stringify(previous) !== JSON.stringify(permissions);
+        if (!existing.isSystem || existing.level !== level || changed) {
           existing.isSystem = true;
-          dirty = true;
+          existing.level = level;
+          if (changed) existing.permissions = permissions;
+          await persistence.seedSystemRolesSave(existing);
         }
-        if (existing.level == null) {
-          existing.level = DEFAULT_ROLE_LEVELS[code] ?? 100;
-          dirty = true;
-        }
-        // Add newly introduced baseline capabilities without overwriting
-        // permissions that an operator may have customized on a system role.
-        const newBaseline = code === ROLES.CLUSTER_ADMIN
-          ? ['MANAGE_DOCUMENTS', 'VIEW_MONITORING']
-          : [ROLES.STUDENT, ROLES.PARENT].includes(code)
-          ? (code === ROLES.PARENT ? ['PAY_ONLINE', 'REQUEST_APPOINTMENTS', 'SUBMIT_SURVEYS'] : ['PAY_ONLINE'])
-          : [ROLES.SCHOOL_ADMIN, ROLES.ACADEMIC_AFFAIRS, ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(code)
-            ? ['MANAGE_APPOINTMENTS', 'MANAGE_REWARDS', ...([ROLES.SCHOOL_ADMIN, ROLES.ACADEMIC_AFFAIRS].includes(code) ? ['MANAGE_ADMISSIONS', 'MANAGE_DOCUMENTS'] : []), ...(code === ROLES.SCHOOL_ADMIN ? ['MANAGE_FACILITIES', 'VIEW_MONITORING'] : [])] : [];
-        if (newBaseline.length) {
-          const next = mergePermissionEntries([
-            ...(existing.permissions || []),
-            ...legacyPermissionsToEntries(newBaseline),
-          ]);
-          if (JSON.stringify(next) !== JSON.stringify(existing.permissions || [])) {
-            existing.permissions = next;
-            dirty = true;
-          }
-        }
-        if (dirty) await persistence.seedSystemRolesSave(existing);
         continue;
-      }
-  
-      const permissions = legacyPermissionsToEntries(legacyKeys);
-      if ([ROLES.SUPER_ADMIN, ROLES.SCHOOL_ADMIN, ROLES.CLUSTER_ADMIN].includes(code)) {
-        permissions.push({ resource: 'roles', actions: ['view', 'create', 'update', 'delete'] });
       }
       await persistence.seedSystemRolesFindOneAndUpdate({ code }, {
           code,
@@ -259,7 +245,7 @@ function createRoleService(dependencies) {
           level: DEFAULT_ROLE_LEVELS[code] ?? 100,
           isSystem: true,
           status: STATUS.ACTIVE,
-          permissions: mergePermissionEntries(permissions),
+          permissions,
         }, { upsert: true, new: true, setDefaultsOnInsert: true });
     }
     roleCache.invalidate();
@@ -277,6 +263,7 @@ function createRoleService(dependencies) {
     getActorLevel,
     assertCanManageLevel,
     canManageLevel,
+    canManageAccountRole,
     allowsPeerManage,
     PEER_MANAGE_ROLES,
     visibleRole,

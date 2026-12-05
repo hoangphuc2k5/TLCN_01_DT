@@ -94,3 +94,26 @@ test('unknown permission cannot authorize even a super admin', async () => {
   const error = await new Promise(resolve => authorizePermissionAction('view', 'UNKNOWN')({ user: { role: 'SUPER_ADMIN' } }, {}, resolve));
   assert.equal(error.statusCode, 403);
 });
+
+test('seeding converges old system grants while preserving custom roles and status', async () => {
+  await Role.create({
+    code: 'ACCOUNTANT',
+    name: 'Kế toán',
+    level: 50,
+    isSystem: true,
+    permissions: [{ resource: 'reports', actions: ['view'] }],
+  });
+  const { seedSystemRoles } = require('../../config/container').services.role;
+  await seedSystemRoles();
+  assert.equal(await cache.canAccess('ACCOUNTANT', 'reports', 'view'), false);
+  assert.equal(await cache.canAccess('ACCOUNTANT', 'payroll', 'create'), true);
+  assert.equal(await cache.canAccess('ACCOUNTANT', 'payroll', 'execute'), false);
+  assert.equal(await cache.canAccess('ACADEMIC_AFFAIRS', 'reports', 'view'), false);
+  assert.equal(await cache.canAccess('ACADEMIC_AFFAIRS', 'grades', 'view'), true);
+  assert.equal(await cache.canAccess('READ_USERS', 'users', 'view'), true);
+  assert.equal(await cache.canAccess('SCHOOL_ADMIN', 'users', 'view'), false);
+  const before = await Role.findOne({ code: 'ACCOUNTANT' }).lean();
+  await seedSystemRoles();
+  const after = await Role.findOne({ code: 'ACCOUNTANT' }).lean();
+  assert.deepEqual(after, before);
+});
