@@ -1,5 +1,7 @@
 # VNPay sandbox — tích hợp và kiểm thử
 
+> **Cấu hình hiện hành:** merchant VNPay được lưu theo từng trường trong trang **Học phí**. Các biến `VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET` bên dưới chỉ dành cho fixture sandbox cô lập; ứng dụng không dùng chúng làm merchant chung. Xem [hướng dẫn cấu hình VNPay theo trường](phase2-vnpay-per-school.md).
+
 Ngày kiểm tra: 09/09/2026. Nhánh tính năng: `feat/phase2-vnpay-sandbox`; nhánh tổng hợp: `integration/phase2`.
 
 ## Thay đổi

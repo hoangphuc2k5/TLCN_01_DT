@@ -23,6 +23,7 @@ require('../../finance/fee.routes').register1(router);
 require('../../finance/payroll.routes').register1(router);
 require('../campus/equipment.routes').register1(router);
 require('../payments/online-payment.routes').register1(router);
+require('../payments/school-payment-settings.routes').register1(router);
 require('../scheduling/appointment.routes').register1(router);
 require('../../teacher/reward.routes').register1(router);
 require('../../admin/admission.routes').register1(router);

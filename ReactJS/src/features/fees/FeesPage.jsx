@@ -17,6 +17,7 @@ import { ROLES } from '../../constants/roles';
 import { can, canExport } from '../../utils/permissions';
 import { enumLabel } from '../../utils/enum-labels';
 import { FeeInvoiceModal, FeePaymentModal, FeeReceiptModal, feeCategoryOptions, feeStatusColor } from './FeeModals';
+import VnpaySchoolSettings from './VnpaySchoolSettings';
 
 const money = value => Number(value || 0).toLocaleString('vi-VN');
 
@@ -61,6 +62,7 @@ const FeesPage = () => {
 
   return (
     <div>
+      {user?.role === ROLES.SCHOOL_ADMIN && <VnpaySchoolSettings />}
       {(canManage || canExport(user, 'fees')) && (
         <Space style={{ marginBottom: 16 }}>
           {canManage && <Button type="primary" onClick={() => {
@@ -166,7 +168,7 @@ const FeesPage = () => {
                             } else {
                               message.error(res?.EM || 'Không tạo được giao dịch');
                             }
-                          } catch { message.error('Không kết nối được cổng thanh toán'); }
+                          } catch (error) { message.error(error?.response?.data?.EM || 'Không kết nối được cổng thanh toán'); }
                           finally { setPayingId(null); }
                         }}
                       >

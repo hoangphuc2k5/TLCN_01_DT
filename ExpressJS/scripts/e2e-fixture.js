@@ -23,8 +23,6 @@ if (!Number.isInteger(fixturePort) || fixturePort < 1024 || fixturePort > 65535)
 }
 
 Object.assign(process.env, {
-  VNPAY_TMN_CODE: useConfiguredVnpay ? process.env.VNPAY_TMN_CODE : 'TESTCODE',
-  VNPAY_HASH_SECRET: useConfiguredVnpay ? process.env.VNPAY_HASH_SECRET : 'isolated-vnpay-fixture-secret',
   VNPAY_URL: useConfiguredVnpay
     ? (process.env.VNPAY_URL || 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html')
     : 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
@@ -32,6 +30,7 @@ Object.assign(process.env, {
     ? (process.env.E2E_VNPAY_RETURN_URL || process.env.PHASE0_VNPAY_RETURN_URL || 'http://127.0.0.1:5177/payments/vnpay-return')
     : 'http://127.0.0.1:5175/payments/vnpay-return',
   NODE_ENV: 'test', JWT_SECRET: 'e2e-local-fixture-secret', AUTH_MFA_ENCRYPTION_KEY: 'ab'.repeat(32),
+  PAYMENT_CONFIG_ENCRYPTION_KEY: 'cd'.repeat(32),
   ALLOW_PASSWORD_LOGIN: 'true', AUTH_GMAIL_ONLY: 'false',
   GOOGLE_CLIENT_ID: '', GMAIL_USER: '', GMAIL_APP_PASSWORD: '',
   FILE_STORAGE_DRIVER: 'local', FILE_MAX_BYTES: '10485760', FILE_DEFAULT_QUOTA_BYTES: '5368709120',
@@ -96,6 +95,15 @@ async function start() {
     await user('creator', 'QA_CREATOR');
     const librarian = await user('librarian', 'LIBRARIAN');
     const admin = await user('admin', 'SCHOOL_ADMIN');
+    if (i === 0) {
+      await require('../src/config/container').services['school-payment-settings'].saveVnpaySettings(
+        { _id: admin._id, role: admin.role, schoolId: school._id },
+        {
+          merchantCode: useConfiguredVnpay ? process.env.VNPAY_TMN_CODE : 'TESTCODE',
+          hashSecret: useConfiguredVnpay ? process.env.VNPAY_HASH_SECRET : 'isolated-vnpay-fixture-secret',
+        }
+      );
+    }
     await require("../src/models/admin/job.model").create({ schoolId: school._id, kind: 'NOTIFICATION_EMAIL', resourceId: new mongoose.Types.ObjectId(), label: `QA Job ${i}`, status: 'FAILED', attempts: 2, maxAttempts: 2, totalAttempts: 2, lastError: 'SMTP_UNCONFIGURED' });
     await Assignment.create({ schoolId: school._id, teacherId: teacher._id, classId: cls._id, subjectId: subject._id, academicYearId: year._id });
     await require("../src/models/common/academics/homework.model").create({ schoolId: school._id, classId: cls._id, subjectId: subject._id, academicYearId: year._id, teacherId: teacher._id, title: `QA Homework ${i}`, instructions: 'Submit a short solution.', availableFrom: '2026-08-15T00:00:00.000Z', dueAt: '2027-01-15T23:59:00.000Z', maxScore: 10, status: 'PUBLISHED' });
