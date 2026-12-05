@@ -20,7 +20,8 @@ function createLeaveService(dependencies) {
     if (query.status) filter.status = query.status;
   
     const canView = await cache.canAccess(actor.role, 'leave', 'view');
-    if (!canView || [ROLES.STUDENT, ROLES.PARENT, ROLES.SUBJECT_TEACHER].includes(actor.role)) {
+    const ownOnly = [ROLES.STUDENT, ROLES.PARENT, ROLES.SUBJECT_TEACHER, ROLES.ACCOUNTANT, ROLES.LIBRARIAN];
+    if (!canView || ownOnly.includes(actor.role)) {
       filter.requesterId = actor._id;
     }
     if (canView && actor.role === ROLES.HOMEROOM_TEACHER) {

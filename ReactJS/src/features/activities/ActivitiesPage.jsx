@@ -7,8 +7,9 @@ import { enumLabel } from '../../utils/enum-labels';
 
 export default function ActivitiesPage() {
   const { user } = useSelector(state => state.auth);
-  const manage = can(user, 'clubs', 'create');
   const student = user?.role === 'STUDENT';
+  const manage = !student && can(user, 'clubs', 'create');
+  const canRegister = student && can(user, 'clubs', 'create');
   const [clubs, setClubs] = useState([]);
   const [registrations, setRegistrations] = useState([]);
   const [clubOpen, setClubOpen] = useState(false);
@@ -29,7 +30,7 @@ export default function ActivitiesPage() {
       { title: 'Mô tả', dataIndex: 'description' },
       { title: 'Sức chứa', dataIndex: 'capacity' },
       { title: 'Trạng thái', dataIndex: 'status', render: value => <Tag>{enumLabel(value)}</Tag> },
-      { title: 'Đăng ký', render: (_, row) => student && row.status === 'OPEN' && !joined.has(row._id) && <Button size="small" onClick={async () => { const result = await registerClubApi(row._id); if (result?.EC === 0) load(); else message.error(result?.EM); }}>Đăng ký</Button> },
+      { title: 'Đăng ký', render: (_, row) => canRegister && row.status === 'OPEN' && !joined.has(row._id) && <Button size="small" onClick={async () => { const result = await registerClubApi(row._id); if (result?.EC === 0) load(); else message.error(result?.EM); }}>Đăng ký</Button> },
     ]} />
     <Modal open={clubOpen} title="Tạo CLB" onCancel={() => setClubOpen(false)} onOk={() => clubForm.submit()}>
       <Form form={clubForm} layout="vertical" onFinish={async values => { const result = await createClubApi(values); if (result?.EC === 0) { setClubOpen(false); clubForm.resetFields(); load(); } else message.error(result?.EM); }}>

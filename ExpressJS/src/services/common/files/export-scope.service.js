@@ -8,7 +8,8 @@ function createExportScopeService(dependencies) {
     if (!actor) throw new ApiError(401, 'Chưa xác thực');
     const personal = [ROLES.STUDENT, ROLES.PARENT].includes(actor.role);
     const teacher = [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(actor.role);
-    const resources = personal ? ['own_data'] : teacher ? [resource] : [resource, 'reports'];
+    const resourceOnly = teacher || [ROLES.ACCOUNTANT, ROLES.CLUSTER_ADMIN].includes(actor.role);
+    const resources = personal ? ['own_data'] : resourceOnly ? [resource] : [resource, 'reports'];
     const allowed = await Promise.all(resources.map(r => cache.canAccess(actor.role, r, 'view')));
     if (!allowed.some(Boolean)) throw new ApiError(403, 'Không có quyền xem dữ liệu báo cáo');
     const filters = [await schoolScope(actor)];

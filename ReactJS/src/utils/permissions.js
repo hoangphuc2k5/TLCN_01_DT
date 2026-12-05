@@ -17,6 +17,7 @@ export const canExport = (user, resource) => {
   if (!['grades', 'fees', 'attendance'].includes(resource)) return false;
   if (['STUDENT', 'PARENT'].includes(user?.role)) return can(user, 'own_data');
   if (['SUBJECT_TEACHER', 'HOMEROOM_TEACHER'].includes(user?.role)) return can(user, resource);
+  if (['ACCOUNTANT', 'CLUSTER_ADMIN'].includes(user?.role)) return can(user, resource);
   return can(user, resource) || can(user, 'reports');
 };
 
@@ -34,23 +35,22 @@ const resources = {
   rewards: 'rewards',
   admissions: 'admissions',
   'student-documents': 'student_documents',
-  payroll: 'fees',
-  'equipment-maintenance': 'facilities',
+  payroll: 'payroll',
+  'equipment-maintenance': 'equipment',
   monitoring: 'monitoring',
   'school-comparison': 'reports',
   'audit-logs': 'audit', support: 'support', conduct: 'conduct', templates: 'templates',
 };
 const common = new Set(['dashboard', 'profile', 'messages', 'calendar', 'announcements', 'leave', 'timetable', 'schools']);
-const personal = new Set(['grades', 'attendance', 'fees', 'exams', 'materials', 'assignments', 'contact-book', 'class-life', 'activities', 'appointments', 'rewards', 'library', 'conduct', 'student-documents']);
+const personal = new Set(['grades', 'attendance', 'fees', 'exams', 'materials', 'assignments', 'contact-book', 'class-life', 'activities', 'rewards', 'library', 'conduct', 'student-documents']);
 
 export const canVisit = (user, pathname) => {
   if (!user) return false;
   const page = pathname.split('/').filter(Boolean)[0] || 'dashboard';
   if (common.has(page)) return true;
   if (canExport(user, page)) return true;
-  if (can(user, resources[page])) return true;
+  if (resources[page] && can(user, resources[page])) return true;
   if (['STUDENT', 'PARENT'].includes(user.role) && personal.has(page)) return can(user, 'own_data');
   if (page === 'classes' && ['SUBJECT_TEACHER', 'HOMEROOM_TEACHER'].includes(user.role)) return can(user, 'own_data');
-  if (['fees', 'subscriptions'].includes(page) && user.role === 'CLUSTER_ADMIN') return can(user, 'reports');
   return false;
 };
