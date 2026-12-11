@@ -38,6 +38,10 @@ class TimetableRepository {
     return this.models["timetable"].findOne(arg1).session(arg2);
   }
 
+  assignmentsForClass(filter, session) {
+    return this.models['teacher-assignment'].find(filter).select('subjectId teacherId').session(session).lean();
+  }
+
   approveTimetableSave(document, arg2) {
     return document.save(arg2);
   }

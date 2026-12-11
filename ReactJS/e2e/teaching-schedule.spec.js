@@ -1,11 +1,5 @@
 import { test, expect } from '@playwright/test';
 
-async function openMenuGroup(page, label) {
-  const group = page.locator('.app-dashboard-menu .ant-menu-submenu-title').filter({ hasText: label });
-  await expect(group).toBeVisible();
-  if (await group.getAttribute('aria-expanded') !== 'true') await group.click();
-}
-
 async function login(page, account) {
   await page.goto('/login');
   await page.getByLabel('Email', { exact: true }).fill(`${account}@test.invalid`);
@@ -38,8 +32,7 @@ test('teacher submits absence and structured makeup; admin approval updates pare
   try {
     const teacher = await teacherContext.newPage(), admin = await adminContext.newPage(), parent = await parentContext.newPage();
     await login(teacher, 'teacher0');
-    await openMenuGroup(teacher, 'HỌC VỤ');
-    await teacher.getByRole('link', { name: 'Đơn từ', exact: true }).click();
+    await teacher.goto('/leave');
     await teacher.getByRole('button', { name: 'Gửi đơn', exact: true }).click();
     let dialog = teacher.getByRole('dialog');
     await dialog.getByLabel('Lý do', { exact: true }).fill('QA teaching absence');
@@ -50,8 +43,7 @@ test('teacher submits absence and structured makeup; admin approval updates pare
     expect((await sent).status()).toBe(201);
     await expect(dialog).toBeHidden();
     await login(admin, 'admin0');
-    await openMenuGroup(admin, 'HỌC VỤ');
-    await admin.getByRole('link', { name: 'Đơn từ', exact: true }).click();
+    await admin.goto('/leave');
     let row = admin.getByRole('row').filter({ hasText: 'QA teaching absence' });
     const absenceReview = admin.waitForResponse(r => r.url().endsWith('/review') && r.request().method() === 'PATCH');
     await row.getByRole('button', { name: 'Duyệt', exact: true }).click();
@@ -135,4 +127,43 @@ test('manual date range is preserved while academic years load', async ({ page }
   expect((await academicYearsResponse).status()).toBe(200);
   await expect(page.getByLabel('Lịch từ ngày')).toHaveValue('2026-09-07');
   await expect(page.getByLabel('Lịch đến ngày')).toHaveValue('2026-09-08');
+});
+
+test('admin generates and edits a shared class and teacher timetable', async ({ page }) => {
+  await login(page, 'admin0');
+  await page.goto('/timetable');
+  await page.getByRole('button', { name: 'Lập / chỉnh lịch' }).click();
+  const editor = page.getByRole('dialog');
+  await editor.getByRole('spinbutton', { name: 'Số tiết mỗi tuần' }).fill('2');
+  await editor.getByRole('button', { name: 'Khóa', exact: true }).click();
+  await editor.getByRole('button', { name: 'Tạo lại phương án' }).click();
+  await expect(editor.getByText('2/2 tiết')).toBeVisible();
+  const locked = editor.locator('[data-slot="1:1"]');
+  await expect(locked.getByRole('button', { name: 'Mở khóa' })).toBeVisible();
+  await editor.getByRole('button', { name: 'Hoàn tác' }).click();
+  await expect(editor.getByText('1/2 tiết')).toBeVisible();
+  await editor.getByRole('button', { name: 'Khôi phục' }).click();
+  await expect(editor.getByText('2/2 tiết')).toBeVisible();
+  const movable = editor.locator('.timetable-lesson-main[draggable="true"]');
+  await movable.dragTo(locked);
+  await expect(editor.getByText('Không thể di chuyển hoặc hoán đổi tiết đang khóa.')).toBeVisible();
+  const destinationKey = await editor.locator('[data-slot="5:5"] .timetable-lesson').count() ? '4:5' : '5:5';
+  const destination = editor.locator(`[data-slot="${destinationKey}"]`);
+  await movable.click();
+  await destination.getByRole('button', { name: /tiết 5/ }).click();
+  await expect(destination.getByText('QA Math')).toBeVisible();
+  await editor.getByRole('button', { name: 'Lưu bản nháp' }).click();
+  await expect(editor).toBeHidden();
+  const savedCell = page.locator(`[data-slot="${destinationKey}"]`);
+  await expect(savedCell.getByText('QA Math')).toBeVisible();
+  await page.getByText('Theo giáo viên', { exact: true }).click();
+  await expect(savedCell.getByText('QA Class 0')).toBeVisible();
+  await savedCell.getByRole('button', { name: 'Chỉnh lịch lớp' }).click();
+  await expect(editor.locator('[data-slot="1:1"]').getByRole('button', { name: 'Mở khóa' })).toBeVisible();
+  await editor.getByRole('button', { name: 'Đóng', exact: true }).click();
+  await expect(editor).toBeHidden();
+  await page.getByText('Theo lớp', { exact: true }).click();
+  await page.getByRole('button', { name: 'Chốt lịch', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Chốt lịch' }).click();
+  await expect(page.getByText('Đã chốt', { exact: true })).toBeVisible();
 });

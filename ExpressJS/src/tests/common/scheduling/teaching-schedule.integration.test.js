@@ -67,6 +67,66 @@ beforeEach(async () => {
 });
 after(async () => { if (server) await new Promise(resolve => server.close(resolve)); await mongoose.disconnect(); if (mongo) await mongo.stop(); });
 
+test('automatic preview preserves locked lessons and publishes one source to class and teacher views', async () => {
+  const lesson = { subjectId: String(subject._id), teacherId: String(actors.teacher._id), room: 'R0' };
+  const payload = {
+    academicYearId: String(year._id), classId: String(classes[0]._id),
+    revision: tables[0].updatedAt.toISOString(),
+    plan: { days: [1, 2, 3], periods: 2, lessons: [{ ...lesson, count: 3 }] },
+    slots: [{ ...lesson, dayOfWeek: 1, period: 2, locked: true }],
+  };
+  const preview = await call('POST', '/timetables/preview', actors.admin, { ...payload, generate: true });
+  assert.equal(preview.status, 200, preview.EM);
+  assert.equal(preview.data.missing.length, 0);
+  assert.equal(new Set(preview.data.slots.map(slot => slot.dayOfWeek)).size, 3);
+  assert.deepEqual(preview.data.slots.find(slot => slot.locked), payload.slots[0]);
+  assert.equal((await Timetable.findById(tables[0]._id)).slots.length, 2);
+  const saved = await call('POST', '/timetables', actors.admin, { ...payload, slots: preview.data.slots });
+  assert.equal(saved.status, 200, saved.EM);
+  const regenerated = await call('POST', '/timetables/preview', actors.admin, {
+    academicYearId: payload.academicYearId, classId: payload.classId, generate: true,
+  });
+  assert.equal(regenerated.status, 200, regenerated.EM);
+  assert.deepEqual(regenerated.data.slots.find(slot => slot.locked), payload.slots[0]);
+  assert.equal((await call('POST', '/timetables', actors.admin, { ...payload, slots: preview.data.slots })).status, 409);
+  assert.equal((await call('PATCH', `/timetables/${saved.data._id}/approve`, actors.admin, {})).status, 200);
+  const classView = await calendar(actors.admin, undefined, undefined, `&classId=${classes[0]._id}`);
+  const teacherView = await calendar(actors.admin, undefined, undefined, `&teacherId=${actors.teacher._id}`);
+  assert.equal(classView.data.length, 3);
+  assert.deepEqual(classView.data.map(row => row.key), teacherView.data.map(row => row.key));
+});
+
+test('impossible preview reports room conflict and rejects conflicting draft or off-assignment lesson', async () => {
+  const lesson = { subjectId: String(subject._id), teacherId: String(actors.teacher._id), room: ' r1 ' };
+  const payload = {
+    academicYearId: String(year._id), classId: String(classes[0]._id),
+    plan: { days: [1], periods: 3, lessons: [{ ...lesson, count: 3 }] },
+  };
+  const preview = await call('POST', '/timetables/preview', actors.admin, { ...payload, generate: true });
+  assert.equal(preview.status, 200);
+  assert.equal(preview.data.slots.length, 2);
+  assert.equal(preview.data.missing[0].count, 1);
+  assert.ok(preview.data.missing[0].reasons.includes('Trùng phòng học'));
+  const conflict = { ...lesson, dayOfWeek: 1, period: 3 };
+  assert.equal((await call('POST', '/timetables', actors.admin, { ...payload, slots: [conflict] })).status, 409);
+  assert.equal((await call('POST', '/timetables/preview', actors.admin, {
+    ...payload, slots: [{ ...conflict, teacherId: String(actors.other._id) }],
+  })).status, 409);
+  assert.equal((await call('POST', '/timetables/preview', actors.student, payload)).status, 403);
+  const saved = await call('POST', '/timetables', actors.admin, { ...payload, slots: preview.data.slots });
+  assert.equal(saved.status, 200);
+  assert.equal((await call('PATCH', `/timetables/${saved.data._id}/approve`, actors.admin, {})).status, 409);
+  const secondSubject = await Subject.create({ schoolId: school._id, name: 'Art', code: 'ART' });
+  await Assignment.create({
+    schoolId: school._id, academicYearId: year._id, classId: classes[0]._id,
+    teacherId: actors.teacher._id, subjectId: secondSubject._id,
+  });
+  const missingSubject = await call('POST', '/timetables/preview', actors.admin, { ...payload, generate: true });
+  assert.equal(missingSubject.status, 409);
+  assert.match(missingSubject.EM, /tất cả môn/);
+  await Subject.deleteOne({ _id: secondSubject._id });
+});
+
 test('approval cancels only dated teacher lessons; pending/rejected requests and weekly template stay intact', async () => {
   const leave = await absence(actors.teacher, '2026-09-07', '2026-09-07', false);
   assert.ok((await calendar()).data.every(r => r.kind === 'REGULAR'));
