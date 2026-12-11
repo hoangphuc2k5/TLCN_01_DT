@@ -15,4 +15,8 @@ const approveTimetable = asyncHandler(async (req, res) => {
   return success(res, responseDto.fromService(await timetableService.approveTimetable(req.user, requestDto.params(req).id)), 'Duyệt TKB thành công');
 });
 
-module.exports = { listTimetables, upsertTimetable, approveTimetable };
+const previewTimetable = asyncHandler(async (req, res) => {
+  return success(res, responseDto.fromService(await timetableService.previewTimetable(req.user, requestDto.body(req))));
+});
+
+module.exports = { listTimetables, previewTimetable, upsertTimetable, approveTimetable };

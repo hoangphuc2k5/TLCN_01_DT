@@ -26,6 +26,7 @@ export const getDatedScheduleApi = (params) => axios.get('/v1/api/timetables/sch
 export const getTimetablesApi = (params) => axios.get('/v1/api/timetables', { params });
 
 export const upsertTimetableApi = (data) => axios.post('/v1/api/timetables', data);
+export const previewTimetableApi = (data) => axios.post('/v1/api/timetables/preview', data);
 
 export const approveTimetableApi = (id) => axios.patch(`/v1/api/timetables/${id}/approve`);
 

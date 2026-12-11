@@ -39,6 +39,7 @@ function createTeachingScheduleService(dependencies) {
   const schedule = async (actor, query) => {
     const days = dates.daysBetween(query.fromDate, query.toDate);
     const scope = await scopeFor(actor, query);
+    const teacherId = query.teacherId ? objectId(query.teacherId, 'teacherId') : null;
     const tables = await persistence.tablesFind({ $and: [scope, approved] }, populate);
     // Reuse class/tenant scope for exceptions, even if a weekly table is currently a draft.
     const remap = value => {
@@ -49,11 +50,13 @@ function createTeachingScheduleService(dependencies) {
       ]));
     };
     const makeupScope = remap(scope.$and);
+    if (teacherId) makeupScope.push({ 'makeup.teacherId': teacherId });
     const makeups = await persistence.makeupsFind({ $and: makeupScope, ...approved, type: 'MAKEUP_CLASS', 'makeup.date': { $gte: days[0], $lte: days.at(-1) } }, ['classId', 'subjectId', 'teacherId', 'academicYearId'].map(field => ({ path: `makeup.${field}`, select: 'name' })));
     const schoolIds = [...new Set(tables.map(t => String(t.schoolId)))];
     const absences = await persistence.absencesFind({ schoolId: { $in: schoolIds }, ...approved, type: 'TEACHER_ABSENCE',
       fromDate: { $lt: new Date(Date.parse(days.at(-1)) + dates.DAY) }, toDate: { $gte: new Date(days[0]) } });
-    return project(tables, absences, makeups, days);
+    const rows = project(tables, absences, makeups, days);
+    return teacherId ? rows.filter(row => same(row.teacherId, teacherId)) : rows;
   };
   
   const prepareMakeup = async (actor, input, session = null) => {
@@ -103,29 +106,46 @@ function createTeachingScheduleService(dependencies) {
     if (conflict) throw new ApiError(409, 'Khoảng nghỉ chứa lịch dạy bù đã duyệt; cần xử lý lịch bù trước');
   };
   
-  const validateWeekly = async (table, session) => {
+  const weeklyConflicts = async (table, session, includeDrafts = false) => {
     const year = await persistence.yearFindOne2({ _id: table.academicYearId, schoolId: table.schoolId }, session);
     if (!year) throw new ApiError(409, 'Năm học không còn thuộc trường');
-    const peers = await persistence.peersFind({ schoolId: table.schoolId, _id: { $ne: table._id }, ...approved }, session);
-    for (const peer of peers) {
-      const otherYear = peer.academicYearId;
-      if (!otherYear || otherYear.startDate > year.endDate || otherYear.endDate < year.startDate) continue;
-      if (table.slots.some(a => peer.slots.some(b => a.dayOfWeek === b.dayOfWeek && a.period === b.period && overlaps({ ...a.toObject(), classId: table.classId }, { ...b, classId: peer.classId })))) {
-        throw new ApiError(409, 'TKB trùng giáo viên, lớp hoặc phòng với TKB đã duyệt');
-      }
-    }
+    const peers = await persistence.peersFind({
+      schoolId: table.schoolId,
+      ...(table._id ? { _id: { $ne: table._id } } : {}),
+      ...(includeDrafts ? {} : approved),
+    }, session);
+    const relevant = peers.filter(peer => peer.academicYearId &&
+      peer.academicYearId.startDate <= year.endDate && peer.academicYearId.endDate >= year.startDate);
+    const peerSlots = Map.groupBy(relevant.flatMap(peer =>
+      peer.slots.map(slot => ({ ...slot, classId: peer.classId }))),
+    slot => `${slot.dayOfWeek}:${slot.period}`);
     const makeups = await persistence.makeupsFind3({ schoolId: table.schoolId, ...approved, type: 'MAKEUP_CLASS',
       'makeup.date': { $gte: dates.dateKey(year.startDate), $lte: dates.dateKey(year.endDate) } }, session);
     const absences = await persistence.absencesFind3({ schoolId: table.schoolId, ...approved, type: 'TEACHER_ABSENCE',
       fromDate: { $lte: year.endDate }, toDate: { $gte: year.startDate } }, session);
-    for (const leave of makeups) {
-      const m = leave.makeup;
-      if (table.slots.some(s => s.dayOfWeek === dates.weekday(m.date) && s.period === m.period && !absenceFor(absences, s.teacherId, m.date) && overlaps({ ...s.toObject(), classId: table.classId }, m))) {
-        throw new ApiError(409, 'TKB trùng lịch dạy bù đã duyệt');
+    return slot => {
+      const current = { ...(slot.toObject?.() || slot), classId: table.classId };
+      const room = roomKey(current.room);
+      for (const other of peerSlots.get(`${current.dayOfWeek}:${current.period}`) || []) {
+        if (same(current.classId, other.classId)) return 'Trùng lớp với thời khóa biểu khác';
+        if (same(current.teacherId, other.teacherId)) return 'Trùng lịch giáo viên';
+        if (room && room === roomKey(other.room)) return 'Trùng phòng học';
       }
+      if (makeups.some(({ makeup }) => current.dayOfWeek === dates.weekday(makeup.date) &&
+        current.period === makeup.period && !absenceFor(absences, current.teacherId, makeup.date) && overlaps(current, makeup))) {
+        return 'TKB trùng lịch dạy bù đã duyệt';
+      }
+      return null;
+    };
+  };
+  const validateWeekly = async (table, session, includeDrafts) => {
+    const conflictFor = await weeklyConflicts(table, session, includeDrafts);
+    for (const slot of table.slots) {
+      const conflict = conflictFor(slot);
+      if (conflict) throw new ApiError(409, `${conflict} (ngày ${slot.dayOfWeek}, tiết ${slot.period})`);
     }
   };
-  return { schedule, prepareMakeup, validateMakeup, validateAbsence, validateWeekly };
+  return { schedule, prepareMakeup, validateMakeup, validateAbsence, validateWeekly, weeklyConflicts };
   
 }
 
