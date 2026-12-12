@@ -31,7 +31,7 @@ test('source releases a student and destination accepts into its class through t
     await dialog.getByLabel('Lý do', { exact: true }).fill('Gia đình chuyển nơi ở');
     await dialog.getByRole('button', { name: 'Tạo yêu cầu', exact: true }).click();
     await expect(dialog).not.toBeVisible();
-    const row = source.getByRole('tabpanel', { name: 'Chuyển trường', exact: true }).getByRole('row').filter({ hasText: 'peer 0' });
+    const row = source.getByRole('tabpanel', { name: 'Chuyển trường', exact: true }).getByRole('row').filter({ hasText: 'transfer 0' });
     await expect(row).toContainText('Chờ trường đi duyệt');
     await row.getByRole('button', { name: 'Duyệt chuyển đi', exact: true }).click();
     dialog = source.getByRole('dialog');
@@ -41,12 +41,12 @@ test('source releases a student and destination accepts into its class through t
     const destinationBell = destination.getByRole('button', { name: 'Thông báo', exact: true });
     await expect(destinationBell).toHaveAttribute('title', '1 thông báo chưa đọc');
     await destinationBell.click();
-    await expect(destination.getByText(/QA School 0 đề nghị chuyển học sinh peer 0/)).toBeVisible();
+    await expect(destination.getByText(/QA School 0 đề nghị chuyển học sinh transfer 0/)).toBeVisible();
     await destination.getByRole('button', { name: /Yêu cầu tiếp nhận học sinh chuyển trường/ }).click();
     await expect(destination).toHaveURL(/\/users\?tab=school-transfers&transferId=/);
     await expect(destinationBell).toHaveAttribute('title', 'Thông báo');
     await expect(destination.getByRole('tab', { name: 'Chuyển trường', exact: true })).toHaveAttribute('aria-selected', 'true');
-    const incoming = destination.getByRole('tabpanel', { name: 'Chuyển trường', exact: true }).getByRole('row').filter({ hasText: 'peer 0' });
+    const incoming = destination.getByRole('tabpanel', { name: 'Chuyển trường', exact: true }).getByRole('row').filter({ hasText: 'transfer 0' });
     await expect(incoming.getByRole('button', { name: 'Duyệt chuyển đi', exact: true })).toHaveCount(0);
     await expect(destination.getByRole('dialog')).toContainText('Điểm bàn giao');
     await expect(destination.getByRole('dialog')).toContainText('QA Math');
