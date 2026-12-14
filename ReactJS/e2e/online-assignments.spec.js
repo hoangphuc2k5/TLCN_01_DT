@@ -75,6 +75,37 @@ test('student sees the teacher score and feedback after grading', async ({ brows
     expect(gradedResponse.status()).toBe(200);
     expect(gradedResponse.request().postDataJSON()).toMatchObject({ score: 8, feedback });
 
+    const syncAll = teacherPage.getByRole('button', { name: 'Đồng bộ tất cả bài đã chấm vào sổ điểm (cột 15p)', exact: true });
+    await expect(syncAll).toBeDisabled();
+    await teacherPage.getByRole('combobox', { name: 'Học kỳ đồng bộ điểm', exact: true }).click();
+    await teacherPage.getByText('Học kỳ 2', { exact: true }).click();
+    let originalScoreId;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const synced = teacherPage.waitForResponse(r => r.url().endsWith('/sync-grade') && r.request().method() === 'POST');
+      await syncAll.click();
+      const response = await synced;
+      expect(response.status()).toBe(200);
+      expect(response.request().postDataJSON()).toEqual({ semester: 2 });
+      const grade = (await response.json()).data;
+      expect(grade.semester).toBe(2);
+      expect(grade.scores).toHaveLength(1);
+      expect(grade.scores[0].score).toBe(8);
+      if (originalScoreId) expect(grade.scores[0]._id).toBe(originalScoreId);
+      originalScoreId = grade.scores[0]._id;
+      await expect(syncAll).toBeEnabled();
+    }
+
+    await teacherPage.reload();
+    await teacherPage.getByRole('row').filter({ hasText: 'QA Homework 1' }).getByRole('button', { name: 'Bài nộp', exact: true }).click();
+    await teacherPage.getByRole('combobox', { name: 'Học kỳ đồng bộ điểm', exact: true }).click();
+    await teacherPage.getByText('Học kỳ 2', { exact: true }).click();
+    await teacherPage.getByRole('button', { name: 'Vào sổ điểm', exact: true }).click();
+    const resynced = teacherPage.waitForResponse(r => r.url().endsWith('/sync-grade') && r.request().method() === 'POST');
+    await teacherPage.getByRole('button', { name: 'Đồng ý', exact: true }).click();
+    const resyncedGrade = (await (await resynced).json()).data;
+    expect(resyncedGrade.scores).toHaveLength(1);
+    expect(resyncedGrade.scores[0]._id).toBe(originalScoreId);
+
     const homeworkReload = studentPage.waitForResponse(r => r.url().includes('/v1/api/homeworks') && r.request().method() === 'GET');
     await studentPage.reload();
     const homeworkRows = (await homeworkReload).json().then(response => response.data);

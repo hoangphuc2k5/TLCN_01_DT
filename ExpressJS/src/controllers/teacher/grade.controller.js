@@ -15,4 +15,8 @@ const addScore = asyncHandler(async (req, res) => {
   return success(res, responseDto.fromService(await gradeService.addScore(req.user, requestDto.params(req).id, requestDto.body(req))), 'Thêm cột điểm thành công');
 });
 
-module.exports = { listGrades, upsertGrade, addScore };
+const syncHomeworkScore = asyncHandler(async (req, res) => {
+  return success(res, responseDto.fromService(await gradeService.syncHomeworkScore(req.user, requestDto.params(req).submissionId, requestDto.body(req))), 'Đã đồng bộ điểm bài tập vào sổ điểm');
+});
+
+module.exports = { listGrades, upsertGrade, addScore, syncHomeworkScore };

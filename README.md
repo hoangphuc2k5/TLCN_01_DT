@@ -345,6 +345,8 @@ sequenceDiagram
 
 ## Kiểm thử và sẵn sàng demo
 
+Chạy bộ demo với API, worker, MongoDB replica set và kho file bền vững theo [hướng dẫn Docker Compose local](docs/deployment/local-compose.md). Luồng đưa điểm bài tập vào sổ điểm được mô tả tại [đồng bộ điểm bài tập](docs/features/homework-grade-sync.md).
+
 Chạy từ các thư mục tương ứng:
 
 ```powershell

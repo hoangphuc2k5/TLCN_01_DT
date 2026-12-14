@@ -49,6 +49,18 @@ class GradeRepository {
   withStudentLockTransaction(arg1) {
     return this.database.connection.transaction(arg1);
   }
+
+  syncSubmission(id, session) {
+    return this.models['homework-submission'].findById(id).session(session);
+  }
+
+  syncHomework(id, session) {
+    return this.models.homework.findById(id).session(session);
+  }
+
+  syncedGrade(filter, session) {
+    return this.models.grade.findOne(filter).session(session);
+  }
 }
 
 module.exports = GradeRepository;
