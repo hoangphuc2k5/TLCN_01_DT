@@ -2,6 +2,7 @@
 
 - `architecture/`: kiến trúc và quy ước tổ chức mã nguồn.
 - `deployment/`: CI/CD, backup, file storage, job queue và cấu hình tích hợp.
+- [`diagrams/`](diagrams/README.md): bộ sơ đồ báo cáo, ảnh SVG/PNG, bản nguồn và đối chiếu với code.
 - `features/`: đặc tả và ghi chú theo chức năng nghiệp vụ.
 - `planning/`: kế hoạch triển khai và lịch sử tiến độ.
 - `quality/`: QA, review, regression và checklist sẵn sàng demo.

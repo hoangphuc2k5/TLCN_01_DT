@@ -1,0 +1,74 @@
+erDiagram
+  direction TB
+  User {
+    ObjectId _id PK
+    string role
+  }
+  "Class" {
+    ObjectId _id PK
+    ObjectId schoolId
+  }
+  Exam {
+    ObjectId _id PK
+    ObjectId schoolId
+    ObjectId classId "Tùy chọn"
+    ObjectId subjectId "Tùy chọn"
+    ObjectId createdBy
+    string status
+    number durationMinutes
+    number maxAttempts
+    array sections "Nhúng"
+    array questions "Nhúng, mỗi câu có _id"
+  }
+  ExamAttempt {
+    ObjectId _id PK
+    ObjectId schoolId
+    ObjectId examId
+    ObjectId studentId
+    number attemptNumber
+    array answers "Nhúng questionId và câu trả lời"
+    array questionOrder "ID câu hỏi trong Exam"
+    Date expiresAt
+    string status
+    number pendingManualGrading
+    number score
+  }
+  Homework {
+    ObjectId _id PK
+    ObjectId schoolId
+    ObjectId classId
+    ObjectId subjectId
+    ObjectId academicYearId
+    ObjectId teacherId
+    Date dueAt
+    string status
+  }
+  HomeworkSubmission {
+    ObjectId _id PK
+    ObjectId homeworkId
+    ObjectId schoolId
+    ObjectId studentId
+    array attachmentIds "Tham chiếu FileAsset"
+    string submissionMode
+    string status
+    number score
+  }
+  FileAsset {
+    ObjectId _id PK
+    ObjectId schoolId
+    ObjectId uploadedBy
+    string purpose
+    string driver
+    string key UK
+    string status
+  }
+  User ||..o{ Exam : "createdBy"
+  "Class" o|..o{ Exam : "classId"
+  Exam ||..o{ ExamAttempt : "examId"
+  User ||..o{ ExamAttempt : "studentId"
+  "Class" ||..o{ Homework : "classId"
+  User ||..o{ Homework : "teacherId"
+  Homework ||..o{ HomeworkSubmission : "homeworkId"
+  User ||..o{ HomeworkSubmission : "studentId"
+  HomeworkSubmission }o..o{ FileAsset : "attachmentIds tối đa 5"
+  User ||..o{ FileAsset : "uploadedBy"

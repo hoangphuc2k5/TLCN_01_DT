@@ -1,0 +1,12 @@
+flowchart LR
+  A["Quản trị hệ thống"] -->|"Quản lý cụm, trường, vai trò, vận hành"| SYS
+  B["Quản lý cụm trường"] -->|"Quản lý trong phạm vi cụm"| SYS
+  C["Ban giám hiệu và giáo vụ"] -->|"Tổ chức học vụ, duyệt, quản lý hồ sơ"| SYS
+  D["Giáo viên"] -->|"Dạy học, điểm danh, điểm số, bài tập, đề thi"| SYS
+  E["Kế toán"] -->|"Học phí, công nợ, thanh toán"| SYS
+  F["Thủ thư"] -->|"Thư viện, mượn trả, cơ sở vật chất"| SYS
+  SYS["HỆ THỐNG EDUMOET<br/>Ứng dụng web quản lý đa trường"]
+  SYS -->|"Lịch học, bài tập, thi, kết quả cá nhân"| G["Học sinh"]
+  SYS -->|"Theo dõi con, học phí, thông báo"| H["Phụ huynh"]
+  SYS -. "Theo cấu hình và môi trường tích hợp" .-> X["Dịch vụ bên ngoài<br/>Google / SSO, SMS, email, cổng thanh toán"]
+  SYS --- N["Giới hạn dữ liệu theo cụm, trường,<br/>lớp, phân công giảng dạy và người dùng"]

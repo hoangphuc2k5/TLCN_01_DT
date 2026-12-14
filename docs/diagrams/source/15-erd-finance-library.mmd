@@ -1,0 +1,59 @@
+erDiagram
+  direction TB
+  User {
+    ObjectId _id PK
+    string role
+  }
+  FeeInvoice {
+    ObjectId _id PK
+    ObjectId schoolId
+    ObjectId studentId
+    ObjectId academicYearId
+    array lineItems "Nhúng"
+    number amount
+    number paidAmount
+    string status
+  }
+  Payment {
+    ObjectId _id PK
+    ObjectId schoolId
+    ObjectId invoiceId
+    ObjectId studentId
+    ObjectId recordedBy "Bắt buộc nếu không ONLINE"
+    ObjectId onlinePaymentId "Tùy chọn, unique khi có"
+    number amount
+    string method
+  }
+  OnlinePayment {
+    ObjectId _id PK
+    ObjectId schoolId
+    ObjectId invoiceId
+    ObjectId studentId
+    string provider
+    string providerOrderId
+    string status
+  }
+  LibraryBook {
+    ObjectId _id PK
+    ObjectId schoolId
+    string title
+    number quantity
+    number available
+  }
+  BookLoan {
+    ObjectId _id PK
+    ObjectId schoolId
+    ObjectId bookId
+    ObjectId borrowerId
+    ObjectId processedBy "Tùy chọn"
+    Date dueAt
+    string status
+  }
+  User ||..o{ FeeInvoice : "studentId"
+  FeeInvoice ||..o{ Payment : "invoiceId"
+  FeeInvoice ||..o{ OnlinePayment : "invoiceId"
+  OnlinePayment o|..o| Payment : "onlinePaymentId khi thành công"
+  User ||..o{ Payment : "studentId"
+  User ||..o{ OnlinePayment : "studentId"
+  User ||..o{ BookLoan : "borrowerId"
+  LibraryBook ||..o{ BookLoan : "bookId"

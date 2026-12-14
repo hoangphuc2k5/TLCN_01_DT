@@ -1,0 +1,34 @@
+sequenceDiagram
+  autonumber
+  actor A as Quản trị trường đi
+  participant UI as React
+  participant S as SchoolTransferService
+  participant DB as MongoDB replica set
+  participant N as Notification / SSE
+  actor B as Quản trị trường đến
+  A->>UI: Tạo yêu cầu chuyển trường
+  UI->>S: create(actor, data) sau middleware
+  S->>DB: Transaction: khóa học sinh, kiểm tra phạm vi, tạo PENDING
+  DB-->>UI: Yêu cầu đang chờ
+  Note over S,DB: Một yêu cầu open cho mỗi học sinh.<br/>Học sinh vẫn ở trường đi.
+  A->>UI: Duyệt chuyển đi
+  UI->>S: decide(action = approve)
+  S->>DB: Transaction: chụp handover, APPROVED, tạo thông báo
+  DB-->>S: Commit thành công
+  S->>N: Phát notification.created sau commit
+  N-->>B: Thông báo yêu cầu tiếp nhận
+  B->>UI: Chọn lớp đích và tiếp nhận
+  UI->>S: decide(action = accept, classId)
+  S->>DB: Transaction: khóa học sinh và trường nhận
+  S->>S: Kiểm tra cùng khối, năm học giao nhau,<br/>sĩ số lớp và giới hạn gói dịch vụ
+  alt Điều kiện tiếp nhận hợp lệ
+    S->>DB: Làm mới handover, đổi schoolId / clusterId / classId,<br/>tăng sessionVersion, ACCEPTED, open = false,<br/>lưu lịch sử và thông báo
+    DB-->>S: Commit
+    S->>N: Phát thông báo kết quả sau commit
+    N-->>A: Đã tiếp nhận
+    S-->>UI: Kết quả tiếp nhận
+  else Kiểm tra hoặc ghi dữ liệu thất bại
+    S->>DB: Rollback
+    S-->>UI: Báo lỗi, học sinh vẫn ở trường cũ
+  end
+  Note over A,B: Từ chối / hủy có lý do là nhánh khác.<br/>Không đổi quyền sở hữu điểm, công nợ và tệp cũ.
