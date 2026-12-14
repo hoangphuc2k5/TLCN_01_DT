@@ -28,7 +28,7 @@ body {
 
 .app-shell-figma,
 .app-mobile-drawer {
-  --app-nav-bg: #103b56;
+  --app-nav-bg: #07598e;
   --app-nav-text: #edf5fb;
   --app-nav-muted: #b5ccdc;
   --app-nav-hover: #1a4c69;
@@ -131,7 +131,7 @@ body {
   flex: 0 0 72px;
   padding: 0 24px;
   border-bottom: 1px solid #064b78;
-  background: #07598e;
+  background: var(--app-nav-bg);
 }
 
 .dashboard-header-content,
