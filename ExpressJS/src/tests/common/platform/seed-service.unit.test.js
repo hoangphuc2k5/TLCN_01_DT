@@ -2,6 +2,14 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const SeedService = require('../../../services/common/platform/seed.service');
 
+test('runtime container exposes the seed prototype method on its stable service instance', () => {
+  const { services } = require('../../../config/container');
+  assert.equal(services.seed, services.seed);
+  assert.ok(services.seed instanceof SeedService);
+  assert.equal(typeof services.seed.run, 'function');
+  assert.equal(typeof services.seed.platformData.seed, 'function');
+});
+
 test('seed service composes platform, account, academic and demo data phases', async () => {
   const created = [];
   const logs = [];

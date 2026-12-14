@@ -35,4 +35,16 @@ Với cấu hình nhiều thành viên hoặc địa chỉ khác, dùng quy trì
 
 ## Giới hạn kiểm chứng
 
-Ngày 14/12/2026, máy thực hiện sửa cấu hình không có Docker CLI/daemon nên chưa chạy được `docker compose up`, build image hoặc kiểm tra upload/worker qua container. Cấu hình được kiểm tra tĩnh và YAML; các test ứng dụng dùng MongoDB tạm bên ngoài Docker. Chỉ xác nhận deployment hoạt động sau khi thực hiện các lệnh trên trên máy có Docker, kiểm tra upload/download và tạo tác vụ cho worker xử lý.
+Ngày 14/12/2026 đã kiểm chứng Docker Desktop 4.102.0, Engine 29.10.1, Compose v5.8.1, WSL 3.0.5 và Node.js v22.24.0 trong container. Build cả hai image thành công; cả bốn dịch vụ hoạt động. Đăng nhập UI/API, upload/download đúng SHA-256, giữ file sau khi tạo lại API/worker/frontend và tác vụ worker xóa file/metadata/hoàn quota đều đạt. Đây là kiểm tra demo local, chưa phải rollout production hoặc kiểm thử tải.
+
+Lượt chạy dùng project `edumoet-verify` và một override bỏ publish cổng MongoDB vì máy đã có MongoDB ở `127.0.0.1:27017`. Database Docker vẫn truy cập được từ API/worker qua `mongo:27017`. Nếu cần cấu hình tương tự, tạo override riêng:
+
+```yaml
+services:
+  mongo:
+    ports: !reset []
+```
+
+Áp dụng bằng `docker compose -p edumoet-verify -f docker-compose.yml -f <override-file> up -d --build` cùng `--env-file` nếu có tệp cấu hình riêng. `!reset` cần Compose hỗ trợ custom YAML tags; đã kiểm tra bằng `docker compose config --quiet` trên v5.8.1. Dùng cùng project, env file và override cho các lệnh start/stop/recreate tiếp theo.
+
+Trong lượt kiểm chứng này, env file sinh riêng và override được giữ tại `%TEMP%\edumoet-docker-setup\verify.env` và `compose-verify.yaml`. Không đưa env file chứa secret vào Git. Script `%TEMP%\edumoet-docker-setup\start-edumoet.ps1` gọi đúng cấu hình này; thư mục Temp có thể được hệ điều hành dọn nên cần lưu env file an toàn nếu dùng lâu dài.
