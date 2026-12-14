@@ -119,3 +119,11 @@ Mục báo cáo: 4.3 hoặc phụ lục dữ liệu.
 ![ERD học phí, thanh toán và thư viện](export/15-erd-finance-library.png)
 
 Hình bổ sung cho chức năng hỗ trợ. School và AcademicYear được thể hiện bằng thuộc tính tham chiếu để giữ hình gọn. Thanh toán thực tế có thể có nhiều lần thu / nhiều yêu cầu online cho một hóa đơn.
+
+## ERD tổng thể đầy đủ toàn bộ collection
+
+Mục báo cáo: 4.3 / phụ lục dữ liệu tổng thể.
+
+![ERD tổng thể đầy đủ toàn bộ collection](export/16-erd-full.png)
+
+Một hình đầy đủ 58 collection và toàn bộ trường schema, gồm dữ liệu nhúng. 206 ref khai báo và 10 quan hệ logic có xác nhận. Mở full-erd.html để tìm kiếm và phóng to. Mixed giữ đúng khai báo, không giả định cấu trúc con; JSON đi kèm chứa enum và index.

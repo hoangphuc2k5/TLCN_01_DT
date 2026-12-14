@@ -88,5 +88,10 @@
     "svgWidth": 2249,
     "svgHeight": 3454,
     "pngWidth": 2249
+  },
+  {
+    "id": "16-erd-full",
+    "pngWidth": 6000,
+    "pngHeight": 14233
   }
 ]
