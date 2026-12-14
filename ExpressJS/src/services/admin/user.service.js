@@ -107,7 +107,7 @@ function createUserService(dependencies) {
     }
   
     const users = await persistence.usersFind(filter, {
-      select: query.scope === 'directory' ? 'name email code role schoolId classId' : '-password',
+      select: query.scope === 'directory' ? 'name email code role schoolId classId status' : '-password',
       populate: [{ path: 'schoolId', select: 'name code' }, { path: 'classId', select: 'name gradeLevel' }],
       limit: Number(query.limit) || 100,
     });

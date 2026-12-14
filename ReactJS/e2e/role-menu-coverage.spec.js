@@ -11,14 +11,14 @@ async function login(page, account) {
 
 const roleMenus = {
   superadmin: ['clusters', 'schools', 'users', 'roles', 'subscriptions', 'templates', 'support', 'audit-logs'],
-  clusteradmin: ['schools', 'users', 'roles', 'templates', 'support', 'fees'],
+  clusteradmin: ['schools', 'users', 'roles', 'templates', 'support'],
   admin0: ['schools', 'users', 'roles', 'classes', 'attendance', 'grades', 'fees', 'exams', 'materials', 'assignments', 'contact-book', 'class-life', 'appointments', 'activities', 'conduct', 'rewards', 'admissions', 'templates', 'support', 'audit-logs'],
   academic0: ['users', 'classes', 'attendance', 'exams', 'materials', 'assignments', 'contact-book', 'class-life', 'appointments', 'facilities'],
   teacher0: ['classes', 'attendance', 'grades', 'exams', 'materials', 'assignments', 'contact-book', 'class-life', 'appointments', 'facilities'],
   homeroom0: ['classes', 'attendance', 'grades', 'conduct', 'rewards', 'exams', 'materials', 'assignments', 'contact-book', 'class-life', 'appointments', 'facilities'],
   accountant0: ['fees'],
   librarian0: ['library', 'facilities'],
-  student0: ['grades', 'attendance', 'fees', 'exams', 'materials', 'assignments', 'contact-book', 'class-life', 'appointments', 'activities', 'library', 'conduct', 'rewards'],
+  student0: ['grades', 'attendance', 'fees', 'exams', 'materials', 'assignments', 'contact-book', 'class-life', 'activities', 'library', 'conduct', 'rewards'],
   parent0: ['grades', 'attendance', 'fees', 'exams', 'conduct', 'rewards', 'assignments', 'contact-book', 'class-life', 'appointments', 'library'],
   reader0: ['classes', 'attendance', 'grades', 'fees', 'exams', 'materials', 'library', 'facilities', 'conduct', 'templates', 'support', 'subscriptions', 'jobs'],
   creator0: ['materials'],

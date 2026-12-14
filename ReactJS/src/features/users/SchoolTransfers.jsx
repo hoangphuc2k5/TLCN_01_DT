@@ -63,7 +63,7 @@ const SchoolTransfers = () => {
     : String(me.schoolId?._id || me.schoolId) === String(school?._id || school));
   const startCreate = async () => {
     try {
-      const [schoolRes, studentRes] = await Promise.all([axios.get('/v1/api/school-transfers/schools'), getUsersApi({ role: 'STUDENT', limit: 1000 })]);
+      const [schoolRes, studentRes] = await Promise.all([axios.get('/v1/api/school-transfers/schools'), getUsersApi({ role: 'STUDENT', scope: 'directory', limit: 1000 })]);
       if (schoolRes?.EC !== 0 || studentRes?.EC !== 0) return message.error(schoolRes?.EM || studentRes?.EM);
       setSchools(schoolRes.data || []); setStudents((studentRes.data || []).filter(s => s.status === 'ACTIVE'));
       form.resetFields(); setCreating(true);
