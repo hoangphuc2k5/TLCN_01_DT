@@ -26,6 +26,16 @@ body {
   overflow: hidden;
 }
 
+.app-shell-figma,
+.app-mobile-drawer {
+  --app-nav-bg: #103b56;
+  --app-nav-text: #edf5fb;
+  --app-nav-muted: #b5ccdc;
+  --app-nav-hover: #1a4c69;
+  --app-nav-selected: #e6f0f7;
+  --app-nav-accent: #ffd166;
+}
+
 .app-sider {
   height: 100vh;
   height: 100dvh;
@@ -41,7 +51,7 @@ body {
   max-width: 250px !important;
   min-width: 250px !important;
   border-right: 0;
-  background: #07598e;
+  background: var(--app-nav-bg);
 }
 
 .app-shell-figma .app-sider > .ant-layout-sider-children {
@@ -602,6 +612,8 @@ body {
 
 .app-mobile-drawer .ant-drawer-body {
   overscroll-behavior: contain;
+  scrollbar-color: rgb(255 255 255 / 45%) var(--app-nav-bg);
+  scrollbar-width: thin;
 }
 
 .attendance-form {
@@ -923,58 +935,73 @@ body {
     display: none;
   }
 
-  .app-mobile-drawer .ant-drawer-header {
-    border-bottom-color: #064b78;
-    background: #07598e;
-  }
-
-  .app-mobile-drawer .ant-drawer-title,
-  .app-mobile-drawer .ant-drawer-close {
-    color: #fff;
-  }
-
-  .app-mobile-drawer .ant-drawer-body {
-    background: #07598e;
-  }
-
   .app-mobile-drawer .sidebar-brand {
     display: none;
   }
 }
 
-.app-shell-figma .app-dashboard-menu.ant-menu {
-  color: #f5f8fb;
+.app-mobile-drawer .ant-drawer-header,
+.app-mobile-drawer .ant-drawer-body {
+  background: var(--app-nav-bg);
+}
+
+.app-mobile-drawer .ant-drawer-header {
+  border-bottom-color: rgb(255 255 255 / 14%);
+}
+
+.app-mobile-drawer .ant-drawer-title,
+.app-mobile-drawer .ant-drawer-close {
+  color: var(--app-nav-text);
+}
+
+.app-mobile-drawer .ant-drawer-close {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+}
+
+.app-mobile-drawer .ant-drawer-close:hover {
+  color: #fff;
+  background: var(--app-nav-hover);
+}
+
+.app-mobile-drawer .ant-drawer-close:focus-visible {
+  outline: 2px solid var(--app-nav-accent);
+  outline-offset: -2px;
+}
+
+.app-dashboard-menu.ant-menu {
+  color: var(--app-nav-text);
   background: transparent;
 }
 
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu {
-  border-bottom-color: rgb(255 255 255 / 28%);
+.app-dashboard-menu.ant-menu .ant-menu-submenu {
+  border-bottom-color: rgb(255 255 255 / 14%);
 }
 
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu-title {
-  color: #ffd166;
+.app-dashboard-menu.ant-menu .ant-menu-submenu-title {
+  height: 44px;
+  line-height: 44px;
+  color: var(--app-nav-muted);
   font-size: 11px;
   font-weight: 700;
 }
 
-.app-mobile-drawer .app-dashboard-menu .ant-menu-submenu-title {
-  color: #ffd166;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.app-shell-figma .app-dashboard-menu .ant-menu-item {
-  color: #f5f8fb;
+.app-dashboard-menu.ant-menu .ant-menu-item {
+  color: var(--app-nav-text);
 }
 
 .app-dashboard-menu .ant-menu-item {
-  height: 42px;
+  height: 44px;
   margin: 4px 4px;
   padding-inline: 20px !important;
   border: 1px solid transparent;
   border-radius: 8px;
-  line-height: 40px;
-  transition: background-color 160ms ease, border-color 160ms ease;
+  line-height: 42px;
+  transition: background-color 160ms ease-out, color 160ms ease-out;
 }
 
 .app-dashboard-menu > .ant-menu-item {
@@ -987,81 +1014,55 @@ body {
   margin: 4px 4px 4px 18px;
 }
 
-.app-shell-figma .app-dashboard-menu .ant-menu-item a {
+.app-dashboard-menu.ant-menu .ant-menu-item a {
   color: inherit;
 }
 
-.app-shell-figma .app-dashboard-menu .ant-menu-item-icon,
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu-arrow {
-  color: #e0edf5;
+.app-dashboard-menu.ant-menu .ant-menu-item-icon,
+.app-dashboard-menu.ant-menu .ant-menu-submenu-arrow {
+  color: var(--app-nav-muted);
 }
 
-.app-shell-figma .app-dashboard-menu .ant-menu-item:hover:not(.ant-menu-item-selected),
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu-title:hover {
+.app-dashboard-menu.ant-menu .ant-menu-item:hover:not(.ant-menu-item-selected),
+.app-dashboard-menu.ant-menu .ant-menu-submenu-title:hover {
   border-color: transparent;
   color: #fff;
-  background: #0a659d;
+  background: var(--app-nav-hover);
 }
 
-.app-shell-figma .app-dashboard-menu .ant-menu-item-selected {
-  box-shadow: inset 4px 0 #f2c365;
-  border-color: #f2c365;
-  background: #f4f7fa !important;
-  color: #07598e !important;
+.app-dashboard-menu.ant-menu .ant-menu-item-selected {
+  box-shadow: inset 3px 0 var(--app-nav-accent);
+  border-color: transparent;
+  background: var(--app-nav-selected) !important;
+  color: #103b56 !important;
   font-weight: 700;
 }
 
-.app-shell-figma .app-dashboard-menu .ant-menu-item-selected a,
-.app-shell-figma .app-dashboard-menu .ant-menu-item-selected .ant-menu-item-icon {
-  color: #07598e !important;
+.app-dashboard-menu.ant-menu .ant-menu-item-selected a,
+.app-dashboard-menu.ant-menu .ant-menu-item-selected .ant-menu-item-icon {
+  color: #103b56 !important;
 }
 
-.app-shell-figma .app-dashboard-menu > .ant-menu-item-selected {
-  box-shadow: inset 3px 0 #f2c365;
-  border-color: transparent;
-  background: transparent !important;
-  color: #fff !important;
-  font-weight: 700;
-}
-
-.app-shell-figma .app-dashboard-menu > .ant-menu-item-selected a {
-  color: #fff !important;
-}
-
-.app-shell-figma .app-dashboard-menu > .ant-menu-item-selected .ant-menu-item-icon {
-  color: #ffd166 !important;
-}
-
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu .ant-menu-item {
-  border-color: transparent;
-  background: transparent;
-}
-
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu .ant-menu-item:hover:not(.ant-menu-item-selected) {
-  border-color: transparent;
-  background: #0a659d;
-}
-
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu .ant-menu-item-selected {
-  box-shadow: inset 3px 0 #f2c365;
-  border-color: transparent;
-  background: transparent !important;
-  color: #fff !important;
-  font-weight: 700;
-}
-
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu .ant-menu-item-selected a {
-  color: #fff !important;
-}
-
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu .ant-menu-item-selected .ant-menu-item-icon {
-  color: #ffd166 !important;
-}
-
-.app-shell-figma .app-dashboard-menu .ant-menu-item:focus-visible,
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu-title:focus-visible {
-  outline: 2px solid #f2c365;
+.app-dashboard-menu.ant-menu .ant-menu-item:focus-visible,
+.app-dashboard-menu.ant-menu .ant-menu-submenu-title:focus-visible {
+  outline: 2px solid var(--app-nav-accent);
   outline-offset: -2px;
+}
+
+.app-dashboard-menu.ant-menu .ant-menu-item a:focus-visible {
+  outline: 2px solid var(--app-nav-accent);
+  outline-offset: 2px;
+}
+
+.app-dashboard-menu.ant-menu .ant-menu-item-selected:focus-visible,
+.app-dashboard-menu.ant-menu .ant-menu-item-selected a:focus-visible {
+  outline-color: #103b56;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-dashboard-menu .ant-menu-item {
+    transition: none;
+  }
 }
 
 .app-shell-figma .dashboard-app-header .dashboard-scope-icon {

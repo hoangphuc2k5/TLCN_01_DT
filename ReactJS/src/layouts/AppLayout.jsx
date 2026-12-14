@@ -385,7 +385,7 @@ const AppLayout = () => {
   }, [location.pathname, location.search, location.hash]);
 
   const navigationMenu = (
-    <Menu className="app-dashboard-menu" mode="inline" selectedKeys={[selected]} openKeys={openMenuGroups} onOpenChange={setOpenMenuGroups} items={items} forceSubMenuRender onClick={() => setMobileMenuOpen(false)} />
+    <Menu className="app-dashboard-menu" theme="dark" mode="inline" selectedKeys={[selected]} openKeys={openMenuGroups} onOpenChange={setOpenMenuGroups} items={items} forceSubMenuRender onClick={() => setMobileMenuOpen(false)} />
   );
 
   const dashboardScope = user?.role === ROLES.SUPER_ADMIN
@@ -412,7 +412,7 @@ const AppLayout = () => {
       {!compactNavigation && (
         <Sider
           className="app-sider"
-          theme="light"
+          theme="dark"
           width={250}
         >
           <div className="app-brand sidebar-brand" aria-label={appName}>
