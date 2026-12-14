@@ -10,6 +10,12 @@ Bản tổng thể lấy toàn bộ model trong `ExpressJS/src/models`, không c
 
 Chọn một collection để làm rõ các đường nối; nhập tên model, tên collection hoặc thuộc tính vào ô tìm kiếm. Nút **Toàn bộ ERD** đưa về toàn bộ 58 collection trên cùng hình. Tất cả trường vẫn có trong SVG / PNG, không chỉ trong giao diện tìm kiếm. Dùng `node docs/diagrams/tools/full-erd.mjs` với `DIAGRAM_RUNTIME_PACKAGES` đã cấu hình để tái tạo bản tổng, rồi chạy `render.mjs` để cập nhật danh mục.
 
+**Bố cục dễ đọc cập nhật ngày 15/12/2026:** các bảng trung tâm ở cột giữa, học vụ / dạy học ở bên trái, tài chính / tài nguyên / vận hành ở bên phải. Bảng xếp theo chiều cao để giảm khoảng trống; khóa `_id` đặt đầu bảng. Đường nối được định tuyến vuông góc qua khoảng trống, tránh khung bảng và tiêu đề nhóm. Bản đầy đủ giảm từ 9394 xuống 5507 đơn vị chiều cao, giữ nguyên 58 collection, 933 trường và 216 quan hệ.
+
+Giao diện mặc định mở **Tổng quan gọn**, phóng to nhóm học vụ để tên bảng đọc được ngay. Các nút nhóm chỉ thay đổi vùng phóng to trên cùng một sơ đồ, không xóa các collection khác. Bản này hiển thị khóa / trường liên kết và gộp 216 tham chiếu thành 175 đường theo cặp collection; chọn bảng để xem từng tham chiếu và toàn bộ thuộc tính bằng bảng chữ rõ ràng bên cạnh. Chọn **Đầy đủ thuộc tính** để hiện lại cả 933 trường và 216 đường riêng. Nút **Toàn bộ 58 bảng** đưa về toàn cảnh; tùy chọn **Hiện mọi đường nối** tăng độ rõ của các cạnh toàn hệ thống.
+
+Ảnh tổng quan gọn: [SVG](export/16-erd-overview.svg) và [PNG](export/16-erd-overview.png). SVG / PNG đầy đủ và file draw.io cũng đã dùng bố cục mới; không chỉ thay cách hiển thị HTML.
+
 Mẫu `BaoCao-Mau-ThayPhung.docx` được cung cấp có các yêu cầu sau:
 
 - Mục 3.1: quy trình hiện tại **as-is** và đề xuất **to-be**, dùng BPMN hoặc sơ đồ hoạt động UML; chỉ rõ bước tự động hóa.

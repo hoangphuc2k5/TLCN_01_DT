@@ -1,97 +1,82 @@
 [
   {
     "id": "01-context",
-    "svgWidth": 2928,
-    "svgHeight": 1379,
-    "pngWidth": 2928
+    "pngWidth": 2928,
+    "pngHeight": 1379
   },
   {
     "id": "02-components",
-    "svgWidth": 3014,
-    "svgHeight": 4230,
-    "pngWidth": 3014
+    "pngWidth": 3014,
+    "pngHeight": 4230
   },
   {
     "id": "03-erd-tenant",
-    "svgWidth": 2623,
-    "svgHeight": 4380,
-    "pngWidth": 2623
+    "pngWidth": 2623,
+    "pngHeight": 4380
   },
   {
     "id": "04-erd-academics",
-    "svgWidth": 4726,
-    "svgHeight": 1908,
-    "pngWidth": 3200
+    "pngWidth": 3200,
+    "pngHeight": 1292
   },
   {
     "id": "05-erd-learning",
-    "svgWidth": 3106,
-    "svgHeight": 3673,
-    "pngWidth": 3106
+    "pngWidth": 3106,
+    "pngHeight": 3673
   },
   {
     "id": "06-class-grade-strategy",
-    "svgWidth": 1687,
-    "svgHeight": 2467,
-    "pngWidth": 1687
+    "pngWidth": 1687,
+    "pngHeight": 2467
   },
   {
     "id": "07-sequence-exam",
-    "svgWidth": 2624,
-    "svgHeight": 5391,
-    "pngWidth": 2624
+    "pngWidth": 2624,
+    "pngHeight": 5391
   },
   {
     "id": "08-activity-exam",
-    "svgWidth": 2500,
-    "svgHeight": 3090,
-    "pngWidth": 2500
+    "pngWidth": 2500,
+    "pngHeight": 3090
   },
   {
     "id": "09-state-exam-attempt",
-    "svgWidth": 2297,
-    "svgHeight": 2403,
-    "pngWidth": 2297
+    "pngWidth": 2297,
+    "pngHeight": 2403
   },
   {
     "id": "10-activity-class-transfer",
-    "svgWidth": 3577,
-    "svgHeight": 1743,
-    "pngWidth": 3200
+    "pngWidth": 3200,
+    "pngHeight": 1560
   },
   {
     "id": "11-sequence-school-transfer",
-    "svgWidth": 3524,
-    "svgHeight": 3661,
-    "pngWidth": 3200
+    "pngWidth": 3200,
+    "pngHeight": 3324
   },
   {
     "id": "12-deployment-local",
-    "svgWidth": 4557,
-    "svgHeight": 1415,
-    "pngWidth": 3200
+    "pngWidth": 3200,
+    "pngHeight": 994
   },
   {
     "id": "13-use-case-overview",
-    "svgWidth": 3600,
-    "svgHeight": 4613,
-    "pngWidth": 3200
+    "pngWidth": 3200,
+    "pngHeight": 4100
   },
   {
     "id": "14-activity-admission",
-    "svgWidth": 4138,
-    "svgHeight": 2099,
-    "pngWidth": 3200
+    "pngWidth": 3200,
+    "pngHeight": 1623
   },
   {
     "id": "15-erd-finance-library",
-    "svgWidth": 2249,
-    "svgHeight": 3454,
-    "pngWidth": 2249
+    "pngWidth": 2249,
+    "pngHeight": 3454
   },
   {
     "id": "16-erd-full",
     "pngWidth": 6000,
-    "pngHeight": 14233
+    "pngHeight": 8490
   }
 ]

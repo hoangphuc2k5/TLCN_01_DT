@@ -124,6 +124,6 @@ Hình bổ sung cho chức năng hỗ trợ. School và AcademicYear được th
 
 Mục báo cáo: 4.3 / phụ lục dữ liệu tổng thể.
 
-![ERD tổng thể đầy đủ toàn bộ collection](export/16-erd-full.png)
+![ERD tổng thể đầy đủ toàn bộ collection](export/16-erd-overview.png)
 
-Một hình đầy đủ 58 collection và toàn bộ trường schema, gồm dữ liệu nhúng. 206 ref khai báo và 10 quan hệ logic có xác nhận. Mở full-erd.html để tìm kiếm và phóng to. Mixed giữ đúng khai báo, không giả định cấu trúc con; JSON đi kèm chứa enum và index.
+Một ERD đủ 58 collection, 933 trường, 206 ref và 10 quan hệ logic. Bố cục ba cột theo cụm, bảng trung tâm ở giữa, đường nối tránh bảng. Bản tổng quan gọn mở trước; chế độ đầy đủ giữ mọi trường và 216 quan hệ. Mở full-erd.html để tìm kiếm, chọn nhóm và xem chi tiết.

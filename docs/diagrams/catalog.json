@@ -257,6 +257,6 @@
       "ExpressJS/src/models/teacher/parent-meeting.model.js",
       "ExpressJS/src/models/teacher/reward-discipline-record.model.js"
     ],
-    "note": "Một hình đầy đủ 58 collection và toàn bộ trường schema, gồm dữ liệu nhúng. 206 ref khai báo và 10 quan hệ logic có xác nhận. Mở full-erd.html để tìm kiếm và phóng to. Mixed giữ đúng khai báo, không giả định cấu trúc con; JSON đi kèm chứa enum và index."
+    "note": "Một ERD đủ 58 collection, 933 trường, 206 ref và 10 quan hệ logic. Bố cục ba cột theo cụm, bảng trung tâm ở giữa, đường nối tránh bảng. Bản tổng quan gọn mở trước; chế độ đầy đủ giữ mọi trường và 216 quan hệ. Mở full-erd.html để tìm kiếm, chọn nhóm và xem chi tiết."
   }
 ]
