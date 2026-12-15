@@ -131,6 +131,7 @@
   "router.patch('/leave-requests/:id/cancel-makeup', authorizePermissionAction('execute', PERMISSIONS.MANAGE_LEAVE), audit('CANCEL_MAKEUP', 'LeaveRequest'), cancelMakeup);\r",
   "router.get('/timetables/schedule', authorizeRead('timetable', { personal: true, personalRoles: [ROLES.STUDENT, ROLES.PARENT, ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER] }), datedSchedule);\r",
   "router.get('/timetables', listTimetables);\r",
+  "router.post('/timetables/preview', authorizePermissionAction(['create', 'update'], PERMISSIONS.MANAGE_TIMETABLE), previewTimetable);\r",
   "router.post('/timetables', authorizePermissionAction(['create', 'update'], PERMISSIONS.MANAGE_TIMETABLE), audit('UPSERT', 'Timetable'), upsertTimetable);\r",
   "router.patch('/timetables/:id/approve', authorizePermissionAction('execute', PERMISSIONS.MANAGE_TIMETABLE), authorizeRoles(ROLES.SCHOOL_ADMIN), approveTimetable);\r",
   "router.get('/subscriptions', authorizePermissionAction('view', PERMISSIONS.MANAGE_SUBSCRIPTIONS, PERMISSIONS.VIEW_REPORTS), listSubscriptions);\r",

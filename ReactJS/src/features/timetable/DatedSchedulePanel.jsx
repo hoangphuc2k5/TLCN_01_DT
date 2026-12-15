@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Card, Input, Select, Space, Table, Tag, message } from 'antd';
 import dayjs from 'dayjs';
 import { getAcademicYearsApi, getDatedScheduleApi } from '../../services/api.service';
+import { exportTimetableCsv } from './timetable-export';
 
 const kinds = { REGULAR: ['Theo TKB', 'blue'], CANCELLED: ['Nghỉ dạy', 'red'], MAKEUP: ['Dạy bù', 'green'] };
 
@@ -32,7 +33,7 @@ const generateWeeks = (year) => {
   return list;
 };
 
-export default function DatedSchedulePanel() {
+export default function DatedSchedulePanel({ classId, teacherId, active }) {
   const [fromDate, setFrom] = useState(dayjs().format('YYYY-MM-DD'));
   const [toDate, setTo] = useState(dayjs().add(6, 'day').format('YYYY-MM-DD'));
   const [rows, setRows] = useState([]);
@@ -43,19 +44,27 @@ export default function DatedSchedulePanel() {
   const [selectedWeek, setSelectedWeek] = useState(null);
   const dateRangeEdited = useRef(false);
   const initialDateRange = useRef({ fromDate, toDate });
+  const latestRequest = useRef(0);
 
   const loadSchedule = useCallback(async (from, to) => {
+    const request = ++latestRequest.current;
     setLoading(true);
     try {
-      const res = await getDatedScheduleApi({ fromDate: from, toDate: to });
+      const res = await getDatedScheduleApi({ fromDate: from, toDate: to, classId, teacherId });
+      if (request !== latestRequest.current) return;
       if (res?.EC === 0) setRows(res.data || []);
       else { setRows([]); message.error(res?.EM || 'Không tải được lịch'); }
-    } catch { setRows([]); message.error('Không tải được lịch'); }
-    finally { setLoading(false); }
-  }, []);
+    } catch {
+      if (request === latestRequest.current) { setRows([]); message.error('Không tải được lịch'); }
+    } finally {
+      if (request === latestRequest.current) setLoading(false);
+    }
+  }, [classId, teacherId]);
 
   useEffect(() => {
+    let current = true;
     getAcademicYearsApi().then(res => {
+      if (!current) return;
       if (res?.EC === 0 && Array.isArray(res.data) && res.data.length > 0) {
         setYears(res.data);
         const active = res.data.find(y => y.isCurrent) || res.data[0];
@@ -74,9 +83,17 @@ export default function DatedSchedulePanel() {
       }
       if (!dateRangeEdited.current) loadSchedule(initialDateRange.current.fromDate, initialDateRange.current.toDate);
     }).catch(() => {
-      if (!dateRangeEdited.current) loadSchedule(initialDateRange.current.fromDate, initialDateRange.current.toDate);
+      if (current && !dateRangeEdited.current) loadSchedule(initialDateRange.current.fromDate, initialDateRange.current.toDate);
     });
+    return () => { current = false; };
   }, [loadSchedule]);
+
+  const previousFilter = useRef(loadSchedule);
+  useEffect(() => {
+    if (previousFilter.current === loadSchedule) return;
+    previousFilter.current = loadSchedule;
+    if (dateRangeEdited.current) loadSchedule(fromDate, toDate);
+  }, [loadSchedule, fromDate, toDate]);
 
   const handleYearChange = (yearId) => {
     setSelectedYearId(yearId);
@@ -143,14 +160,20 @@ export default function DatedSchedulePanel() {
           setSelectedWeek(null);
           loadSchedule(start, end);
         }}>30 ngày tới</Button>
+        <Button disabled={!rows.length || loading} onClick={() => window.print()}>In</Button>
+        <Button disabled={!rows.length || loading} onClick={() => exportTimetableCsv(rows.map(row => [
+          row.date, row.period, row.classId?.name, row.subjectId?.name,
+          row.teacherId?.name, row.room, kinds[row.kind]?.[0],
+        ]))}>Xuất CSV</Button>
       </Space>
+      <div className={active ? 'timetable-print' : undefined}>
       <Table
         size="small"
         rowKey="key"
         loading={loading}
         dataSource={rows}
         scroll={{ x: 720 }}
-        pagination={{ pageSize: 50 }}
+        pagination={false}
         locale={{ emptyText: 'Chưa có lịch cho khoảng thời gian này' }}
         columns={[
           { title: 'Ngày', dataIndex: 'date', render: v => dayjs(v).format('DD/MM/YYYY') },
@@ -163,6 +186,7 @@ export default function DatedSchedulePanel() {
           { title: 'Bù cho tiết', render: (_, r) => r.kind === 'MAKEUP' ? `${dayjs(r.originalDate).format('DD/MM/YYYY')} · Tiết ${r.originalPeriod}` : '—' },
         ]}
       />
+      </div>
     </Card>
   );
 }

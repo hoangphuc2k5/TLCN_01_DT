@@ -1,232 +1,129 @@
-import DatedSchedulePanel from './DatedSchedulePanel';
-import { useEffect, useState } from 'react';
-import { Button, Form, Input, InputNumber, Modal, Select, Table, Tag, message } from 'antd';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Button, Empty, Modal, Segmented, Select, Space, Tabs, Tag, message } from 'antd';
+import { DownloadOutlined, EditOutlined, PrinterOutlined } from '@ant-design/icons';
 import { useSelector } from 'react-redux';
-import {
-  approveTimetableApi,
-  getAcademicYearsApi,
-  getClassesApi,
-  getSubjectsApi,
-  getTimetablesApi,
-  getUserDirectoryApi,
-  upsertTimetableApi,
-} from '../../services/api.service';
+import { approveTimetableApi, getClassesApi, getTimetablesApi } from '../../services/api.service';
 import { ROLES } from '../../constants/roles';
 import { can } from '../../utils/permissions';
-import { enumLabel } from '../../utils/enum-labels';
 import PageShell from '../../components/layout/PageShell';
+import DatedSchedulePanel from './DatedSchedulePanel';
+import TimetableEditor from './TimetableEditor';
+import TimetableGrid from './TimetableGrid';
+import { entityId, weekdays } from './timetable-grid';
+import { exportTimetableCsv } from './timetable-export';
+import './timetable.css';
 
-const dayLabels = { 1: 'T2', 2: 'T3', 3: 'T4', 4: 'T5', 5: 'T6', 6: 'T7', 7: 'CN' };
+const options = entries => [...entries].map(([value, label]) => ({ value, label }));
 
-const TimetablePage = () => {
-  const { user } = useSelector((s) => s.auth);
+export default function TimetablePage() {
+  const { user } = useSelector(state => state.auth);
   const canEdit = can(user, 'timetable', 'create') && can(user, 'timetable', 'update');
   const canApprove = user?.role === ROLES.SCHOOL_ADMIN && can(user, 'timetable', 'execute');
   const [rows, setRows] = useState([]);
   const [classes, setClasses] = useState([]);
-  const [subjects, setSubjects] = useState([]);
-  const [years, setYears] = useState([]);
-  const [teachers, setTeachers] = useState([]);
-  const [open, setOpen] = useState(false);
-  const [slots, setSlots] = useState([]);
-  const [form] = Form.useForm();
-  const [slotForm] = Form.useForm();
-
-  const load = async () => {
-    const res = await getTimetablesApi();
-    if (res?.EC === 0) setRows(res.data || []);
-  };
-
-  useEffect(() => {
-    (async () => {
-      const [c, s, y, subT, homeT] = await Promise.all([
-        getClassesApi(),
-        getSubjectsApi(),
-        getAcademicYearsApi(),
-        getUserDirectoryApi({ role: ROLES.SUBJECT_TEACHER }),
-        getUserDirectoryApi({ role: ROLES.HOMEROOM_TEACHER }),
+  const [view, setView] = useState('class');
+  const [tab, setTab] = useState('dated');
+  const [classFilter, setClassFilter] = useState(null);
+  const [teacherFilter, setTeacherFilter] = useState(null);
+  const [yearFilter, setYearFilter] = useState(null);
+  const [activeClass, setActiveClass] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [tables, schoolClasses] = await Promise.all([
+        getTimetablesApi(), canEdit ? getClassesApi() : Promise.resolve(null),
       ]);
-      if (c?.EC === 0) setClasses(c.data || []);
-      if (s?.EC === 0) setSubjects(s.data || []);
-      if (y?.EC === 0) setYears(y.data || []);
-      setTeachers([...(subT?.data || []), ...(homeT?.data || [])]);
-      load();
-    })();
-  }, []);
+      if (tables?.EC !== 0) throw new Error(tables?.EM || 'Không tải được thời khóa biểu');
+      setRows(tables.data || []);
+      if (schoolClasses?.EC === 0) setClasses(schoolClasses.data || []);
+    } catch (error) {
+      message.error(error.message || 'Không tải được thời khóa biểu');
+    } finally {
+      setLoading(false);
+    }
+  }, [canEdit]);
+  useEffect(() => { load(); }, [load]);
+  const yearNames = new Map([...rows, ...classes].flatMap(row =>
+    row.academicYearId?.name ? [[entityId(row.academicYearId), row.academicYearId.name]] : []));
+  const yearId = yearFilter ?? yearNames.keys().next().value;
+  const yearRows = useMemo(() => yearId ? rows.filter(row => entityId(row.academicYearId) === yearId) : rows, [rows, yearId]);
+  const allSlots = useMemo(() => yearRows.flatMap(row => row.slots.map(slot => ({
+    ...slot, classId: entityId(row.classId), className: row.classId?.name, status: row.status,
+  }))), [yearRows]);
+  const classNames = new Map(yearRows.map(row => [entityId(row.classId), row.classId?.name]));
+  for (const item of classes) {
+    if (!yearId || entityId(item.academicYearId) === yearId) classNames.set(item._id, item.name);
+  }
+  const subjects = new Map(allSlots.map(slot => [entityId(slot.subjectId), slot.subjectId?.name]));
+  const teachers = new Map(allSlots.map(slot => [entityId(slot.teacherId), slot.teacherId?.name]));
+  const classId = classNames.has(classFilter) ? classFilter : classNames.keys().next().value;
+  const teacherId = teachers.has(teacherFilter) ? teacherFilter : (teachers.has(user?._id) ? user._id : teachers.keys().next().value);
+  const table = yearRows.find(row => entityId(row.classId) === classId);
+  const selectedSlots = allSlots.filter(slot => view === 'class' ? slot.classId === classId : entityId(slot.teacherId) === teacherId);
+  const chosen = classes.find(item => item._id === activeClass);
+  const existing = yearRows.find(row => entityId(row.classId) === activeClass);
+  const preview = <div className={tab === 'regular' ? 'timetable-print' : undefined}>
+    <h2>{view === 'class' ? classNames.get(classId) : teachers.get(teacherId)}</h2>
+    {selectedSlots.length ? <TimetableGrid slots={selectedSlots} days={[...new Set([1, 2, 3, 4, 5, ...selectedSlots.map(slot => slot.dayOfWeek)])].sort()}
+      periods={Math.max(5, ...selectedSlots.map(slot => slot.period))}
+      subjects={subjects} teachers={teachers} view={view}
+      onEditClass={canEdit && view === 'teacher' ? slot => setActiveClass(slot.classId) : undefined} /> :
+      <Empty description={loading ? 'Đang tải lịch…' : 'Chưa có thời khóa biểu'} />}
+  </div>;
 
-  return (
-    <PageShell
-      title="Thời khóa biểu"
-      description="Xem lịch học theo lớp, cập nhật thời khóa biểu và theo dõi trạng thái phê duyệt."
-      actions={canEdit && (
-        <Button
-          type="primary"
-          onClick={() => {
-            setSlots([]);
-            form.resetFields();
-            setOpen(true);
-          }}
-        >
-          Lập / cập nhật TKB
-        </Button>
-      )}
-    >
-      <DatedSchedulePanel />
-      <Table
-        rowKey="_id"
-        dataSource={rows}
-        columns={[
-          { title: 'Lớp', render: (_, r) => r.classId?.name },
-          { title: 'Năm học', render: (_, r) => r.academicYearId?.name },
-          {
-            title: 'Trạng thái',
-            dataIndex: 'status',
-            render: (v) => <Tag color={v === 'APPROVED' ? 'green' : 'default'}>{enumLabel(v)}</Tag>,
-          },
-          { title: 'Số tiết', render: (_, r) => r.slots?.length || 0 },
-          canApprove
-            ? {
-                title: 'Duyệt',
-                render: (_, r) =>
-                  r.status !== 'APPROVED' ? (
-                    <Button
-                      size="small"
-                      type="primary"
-                      onClick={async () => {
-                        const res = await approveTimetableApi(r._id);
-                        if (res?.EC === 0) {
-                          message.success(res.EM);
-                          load();
-                        } else message.error(res?.EM);
-                      }}
-                    >
-                      Duyệt
-                    </Button>
-                  ) : null,
-              }
-            : {},
-        ].filter((c) => c.title)}
-        expandable={{
-          expandedRowRender: (r) => (
-            <Table
-              size="small"
-              pagination={false}
-              rowKey={(_, i) => i}
-              dataSource={r.slots || []}
-              columns={[
-                { title: 'Thứ', dataIndex: 'dayOfWeek', render: (v) => dayLabels[v] || v },
-                { title: 'Tiết', dataIndex: 'period' },
-                { title: 'Môn', render: (_, s) => s.subjectId?.name },
-                { title: 'GV', render: (_, s) => s.teacherId?.name },
-                { title: 'Phòng', dataIndex: 'room' },
-              ]}
-            />
-          ),
-        }}
-      />
-
-      <Modal
-        open={open}
-        title="Lập thời khóa biểu"
-        width={720}
-        onCancel={() => setOpen(false)}
-        onOk={() => form.submit()}
-      >
-        <Form
-          form={form}
-          layout="vertical"
-          onFinish={async (v) => {
-            const res = await upsertTimetableApi({
-              ...v,
-              slots,
-              status: 'DRAFT',
-            });
-            if (res?.EC === 0) {
-              message.success(res.EM);
-              setOpen(false);
-              load();
-            } else message.error(res?.EM);
-          }}
-        >
-          <Form.Item name="academicYearId" label="Năm học" rules={[{ required: true }]}>
-            <Select options={years.map((y) => ({ value: y._id, label: y.name }))} />
-          </Form.Item>
-          <Form.Item name="classId" label="Lớp" rules={[{ required: true }]}>
-            <Select options={classes.map((c) => ({ value: c._id, label: c.name }))} />
-          </Form.Item>
-        </Form>
-
-        <Form
-          form={slotForm}
-          layout="inline"
-          style={{ marginBottom: 12, gap: 8, flexWrap: 'wrap' }}
-          onFinish={(v) => {
-            setSlots((prev) => [...prev, v]);
-            slotForm.resetFields();
-          }}
-        >
-          <Form.Item name="dayOfWeek" rules={[{ required: true }]}>
-            <Select
-              placeholder="Thứ"
-              style={{ width: 90 }}
-              options={Object.entries(dayLabels).map(([k, v]) => ({ value: Number(k), label: v }))}
-            />
-          </Form.Item>
-          <Form.Item name="period" rules={[{ required: true }]}>
-            <InputNumber min={1} max={10} placeholder="Tiết" />
-          </Form.Item>
-          <Form.Item name="subjectId" rules={[{ required: true }]}>
-            <Select
-              placeholder="Môn"
-              style={{ width: 120 }}
-              options={subjects.map((s) => ({ value: s._id, label: s.name }))}
-            />
-          </Form.Item>
-          <Form.Item name="teacherId" rules={[{ required: true }]}>
-            <Select
-              placeholder="GV"
-              style={{ width: 140 }}
-              options={teachers.map((t) => ({ value: t._id, label: t.name }))}
-            />
-          </Form.Item>
-          <Form.Item name="room">
-            <Input placeholder="Phòng" style={{ width: 90 }} />
-          </Form.Item>
-          <Button htmlType="submit">Thêm tiết</Button>
-        </Form>
-
-        <Table
-          size="small"
-          pagination={false}
-          rowKey={(_, i) => i}
-          dataSource={slots}
-          columns={[
-            { title: 'Thứ', dataIndex: 'dayOfWeek', render: (v) => dayLabels[v] },
-            { title: 'Tiết', dataIndex: 'period' },
-            {
-              title: 'Môn',
-              dataIndex: 'subjectId',
-              render: (v) => subjects.find((s) => s._id === v)?.name,
-            },
-            {
-              title: 'GV',
-              dataIndex: 'teacherId',
-              render: (v) => teachers.find((t) => t._id === v)?.name,
-            },
-            { title: 'Phòng', dataIndex: 'room' },
-            {
-              title: '',
-              render: (_, __, idx) => (
-                <Button size="small" danger onClick={() => setSlots((p) => p.filter((_, i) => i !== idx))}>
-                  Xóa
-                </Button>
-              ),
-            },
-          ]}
-        />
+  return <PageShell title="Thời khóa biểu" description="Xem lịch theo lớp hoặc giáo viên và lập lịch theo phân công giảng dạy.">
+    <div className="timetable-page">
+      <Space wrap className="timetable-toolbar">
+        <Segmented aria-label="Loại thời khóa biểu" value={view} onChange={setView}
+          options={[{ value: 'class', label: 'Theo lớp' }, { value: 'teacher', label: 'Theo giáo viên' }]} />
+        {tab === 'regular' && yearNames.size > 1 && <Select aria-label="Năm của lịch định kỳ"
+          value={yearId} onChange={setYearFilter} options={options(yearNames)} />}
+        {view === 'class' ? <Select allowClear={tab === 'dated'} showSearch optionFilterProp="label" aria-label="Lớp học" placeholder="Tất cả lớp"
+          value={tab === 'dated' ? classFilter : classId} onChange={setClassFilter} options={options(classNames)} /> :
+          <Select allowClear={tab === 'dated'} showSearch optionFilterProp="label" aria-label="Giáo viên" placeholder="Tất cả giáo viên"
+            value={tab === 'dated' ? teacherFilter : teacherId} onChange={setTeacherFilter} options={options(teachers)} />}
+        {tab === 'regular' && selectedSlots.length > 0 && <>
+          <Button icon={<PrinterOutlined />} onClick={() => window.print()}>In</Button>
+          <Button icon={<DownloadOutlined />} onClick={() => exportTimetableCsv(selectedSlots.map(slot => [
+            weekdays[slot.dayOfWeek - 1], slot.period, slot.className, slot.subjectId?.name,
+            slot.teacherId?.name, slot.room, slot.status === 'APPROVED' ? 'Đã chốt' : 'Bản nháp',
+          ]))}>Xuất CSV</Button>
+        </>}
+        {canEdit && view === 'class' && <Button icon={<EditOutlined />} type="primary" disabled={!classes.some(item => item._id === classId)}
+          onClick={() => setActiveClass(classId)}>Lập / chỉnh lịch</Button>}
+      </Space>
+      <Tabs activeKey={tab} onChange={setTab} items={[
+        { key: 'regular', label: 'Lịch định kỳ', children: <>
+          {view === 'class' && table && <Space wrap className="timetable-toolbar">
+            <Tag color={table.status === 'APPROVED' ? 'green' : 'gold'}>{table.status === 'APPROVED' ? 'Đã chốt' : 'Bản nháp'}</Tag>
+            {canApprove && table.status === 'DRAFT' && <Button onClick={() => Modal.confirm({
+              title: 'Chốt thời khóa biểu?',
+              content: 'Lịch sẽ được hiển thị cho học sinh và phụ huynh sau khi duyệt.',
+              okText: 'Chốt lịch', cancelText: 'Quay lại',
+              onOk: async () => {
+                const result = await approveTimetableApi(table._id);
+                if (result?.EC !== 0) {
+                  message.error(result?.EM || 'Không chốt được lịch');
+                  throw new Error(result?.EM || 'Không chốt được lịch');
+                }
+                message.success('Đã chốt lịch');
+                await load();
+              },
+            })}>Chốt lịch</Button>}
+          </Space>}
+          {preview}
+        </> },
+        { key: 'dated', label: 'Lịch theo tuần', destroyOnHidden: true, children: <DatedSchedulePanel active={tab === 'dated'}
+          classId={view === 'class' ? classFilter : undefined} teacherId={view === 'teacher' ? teacherFilter : undefined} /> },
+      ]} />
+      <Modal open={Boolean(chosen)} title={chosen && `Lập thời khóa biểu · ${chosen.name}`} width={1150} footer={null}
+        onCancel={() => setActiveClass(null)} destroyOnHidden>
+        {chosen && <TimetableEditor key={activeClass} chosenClass={chosen} table={existing}
+          peers={allSlots.filter(slot => slot.classId !== activeClass)}
+          subjects={subjects} teachers={teachers} onClose={() => setActiveClass(null)}
+          onSaved={() => { setActiveClass(null); setTab('regular'); load(); }} />}
       </Modal>
-    </PageShell>
-  );
-};
-
-export default TimetablePage;
+    </div>
+  </PageShell>;
+}

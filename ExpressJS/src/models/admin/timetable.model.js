@@ -7,6 +7,7 @@ const slotSchema = new mongoose.Schema(
     subjectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Subject', required: true },
     teacherId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     room: { type: String, default: '' },
+    locked: { type: Boolean, default: false },
   },
   { _id: false }
 );
@@ -17,6 +18,19 @@ const timetableSchema = new mongoose.Schema(
     academicYearId: { type: mongoose.Schema.Types.ObjectId, ref: 'AcademicYear', required: true },
     classId: { type: mongoose.Schema.Types.ObjectId, ref: 'Class', required: true },
     slots: [slotSchema],
+    plan: {
+      type: new mongoose.Schema({
+        days: [Number],
+        periods: Number,
+        lessons: [new mongoose.Schema({
+          teacherId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+          subjectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Subject' },
+          count: Number,
+          room: String,
+        }, { _id: false })],
+      }, { _id: false }),
+      default: undefined,
+    },
     status: { type: String, enum: ['DRAFT', 'APPROVED'], default: 'DRAFT' },
     approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     effectiveFrom: { type: Date, default: null },

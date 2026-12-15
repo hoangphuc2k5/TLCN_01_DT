@@ -1,3 +1,5 @@
+const { checkPlan, generateTimetable, lessonKey } = require('../../utils/common/scheduling/timetable-planner.util');
+
 function createTimetableService(dependencies) {
   const persistence = dependencies.persistence;
   const ApiError = require("../../utils/common/http/api-error.util");
@@ -11,7 +13,8 @@ function createTimetableService(dependencies) {
   const listTimetables = async (actor, query = {}) => {
     const scope = await scopeFor(actor, query);
     if (await personalStudentIds(actor) !== null) scope.$and.push({ status: 'APPROVED' });
-    return persistence.listTimetablesFind(scope, { populate: 'classId slots.subjectId slots.teacherId academicYearId', limit: 50 });
+    if (query.teacherId) scope.$and.push({ 'slots.teacherId': objectId(query.teacherId, 'teacherId') });
+    return persistence.listTimetablesFind(scope, { populate: 'classId slots.subjectId slots.teacherId academicYearId', limit: 0 });
   };
   
   const validateReferences = async (schoolId, academicYearId, classId, slots, session = null) => {
@@ -33,8 +36,74 @@ function createTimetableService(dependencies) {
       if (occupied.has(key)) throw new ApiError(400, 'Một lớp không thể có hai môn trong cùng tiết');
       occupied.add(key);
       return { dayOfWeek: slot.dayOfWeek, period, teacherId: objectId(slot.teacherId, 'teacherId'),
-        subjectId: objectId(slot.subjectId, 'subjectId'), room: dates.room(slot.room) };
+        subjectId: objectId(slot.subjectId, 'subjectId'), room: dates.room(slot.room), locked: slot.locked === true };
     });
+  };
+  const normalizePlan = input => {
+    if (!Array.isArray(input?.days) || !input.days.length || input.days.length > 7 ||
+        input.days.some(day => !Number.isInteger(day) || day < 1 || day > 7) ||
+        !Array.isArray(input.lessons) || !input.lessons.length || input.lessons.length > 70) {
+      throw new ApiError(400, 'Cần chọn ngày học và cấu hình số tiết theo phân công');
+    }
+    const keys = new Set();
+    const lessons = input.lessons.map(lesson => {
+      if (!Number.isInteger(lesson?.count) || lesson.count < 1 || lesson.count > 70) {
+        throw new ApiError(400, 'Số tiết mỗi phân công phải từ 1 đến 70');
+      }
+      const normalized = {
+        subjectId: objectId(lesson.subjectId, 'subjectId'), teacherId: objectId(lesson.teacherId, 'teacherId'),
+        count: lesson.count, room: dates.room(lesson.room),
+      };
+      const key = lessonKey(normalized);
+      if (keys.has(key)) throw new ApiError(400, 'Phân công bị lặp trong cấu hình');
+      keys.add(key);
+      return normalized;
+    });
+    return { days: [...new Set(input.days)].sort(), periods: dates.period(input.periods), lessons };
+  };
+  const validateAssignments = async (filter, slots, plan, session) => {
+    const assignments = await persistence.assignmentsForClass(filter, session);
+    const assigned = new Set(assignments.map(lessonKey));
+    const lessons = [...slots, ...(plan?.lessons || [])];
+    if (lessons.some(lesson => !assigned.has(lessonKey(lesson)))) {
+      throw new ApiError(409, 'Có môn và giáo viên không thuộc phân công của lớp trong năm học');
+    }
+    if (plan) {
+      const plannedSubjects = new Set(plan.lessons.map(lesson => String(lesson.subjectId)));
+      if (assignments.some(assignment => !plannedSubjects.has(String(assignment.subjectId)))) {
+        throw new ApiError(409, 'Cần cấu hình số tiết cho tất cả môn đã phân công của lớp');
+      }
+    }
+  };
+  const validatePlan = (plan, slots, complete) => {
+    if (!plan) return;
+    const error = checkPlan(plan, slots, complete);
+    if (error) throw new ApiError(409, error);
+  };
+  const previewTimetable = async (actor, data) => {
+    const filter = { schoolId: actor.schoolId, academicYearId: objectId(data.academicYearId), classId: objectId(data.classId) };
+    const existing = await persistence.existingFindOne(filter);
+    const plan = data.plan === undefined ? existing?.plan : normalizePlan(data.plan);
+    const slots = normalizeSlots(data.slots ?? existing?.slots ?? []);
+    await validateReferences(filter.schoolId, filter.academicYearId, filter.classId, [...slots, ...(plan?.lessons || [])]);
+    await validateAssignments(filter, slots, plan);
+    const table = { ...filter, _id: existing?._id, slots };
+    const conflictFor = await schedule.weeklyConflicts(table, null, true);
+    if (data.generate !== true) {
+      validatePlan(plan, slots, false);
+      return { conflicts: slots.flatMap(slot => {
+        const reason = conflictFor(slot);
+        return reason ? [{ dayOfWeek: slot.dayOfWeek, period: slot.period, reason }] : [];
+      }) };
+    }
+    if (!plan) throw new ApiError(400, 'Cần cấu hình số tiết để tự động xếp lịch');
+    const locked = slots.filter(slot => slot.locked);
+    validatePlan(plan, locked, false);
+    for (const slot of locked) {
+      const reason = conflictFor(slot);
+      if (reason) throw new ApiError(409, `Tiết khóa (ngày ${slot.dayOfWeek}, tiết ${slot.period}): ${reason}`);
+    }
+    return generateTimetable(plan, locked, conflictFor);
   };
   const upsertTimetable = async (actor, data) => {
     const { academicYearId, classId, status = 'DRAFT', effectiveFrom, effectiveTo } = data;
@@ -45,7 +114,17 @@ function createTimetableService(dependencies) {
     return transaction(actor.schoolId, async session => {
       await validateReferences(actor.schoolId, academicYearId, classId, slots, session);
       const filter = { schoolId: actor.schoolId, academicYearId, classId };
+      const existing = await persistence.tableFindOne(filter, session);
+      if (data.revision !== undefined && data.revision !== (existing?.updatedAt?.toISOString() ?? null)) {
+        throw new ApiError(409, 'Thời khóa biểu đã thay đổi; tải lại trước khi lưu');
+      }
       const updateDoc = { slots, status, approvedBy: null };
+      const plan = data.plan === undefined ? existing?.plan : normalizePlan(data.plan);
+      if (data.plan !== undefined) updateDoc.plan = plan;
+      await validateAssignments(filter, slots, plan, session);
+      await validateReferences(actor.schoolId, academicYearId, classId, plan?.lessons || [], session);
+      validatePlan(plan, slots, false);
+      await schedule.validateWeekly({ ...filter, _id: existing?._id, slots }, session, true);
       if (effectiveFrom !== undefined) updateDoc.effectiveFrom = effectiveFrom ? new Date(effectiveFrom) : null;
       if (effectiveTo !== undefined) updateDoc.effectiveTo = effectiveTo ? new Date(effectiveTo) : null;
       return persistence.upsertTimetableFindOneAndUpdate(filter, updateDoc, { new: true, upsert: true, runValidators: true, session });
@@ -62,13 +141,18 @@ function createTimetableService(dependencies) {
       if (!table || table.status !== 'DRAFT') throw new ApiError(409, 'TKB đã được duyệt');
       normalizeSlots(table.slots);
       await validateReferences(table.schoolId, table.academicYearId, table.classId, table.slots, session);
+      if (table.plan) {
+        const { schoolId, classId, academicYearId } = table;
+        await validateAssignments({ schoolId, classId, academicYearId }, table.slots, table.plan, session);
+        validatePlan(table.plan, table.slots, true);
+      }
       await schedule.validateWeekly(table, session);
       table.status = 'APPROVED';
       table.approvedBy = actor._id;
       return persistence.approveTimetableSave(table, { session });
     });
   };
-  return { listTimetables, upsertTimetable, approveTimetable };
+  return { listTimetables, previewTimetable, upsertTimetable, approveTimetable };
   
 }
 

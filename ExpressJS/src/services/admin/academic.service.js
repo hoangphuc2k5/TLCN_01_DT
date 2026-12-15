@@ -102,6 +102,7 @@ function createAcademicService(dependencies) {
     const filter = await schoolScope(actor);
     if (query.teacherId) filter.teacherId = query.teacherId;
     if (query.classId) filter.classId = query.classId;
+    if (query.academicYearId) filter.academicYearId = query.academicYearId;
     if (
       [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(actor.role)
     ) {
@@ -109,6 +110,7 @@ function createAcademicService(dependencies) {
     }
     return persistence.listAssignmentsFind(filter, {
       populate: [{ path: 'teacherId', select: 'name code email' }, { path: 'classId' }, { path: 'subjectId' }, { path: 'academicYearId' }],
+      ...(filter.classId ? { limit: 0 } : {}),
     });
   };
   
