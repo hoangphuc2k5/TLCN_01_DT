@@ -1,6 +1,7 @@
 function createGradeService(dependencies) {
   const persistence = dependencies.persistence;
   const ApiError = require("../../utils/common/http/api-error.util");
+  const { isTransactionUnavailable } = require('../../utils/common/database/transaction-error.util');
   const { getGradeStrategy } = dependencies.services["grade-strategy"];
   const { ROLES } = require("../../config/constants/roles.config");
   const { buildExportScope } = dependencies.services["export-scope"];
@@ -13,7 +14,7 @@ function createGradeService(dependencies) {
         return work(session);
       });
     } catch (error) {
-      if (error.code === 20 || error.codeName === 'IllegalOperation') throw new ApiError(503, 'Cập nhật điểm cần MongoDB replica set để bảo toàn dữ liệu khi chuyển lớp');
+      if (isTransactionUnavailable(error)) throw new ApiError(503, 'Cập nhật điểm cần MongoDB replica set để bảo toàn dữ liệu khi chuyển lớp');
       throw error;
     }
   };

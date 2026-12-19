@@ -58,7 +58,7 @@ code/
 
 ### 1. Yêu cầu
 
-- Node.js 18+
+- Node.js 22.x (the same runtime as CI and the production images)
 - MongoDB local cấu hình **replica set** hoặc MongoDB Atlas. Các nghiệp vụ dùng transaction (ví dụ cập nhật điểm) không hoạt động đầy đủ trên MongoDB standalone.
 
 ### 2. Backend
