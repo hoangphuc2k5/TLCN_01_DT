@@ -7,12 +7,12 @@ import viVN from 'antd/locale/vi_VN';
 import App from './App.jsx';
 import store from './store/store.js';
 import { PrivateRoute } from './components/guards/AuthGuards.jsx';
-import AppLayout from './layouts/AppLayout.jsx';
 import { ANT_DESIGN_THEME, applyUiCssVariables } from './constants/ui-tokens.js';
 import './styles/global.css';
 
 applyUiCssVariables();
 
+const AppLayout = lazy(() => import('./layouts/AppLayout.jsx'));
 const LoginPage = lazy(() => import('./features/auth/LoginPage.jsx'));
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage.jsx'));
 const ClustersPage = lazy(() => import('./features/schools/ClustersPage.jsx'));
