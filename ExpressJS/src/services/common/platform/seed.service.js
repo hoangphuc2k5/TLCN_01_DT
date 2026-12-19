@@ -20,6 +20,8 @@ const COLLECTIONS_TO_CLEAR = [
 
 class SeedService {
   constructor(dependencies) {
+    // The container copies own properties into its circular-dependency placeholder.
+    this.run = this.run.bind(this);
     this.seedRepository = dependencies.repositories.seed;
     this.seedSystemRoles = dependencies.services.role.seedSystemRoles;
     this.logger = dependencies.logger;
