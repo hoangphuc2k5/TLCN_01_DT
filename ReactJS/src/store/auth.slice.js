@@ -8,6 +8,7 @@ const initialState = {
   accessToken: localStorage.getItem('access_token') || '',
   loading: false,
   appLoading: true,
+  accountRequestId: null,
   error: '',
   challenge: null,
   phoneChallenge: null,
@@ -16,6 +17,8 @@ const initialState = {
 
 const applyLoginSuccess = (state, action) => {
   state.loading = false;
+  state.appLoading = false;
+  state.accountRequestId = null;
   state.challenge = action.payload.mfaRequired ? action.payload : null;
   if (state.challenge) {
     state.isAuthenticated = false;
@@ -123,6 +126,7 @@ const authSlice = createSlice({
       state.challenge = null;
       state.phoneChallenge = null;
       state.appLoading = false;
+      state.accountRequestId = null;
     },
     clearError: (state) => {
       state.error = '';
@@ -167,18 +171,24 @@ const authSlice = createSlice({
         state.loading = false;
         state.error = action.payload || 'Đăng nhập Gmail thất bại';
       })
-      .addCase(fetchAccountThunk.pending, (state) => {
+      .addCase(fetchAccountThunk.pending, (state, action) => {
         state.appLoading = true;
+        state.accountRequestId = action.meta.requestId;
       })
       .addCase(fetchAccountThunk.fulfilled, (state, action) => {
+        if (state.accountRequestId !== action.meta.requestId) return;
+        state.accountRequestId = null;
         state.appLoading = false;
         state.isAuthenticated = true;
         state.user = action.payload;
       })
-      .addCase(fetchAccountThunk.rejected, (state) => {
+      .addCase(fetchAccountThunk.rejected, (state, action) => {
+        if (state.accountRequestId !== action.meta.requestId) return;
+        state.accountRequestId = null;
         state.appLoading = false;
         state.isAuthenticated = false;
         state.user = null;
+        state.accessToken = '';
         localStorage.removeItem('access_token');
       });
   },
