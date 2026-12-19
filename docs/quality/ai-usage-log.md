@@ -72,3 +72,11 @@ Dưới đây là 5 lỗi kỹ thuật thực tế do AI đề xuất không ph�
 * **Nguyên nhân kỹ thuật:** AI không đọc đồng bộ ngữ cảnh ngôn ngữ hiển thị trên component React dẫn đến mismatch selector trong Playwright.
 * **Sinh viên phát hiện & Sửa lỗi:** Sinh viên rà soát failure trace của Playwright, chuẩn hóa lại toàn bộ `aria-label` và text selector trong các file E2E, bảo đảm 46/46 kịch bản Playwright E2E đều pass 100%.
 * **Commit đối chiếu:** `4449652` (`fix(e2e): align modal titles and button aria labels with e2e test selectors`).
+
+---
+
+### Đợt Codex khắc phục theo báo cáo — 19–20/12/2026
+
+Codex đối chiếu báo cáo với mã nguồn, sửa trên các nhánh mới từ `origin/Develop` rồi gom commit vào `refactor/report-remediation`. Thay đổi gồm seed, nhập học và rollback, phụ thuộc, bundle, bảo vệ phiên và điều kiện sẵn sàng của index/fixture. Kiểm chứng local trên Node 22 sau `npm ci`: backend 328/328, frontend 22/22, E2E production 74/74, lint/build và hai ngưỡng coverage đạt. Bộ phiên lặp 5/5; nhóm bài tập/tác vụ nền qua năm fixture mới đạt 25/25.
+
+Mongoose được nâng phiên bản lớn; ba ca standalone từng thất bại với driver mới đã dẫn tới sửa cách nhận diện lỗi transaction lồng nhau. Log trước/sau được giữ riêng. Một tệp SSO/phone/realtime trùng bị loại, không đổi số hành vi chấp nhận. Tài liệu ghi rõ mẫu số coverage và tách kết quả local với CI/UAT. Người dùng chưa review/approve/merge các thay đổi này. Chi tiết và metadata ở `docs/quality/report-remediation.md` và `report-remediation-validation.json`.

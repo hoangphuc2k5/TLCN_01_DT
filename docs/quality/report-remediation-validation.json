@@ -1,0 +1,88 @@
+{
+  "completedAt": "2026-12-19T17:00:08.881Z",
+  "runtime": "v22.24.0",
+  "platform": "win32",
+  "codeCommit": "db1acc2d8dd208cd444534d412dae4fab47dab84",
+  "codeTree": "8d77d945ed976ad029e19310fe8d7f67664ae063",
+  "lockfiles": {
+    "ExpressJS": "4e7e8c84d2dd5043e8e2aff3d4a9bd4c9e64dc69fa0058828475d7956d5d40fe",
+    "ReactJS": "6ff98eb0a26e6b6fdd4cf2e25a862c708789b45f31e8f8e8e16beba2563d0450"
+  },
+  "backend": {
+    "tests": 328,
+    "pass": 328,
+    "fail": 0,
+    "skipped": 0
+  },
+  "frontend": {
+    "tests": 22,
+    "pass": 22,
+    "fail": 0,
+    "skipped": 0
+  },
+  "globalCoverage": {
+    "lines": 92.25,
+    "branches": 82.02,
+    "functions": 87.73
+  },
+  "businessCoverage": {
+    "lines": 88.31,
+    "branches": 76.12,
+    "functions": 85.07
+  },
+  "productionE2E": {
+    "pass": 74,
+    "fail": 0,
+    "skipped": 0,
+    "retries": 0
+  },
+  "buildSeconds": 9.38,
+  "build": {
+    "entry": {
+      "file": "/assets/index-Sm8WfaYo.js",
+      "bytes": 25205,
+      "gzipBytes": 7921
+    },
+    "entryLimitBytes": 100000,
+    "bootstrapLimitBytes": 600000,
+    "bootstrapBytes": 476666,
+    "bootstrapGzipBytes": 163377,
+    "files": [
+      {
+        "file": "/assets/index-Sm8WfaYo.js",
+        "bytes": 25205,
+        "gzipBytes": 7921
+      },
+      {
+        "file": "/assets/vendor-react-CadMgcEf.js",
+        "bytes": 268792,
+        "gzipBytes": 89149
+      },
+      {
+        "file": "/assets/vendor-antd-core-CZ4JO96d.js",
+        "bytes": 122590,
+        "gzipBytes": 43740
+      },
+      {
+        "file": "/assets/vendor-http-mTMjVKRY.js",
+        "bytes": 60079,
+        "gzipBytes": 22567
+      }
+    ]
+  },
+  "audits": {
+    "backend": 0,
+    "backend-production": 0,
+    "frontend": 0,
+    "frontend-production": 0
+  },
+  "auditRecordedAt": {
+    "backend": "2026-12-19T16:46:06.374Z",
+    "backend-production": "2026-12-19T16:46:06.353Z",
+    "frontend": "2026-12-19T16:46:06.331Z",
+    "frontend-production": "2026-12-19T16:46:06.374Z"
+  },
+  "startupIndexSmoke": true,
+  "budgetBoundaryChecks": true,
+  "workflowYamlParsed": true
+}

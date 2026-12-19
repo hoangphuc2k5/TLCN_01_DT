@@ -9,3 +9,5 @@
 Tài liệu mới cần được đặt theo mục đích sử dụng thay vì theo thời điểm tạo.
 
 Xem [cấu trúc repository](architecture/project-structure.md) để biết trách nhiệm của từng thư mục.
+
+Đợt khắc phục báo cáo: [kết quả kiểm chứng](quality/report-remediation.md) và [số liệu có metadata phiên bản](quality/report-remediation-validation.json).
