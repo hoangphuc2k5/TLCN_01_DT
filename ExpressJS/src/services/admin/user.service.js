@@ -193,7 +193,7 @@ function createUserService(dependencies) {
       status: STATUS.ACTIVE,
       ...(options.admissionApplicationId ? { security: { mustChangePassword: true } } : {}),
       ...(options.admissionApplicationId ? { admissionApplicationId: options.admissionApplicationId } : {}),
-    });
+    }, options.session);
   
     return toSafeObject(user);
   };

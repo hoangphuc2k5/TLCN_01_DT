@@ -64,36 +64,56 @@ function createAdmissionService(dependencies) {
 
   const enroll = async (actor, id, data = {}) => {
     if (![ROLES.SUPER_ADMIN, ROLES.CLUSTER_ADMIN, ROLES.SCHOOL_ADMIN, ROLES.ACADEMIC_AFFAIRS].includes(actor.role)) throw new ApiError(403, 'Không có quyền tiếp nhận học sinh');
-    const row = await persistence.rowFindOne2({ _id: objectId(id), ...(await schoolScope(actor)) });
-    if (!row) throw new ApiError(404, 'Không tìm thấy hồ sơ trong phạm vi');
-    if (row.status !== 'ACCEPTED') throw new ApiError(409, 'Chỉ hồ sơ đã được nhận học mới tạo tài khoản');
-    if (row.enrolledStudentId) return { student: await persistence.studentFindByAdmissionId(row._id), defaultPassword: null, alreadyEnrolled: true };
-
-    const userService = dependencies.services.user;
-    const defaultPassword = userService.getDefaultPassword();
-    let student;
-    let created = false;
+    const filter = { _id: objectId(id), ...(await schoolScope(actor)) };
+    const existing = await persistence.rowFindOne2(filter);
+    if (!existing) throw new ApiError(404, 'Không tìm thấy hồ sơ trong phạm vi');
     try {
-      student = await userService.createUser(actor, {
-        name: data.name || row.applicantName,
-        email: data.email,
-        password: defaultPassword,
-        role: ROLES.STUDENT,
-        schoolId: row.schoolId,
-        phone: data.phone || row.guardianPhone,
-        code: data.code,
-        classId: data.classId,
-        dateOfBirth: data.dateOfBirth || row.dateOfBirth,
-      }, { admissionApplicationId: row._id });
-      created = true;
+      // Share the school lock with class transfers so the last available seat
+      // is checked again after a concurrent enrollment or transfer commits.
+      return await dependencies.services['schedule-transaction'](existing.schoolId, async session => {
+        const row = await persistence.rowFindOne2(filter, session);
+        if (!row) throw new ApiError(404, 'Không tìm thấy hồ sơ trong phạm vi');
+        if (row.status !== 'ACCEPTED') throw new ApiError(409, 'Chỉ hồ sơ đã được nhận học mới tạo tài khoản');
+        const previous = await persistence.studentFindByAdmissionId(row._id, session);
+        if (previous) {
+          // Repair a legacy partial enrollment without creating another account.
+          if (!row.enrolledStudentId) {
+            row.enrolledStudentId = previous._id;
+            await persistence.reviewSave(row, { session });
+          }
+          return { student: previous, defaultPassword: null, alreadyEnrolled: true };
+        }
+        if (row.enrolledStudentId) throw new ApiError(409, 'Liên kết nhập học không hợp lệ; cần kiểm tra hồ sơ');
+        if (!data.classId) throw new ApiError(400, 'Cần chọn lớp tiếp nhận');
+        const classroom = await persistence.enrollmentClass(objectId(data.classId, 'classId'), row.schoolId, session);
+        if (!classroom) throw new ApiError(400, 'Lớp tiếp nhận không thuộc trường tuyển sinh');
+        if (classroom.status !== 'ACTIVE') throw new ApiError(409, 'Lớp tiếp nhận không hoạt động');
+        if (classroom.gradeLevel !== row.requestedGrade) throw new ApiError(409, 'Lớp tiếp nhận không đúng khối đăng ký');
+        if (!(await persistence.enrollmentYearExists(classroom.academicYearId, row.schoolId, session))) throw new ApiError(409, 'Năm học của lớp tiếp nhận không hoạt động');
+        if (!Number.isInteger(classroom.maxStudents) || classroom.maxStudents < 1 ||
+            await persistence.enrollmentStudentCount(classroom._id, row.schoolId, session) >= classroom.maxStudents) throw new ApiError(409, 'Lớp tiếp nhận đã đủ sĩ số');
+
+        const userService = dependencies.services.user;
+        const defaultPassword = userService.getDefaultPassword();
+        const student = await userService.createUser(actor, {
+          name: data.name || row.applicantName,
+          email: data.email,
+          password: defaultPassword,
+          role: ROLES.STUDENT,
+          schoolId: row.schoolId,
+          phone: data.phone || row.guardianPhone,
+          code: data.code,
+          classId: classroom._id,
+          dateOfBirth: data.dateOfBirth || row.dateOfBirth,
+        }, { admissionApplicationId: row._id, session });
+        row.enrolledStudentId = student._id;
+        await persistence.reviewSave(row, { session });
+        return { student, defaultPassword, alreadyEnrolled: false };
+      });
     } catch (error) {
-      if (error.code !== 11000) throw error;
-      student = await persistence.studentFindByAdmissionId(row._id);
-      if (!student) throw error;
+      if (error.code === 11000) throw new ApiError(409, 'Tài khoản hoặc hồ sơ nhập học đã tồn tại');
+      throw error;
     }
-    row.enrolledStudentId = student._id;
-    await persistence.reviewSave(row);
-    return { student, defaultPassword: created ? defaultPassword : null, alreadyEnrolled: !created };
   };
   
   return { createPublic, getPublic, list, review, enroll };

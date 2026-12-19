@@ -13,3 +13,29 @@ test('public applicant can submit and track an admission application', async ({ 
   expect((await response).status()).toBe(201);
   await expect(page.getByText(/Ma tra cuu: ADM-/)).toBeVisible();
 });
+
+test('staff reviews an application and enrolls the student into a matching class', async ({ page }) => {
+  const submitted = await page.request.post('/v1/api/admissions/public', { data: {
+    schoolCode: 'QA0', applicantName: 'E2E Enrollment Applicant', dateOfBirth: '2012-05-10',
+    guardianName: 'E2E Guardian', guardianPhone: '0900000000', requestedGrade: 10,
+  } });
+  expect(submitted.status()).toBe(201);
+  await page.goto('/login');
+  await page.getByLabel('Email', { exact: true }).fill('admin0@test.invalid');
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('Phase0@Test123');
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto('/admissions');
+  const row = page.getByRole('row').filter({ hasText: 'E2E Enrollment Applicant' });
+  await row.getByRole('button', { name: 'Nhận học', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận', exact: true }).click();
+  await row.getByRole('button', { name: 'Tạo tài khoản học sinh', exact: true }).click();
+  await page.getByLabel('Email đăng nhập của học sinh', { exact: true }).fill('enrolled-ui@test.invalid');
+  const enrollment = page.waitForResponse(response => response.url().endsWith('/enroll') && response.request().method() === 'POST');
+  await page.getByRole('dialog').getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
+  const response = await enrollment;
+  expect(response.status()).toBe(200);
+  expect((await response.json()).data.student.classId).toBeTruthy();
+  await expect(page.getByRole('dialog', { name: 'Đã tạo tài khoản học sinh', exact: true })).toBeVisible();
+  await expect(row).toContainText('Đã tạo:');
+});
