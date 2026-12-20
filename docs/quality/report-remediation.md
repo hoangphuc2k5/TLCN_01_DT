@@ -2,6 +2,10 @@
 
 Bản bổ sung cho BaoCao-EduMoet-Final (1).docx, ngày 20/12/2026.
 
+Lượt cập nhật tiếp theo đạt 100% độ phủ dòng nghiệp vụ và 449/449 backend test:
+xem [kết quả mới](business-coverage-100.md). Các số liệu bên dưới được giữ theo
+đúng phiên bản kiểm tra lịch sử của tài liệu này.
+
 Các lỗi seed, nhập học và phiên đăng nhập đã được sửa trên nhánh local `refactor/report-remediation`. Phụ thuộc đã được cập nhật và build frontend có ngưỡng kiểm soát kích thước. Số liệu dưới đây áp dụng cho mã nguồn `db1acc2d8dd208cd444534d412dae4fab47dab84`, sau cài sạch bằng `npm ci`, trên Windows và Node.js 22.24.0. Đây là kết quả kiểm tra local với dữ liệu giả lập; nhánh chưa được push, tạo PR, merge hoặc triển khai.
 
 ## 1. Phiên bản và phạm vi đối chiếu

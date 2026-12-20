@@ -23,3 +23,9 @@ Lệnh `npm run test:coverage` giữ các ngưỡng hiện hành 83% dòng, 78% 
 80% hàm trên toàn bộ tệp đã nạp, gồm mã test. Hai phép đo có mẫu số khác nhau.
 CI chạy cả hai và E2E trên bản production preview. Việc thay workflow local
 không có nghĩa một lượt GitHub Actions mới đã chạy thành công.
+
+Kết quả local và danh sách phạm vi được đối chiếu ở
+[cập nhật độ phủ 100%](business-coverage-100.md) cùng tệp
+`business-coverage-100-validation.json`. Lượt mới xác nhận cả 159 tệp JavaScript
+hiện có trong bốn thư mục đều được nạp và không còn dòng chưa chạy. Đây là
+100% dòng, không phải 100% nhánh hoặc hàm.
