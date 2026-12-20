@@ -36,6 +36,7 @@ const PAGE_METADATA = Object.freeze({
 const PAGES_WITH_LOCAL_HEADING = new Set([
   '/dashboard',
   '/attendance',
+  '/exams',
   '/admissions',
   '/timetable',
   '/jobs',

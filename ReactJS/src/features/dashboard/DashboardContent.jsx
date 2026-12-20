@@ -21,6 +21,7 @@ import {
 } from '@ant-design/icons';
 import priorityDot from './assets/figma/priority-dot.svg';
 import quickLinkDot from './assets/figma/quick-link-dot.svg';
+import AttendanceTrendChart from './AttendanceTrendChart';
 
 const metricIcons = {
   schools: <BankOutlined />,
@@ -172,24 +173,9 @@ const DashboardContent = ({ data, role, analytics = {}, activities = [], navigat
   const renderAttendance = () => {
     const trend = (analytics.attendance?.trend || []).slice(-7);
     if (!trend.length) return <EmptyState>Chưa có dữ liệu điểm danh trong khoảng thời gian này.</EmptyState>;
-    const width = 600; const height = 242; const left = 52; const right = 586; const top = 23; const bottom = 194;
-    const values = trend.map((entry) => Number(entry.total ? ((entry.present + entry.late) / entry.total) * 100 : 0));
-    const floor = Math.max(0, Math.floor(Math.min(...values) / 5) * 5 - 5);
-    const ceil = Math.min(100, Math.max(95, Math.ceil(Math.max(...values) / 5) * 5));
-    const points = values.map((value, index) => {
-      const x = left + (trend.length === 1 ? 0 : index * (right - left) / (trend.length - 1));
-      const y = bottom - ((value - floor) / Math.max(1, ceil - floor)) * (bottom - top);
-      return { x, y, value, date: trend[index].date };
-    });
-    const line = points.map((point) => `${point.x},${point.y}`).join(' ');
-    const gridValues = [ceil, Math.round((ceil + floor * 3) / 4), Math.round((ceil + floor) / 2), floor];
     return <div className="dashboard-chart-wrap">
       <div className="dashboard-chart-badge">{formatNumber(analytics.attendance?.attendanceRate)}% hôm nay</div>
-      <svg className="dashboard-attendance-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Tỷ lệ chuyên cần theo từng ngày">
-        {gridValues.map((value, index) => { const y = top + index * (bottom - top) / 3; return <g key={`${value}-${index}`}><line x1={left} y1={y} x2={right} y2={y} /><text x="0" y={y + 4}>{formatNumber(value)}%</text></g>; })}
-        <polyline points={line} />
-        {points.map((point) => <g key={point.date}><circle cx={point.x} cy={point.y} r="4" /><text className="dashboard-chart-date" x={point.x} y="222" textAnchor="middle">{new Date(`${point.date}T00:00:00`).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })}</text></g>)}
-      </svg>
+      <AttendanceTrendChart trend={trend} />
     </div>;
   };
 

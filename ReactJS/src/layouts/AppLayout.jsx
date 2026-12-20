@@ -441,12 +441,14 @@ const AppLayout = () => {
         <Header className="app-header dashboard-app-header">
           <div className="dashboard-header-content">
               <div className="dashboard-header-left">
-                {compactNavigation && <Button aria-label="Mở menu điều hướng" icon={<MenuOutlined />} onClick={() => setMobileMenuOpen(true)} />}
-                <div className="dashboard-wordmark" aria-label={appName}>
-                  <span className="dashboard-brand-mark"><img src={brandLeafTeal} alt="" /><img src={brandLeafAmber} alt="" /></span>
-                  <strong>{appName}</strong>
+                <div className="dashboard-header-brand">
+                  {compactNavigation && <Button aria-label="Mở menu điều hướng" icon={<MenuOutlined />} onClick={() => setMobileMenuOpen(true)} />}
+                  <div className="dashboard-wordmark" aria-label={appName}>
+                    <span className="dashboard-brand-mark"><img src={brandLeafTeal} alt="" /><img src={brandLeafAmber} alt="" /></span>
+                    <strong>{appName}</strong>
+                  </div>
+                  {!compactNavigation && <span className="dashboard-header-divider" aria-hidden="true" />}
                 </div>
-                {!compactNavigation && <span className="dashboard-header-divider" aria-hidden="true" />}
                 <div className="dashboard-scope-pill" aria-label="Phạm vi hiện tại">
                   <span className="dashboard-scope-icon" aria-hidden="true">⌂</span>
                   <span className="dashboard-scope-copy"><strong>{dashboardScope}</strong><small>Phạm vi hiện tại · {getSchoolYear()}</small></span>

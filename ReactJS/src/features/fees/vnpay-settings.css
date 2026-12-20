@@ -1,0 +1,20 @@
+.vnpay-settings .ant-alert-description,
+.vnpay-settings .ant-typography-secondary {
+  color: #46545c;
+}
+
+.vnpay-settings .ant-btn-dangerous {
+  border-color: #b42318;
+  color: #b42318;
+}
+
+.vnpay-settings .ant-btn-dangerous:hover,
+.vnpay-settings .ant-btn-dangerous:focus-visible {
+  border-color: #8f1d14;
+  color: #8f1d14;
+}
+
+.vnpay-settings .ant-btn-dangerous:active {
+  border-color: #761910;
+  color: #761910;
+}

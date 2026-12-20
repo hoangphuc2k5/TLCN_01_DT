@@ -136,6 +136,7 @@ body {
 
 .dashboard-header-content,
 .dashboard-header-left,
+.dashboard-header-brand,
 .dashboard-header-actions,
 .dashboard-wordmark,
 .dashboard-scope-pill,
@@ -154,6 +155,11 @@ body {
 .dashboard-header-left {
   min-width: 0;
   gap: 24px;
+}
+
+.dashboard-header-brand {
+  flex: 0 0 auto;
+  gap: 10px;
 }
 
 .dashboard-wordmark {
@@ -905,6 +911,7 @@ body {
 }
 
 @media (min-width: 992px) {
+  .dashboard-header-brand,
   .dashboard-wordmark,
   .dashboard-header-divider {
     display: none;
@@ -1107,6 +1114,7 @@ body {
 
 .app-shell-figma .dashboard-app-header .dashboard-account-details small {
   color: #e0edf5;
+  font-size: 12px;
 }
 
 .app-shell-figma .app-page-header {
@@ -1177,4 +1185,82 @@ body {
 
 a {
   color: inherit;
+}
+
+@media (max-width: 991px) {
+  .dashboard-header-left {
+    flex: 1 1 auto;
+  }
+
+  .dashboard-scope-pill {
+    width: auto;
+    flex: 1 1 auto;
+  }
+
+  .app-shell-figma .dashboard-app-header .dashboard-scope-copy strong {
+    font-size: 14px;
+  }
+
+  .app-shell-figma .dashboard-app-header .dashboard-scope-copy small {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 767px) {
+  .app-shell-figma .app-main-layout {
+    padding-top: 0;
+  }
+
+  .app-shell-figma .app-page-header {
+    align-items: flex-start;
+  }
+
+  .app-shell-figma .app-page-title,
+  .app-shell-dashboard .dashboard-heading h1 {
+    font-size: 20px;
+  }
+
+  .app-shell-figma .dashboard-app-header {
+    position: relative;
+    height: auto;
+    flex: 0 0 auto;
+    padding: 6px 12px 8px;
+  }
+
+  .dashboard-header-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+
+  .dashboard-header-left {
+    display: contents;
+  }
+
+  .dashboard-header-brand {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .dashboard-header-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .dashboard-scope-pill {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    height: auto;
+    min-height: 34px;
+    padding: 3px 0;
+  }
+
+  .app-shell-figma .dashboard-app-header .dashboard-scope-copy strong,
+  .app-shell-figma .dashboard-app-header .dashboard-scope-copy small {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    letter-spacing: normal;
+  }
 }
