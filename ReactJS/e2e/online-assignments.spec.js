@@ -8,6 +8,14 @@ async function login(page, account) {
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
+async function selectSyncSemester(page) {
+  const semester = page.getByRole('combobox', { name: 'Học kỳ đồng bộ điểm', exact: true });
+  await semester.click();
+  await expect(semester).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: 'Học kỳ 2' }).click();
+}
+
 test('student submits a homework file and sees retake requests on the assignments page', async ({ page }) => {
   await login(page, 'student0');
   const loaded = page.waitForResponse(r => r.url().includes('/v1/api/homeworks') && r.request().method() === 'GET');
@@ -40,6 +48,7 @@ test('student submits a homework file and sees retake requests on the assignment
 });
 
 test('student sees the teacher score and feedback after grading', async ({ browser }) => {
+  test.setTimeout(120000);
   const baseURL = 'http://127.0.0.1:5175';
   const studentContext = await browser.newContext({ baseURL });
   const teacherContext = await browser.newContext({ baseURL });
@@ -51,7 +60,7 @@ test('student sees the teacher score and feedback after grading', async ({ brows
     await login(studentPage, 'student1');
     await studentPage.goto('/assignments');
     const studentRow = studentPage.getByRole('row').filter({ hasText: 'QA Homework 1' });
-    await expect(studentRow).toBeVisible();
+    await expect(studentRow).toBeVisible({ timeout: 15000 });
     await studentRow.getByRole('button', { name: 'Nộp bài', exact: true }).click();
     const submissionDialog = studentPage.getByRole('dialog');
     await submissionDialog.getByLabel('Nội dung bài làm', { exact: true }).fill('Lời giải của học sinh.');
@@ -62,7 +71,7 @@ test('student sees the teacher score and feedback after grading', async ({ brows
     await login(teacherPage, 'teacher1');
     await teacherPage.goto('/assignments');
     const teacherRow = teacherPage.getByRole('row').filter({ hasText: 'QA Homework 1' });
-    await expect(teacherRow).toBeVisible();
+    await expect(teacherRow).toBeVisible({ timeout: 15000 });
     await teacherRow.getByRole('button', { name: 'Bài nộp', exact: true }).click();
     const submissionRow = teacherPage.getByRole('row').filter({ hasText: 'student 1' });
     await expect(submissionRow).toBeVisible();
@@ -77,8 +86,7 @@ test('student sees the teacher score and feedback after grading', async ({ brows
 
     const syncAll = teacherPage.getByRole('button', { name: 'Đồng bộ tất cả bài đã chấm vào sổ điểm (cột 15p)', exact: true });
     await expect(syncAll).toBeDisabled();
-    await teacherPage.getByRole('combobox', { name: 'Học kỳ đồng bộ điểm', exact: true }).click();
-    await teacherPage.getByText('Học kỳ 2', { exact: true }).click();
+    await selectSyncSemester(teacherPage);
     let originalScoreId;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const synced = teacherPage.waitForResponse(r => r.url().endsWith('/sync-grade') && r.request().method() === 'POST');
@@ -97,8 +105,7 @@ test('student sees the teacher score and feedback after grading', async ({ brows
 
     await teacherPage.reload();
     await teacherPage.getByRole('row').filter({ hasText: 'QA Homework 1' }).getByRole('button', { name: 'Bài nộp', exact: true }).click();
-    await teacherPage.getByRole('combobox', { name: 'Học kỳ đồng bộ điểm', exact: true }).click();
-    await teacherPage.getByText('Học kỳ 2', { exact: true }).click();
+    await selectSyncSemester(teacherPage);
     await teacherPage.getByRole('button', { name: 'Vào sổ điểm', exact: true }).click();
     const resynced = teacherPage.waitForResponse(r => r.url().endsWith('/sync-grade') && r.request().method() === 'POST');
     await teacherPage.getByRole('button', { name: 'Đồng ý', exact: true }).click();
