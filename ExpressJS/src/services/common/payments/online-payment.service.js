@@ -1,7 +1,7 @@
 function createOnlinePaymentService(dependencies) {
   const persistence = dependencies.persistence;
   const ApiError = require("../../../utils/common/http/api-error.util");
-  const { FEE_STATUS } = require("../../../config/constants/status.config");
+  const { refreshInvoiceStatus } = require('../../../utils/common/payments/online-invoice-status.util');
   const { objectId, schoolScope, personalStudentIds } = dependencies.services["data-scope"];
   const { getGateway } = dependencies.services["payment-gateway"];
   const schoolPaymentSettings = dependencies.services['school-payment-settings'];
@@ -14,17 +14,6 @@ function createOnlinePaymentService(dependencies) {
     const ids = await personalStudentIds(actor);
     if (ids !== null) filter.studentId = { $in: ids };
     return filter;
-  };
-  
-  const refreshInvoiceStatus = invoice => {
-    if (invoice.paidAmount <= 0) {
-      invoice.status = new Date(invoice.dueDate) < new Date() ? FEE_STATUS.OVERDUE : FEE_STATUS.UNPAID;
-    } else if (invoice.paidAmount >= invoice.amount) {
-      invoice.status = FEE_STATUS.PAID;
-    } else {
-      invoice.status = FEE_STATUS.PARTIAL;
-    }
-    return invoice;
   };
   
   const createOnlinePayment = async (actor, data = {}, context = {}) => {

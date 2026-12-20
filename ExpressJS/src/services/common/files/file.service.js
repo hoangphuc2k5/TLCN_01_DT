@@ -56,6 +56,7 @@ function createFileService(dependencies) {
       if (released.modifiedCount !== 1) throw new ApiError(409, 'Bộ đếm dung lượng cần được kiểm tra');
       await persistence.purgeAssetDeleteMany({ fileAssetId: current._id, schoolId: current.schoolId }, session);
       await persistence.purgeAssetDeleteMany2({ fileAssetId: current._id, schoolId: current.schoolId }, session);
+      await persistence.purgeStudentDocuments({ fileAssetId: current._id, schoolId: current.schoolId }, session);
       await persistence.purgeAssetUpdateMany({ schoolId: current.schoolId, attachmentIds: current._id }, { $pull: { attachmentIds: current._id } }, { session });
       await persistence.purgeAssetDeleteOne({ _id: current._id }, session);
     });

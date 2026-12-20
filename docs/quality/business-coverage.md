@@ -14,7 +14,7 @@ khỏi phép đo này. Đây là phạm vi mã nghiệp vụ đã nạp, không 
 của mọi tệp trong repository. Các service và repository được container nạp
 khi khởi tạo ứng dụng. Log từng tệp là nguồn kiểm tra phạm vi thực tế.
 
-Ngưỡng dòng là **70%** theo bản cam kết ở
+Ngưỡng dòng tự động hiện tại là **100%**; mức cam kết ban đầu vẫn là **70%** ở
 `docs/planning/rubric-commitment-step3.md`. Không lấy trung bình các phần trăm
 từng tệp; sử dụng dòng `all files` do Node tính theo số dòng của tập đã lọc.
 Nhánh và hàm vẫn được ghi để tham khảo, không thay cho chỉ tiêu dòng.

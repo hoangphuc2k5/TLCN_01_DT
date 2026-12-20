@@ -32,3 +32,14 @@ test('keeps the maximum feasible number of lessons and describes competing class
   const invalid = [{ ...result.slots[0], room: 'khác' }, ...result.slots.slice(1)];
   assert.match(checkPlan(plan, invalid, false), /khác phòng/);
 });
+
+test('matching fallback recovers a feasible schedule left incomplete by deterministic greedy choices', () => {
+  const plan = { days: [1], periods: 3, lessons: ['a', 'b', 'c'].map(name => ({ subjectId: name, teacherId: name, count: 1, room: '' })) };
+  const result = generateTimetable(plan, [], slot => (slot.teacherId === 'a' ? slot.period === 3 : slot.period === 2) ? 'Teacher unavailable' : null, () => 0);
+  assert.equal(result.slots.length, 3);
+  assert.deepEqual(result.missing, []);
+  assert.equal(new Set(result.slots.map(timeKey)).size, 3);
+  assert.equal(result.slots.find(slot => slot.teacherId === 'a').period, 2);
+  assert.equal(checkPlan(plan, result.slots, true), null);
+  assert.match(checkPlan(plan, [{ subjectId: 'a', teacherId: 'a', dayOfWeek: 2, period: 1 }], false), /nằm ngoài/);
+});

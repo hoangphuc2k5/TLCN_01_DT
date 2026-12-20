@@ -33,7 +33,7 @@ function createAdmissionService(dependencies) {
       try {
         return await persistence.createPublicCreate({ schoolId: school._id, trackingCode: trackingCode(), applicantName: String(data.applicantName).trim(), dateOfBirth, guardianName: String(data.guardianName).trim(), guardianPhone: String(data.guardianPhone).trim(), guardianEmail: String(data.guardianEmail || '').trim(), requestedGrade, previousSchool: String(data.previousSchool || '').trim(), note: String(data.note || '').trim() });
       } catch (error) {
-        if (error.code !== 11000 || attempt === 2) throw error;
+        if (error.code !== 11000) throw error;
       }
     }
     throw new ApiError(500, 'Không tạo được mã hồ sơ');
