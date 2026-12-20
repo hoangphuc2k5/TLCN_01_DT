@@ -50,6 +50,10 @@ class FileRepository {
     return this.models["material-download"].deleteMany(arg1).session(arg2);
   }
 
+  purgeStudentDocuments(filter, session) {
+    return this.models['student-document'].deleteMany(filter).session(session);
+  }
+
   purgeAssetUpdateMany(arg1, arg2, arg3) {
     return this.models["homework-submission"].updateMany(arg1, arg2, arg3);
   }

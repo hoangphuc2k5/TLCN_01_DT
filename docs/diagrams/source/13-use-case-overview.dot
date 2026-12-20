@@ -1,0 +1,31 @@
+graph usecases {
+  graph [rankdir=LR, bgcolor="white", fontname="Arial", nodesep=0.30, ranksep=1.15, pad=0.2, splines=polyline];
+  node [fontname="Arial", fontsize=14, color="#334155", fontcolor="#111827", penwidth=1.1];
+  edge [color="#64748b", penwidth=1.0];
+  SA [shape=box, label="«actor»\nQuản trị hệ thống"];
+  CA [shape=box, label="«actor»\nQuản lý cụm"];
+  HT [shape=box, label="«actor»\nBan giám hiệu"];
+  GVU [shape=box, label="«actor»\nGiáo vụ"];
+  GV [shape=box, label="«actor»\nGiáo viên"];
+  HS [shape=box, label="«actor»\nHọc sinh"];
+  PH [shape=box, label="«actor»\nPhụ huynh"];
+  KT [shape=box, label="«actor»\nKế toán"];
+  TT [shape=box, label="«actor»\nThủ thư"];
+  subgraph cluster_system {
+    label="EDUMOET — các nhóm use case tổng quan"; color="#475569"; fontname="Arial"; fontsize=16; margin=20;
+    node [shape=ellipse, style=filled, fillcolor="#f8fafc"];
+    U1 [label="Quản lý cụm, trường,\nvai trò và vận hành"];
+    U2 [label="Tổ chức năm học, lớp, môn,\nphân công và thời khóa biểu"];
+    U3 [label="Tuyển sinh, hồ sơ,\nchuyển lớp / chuyển trường"];
+    U4 [label="Điểm danh, điểm số,\nhạnh kiểm và giáo án"];
+    U5 [label="Giao, nộp và chấm bài tập;\ntổ chức / thực hiện bài thi"];
+    U6 [label="Theo dõi học tập,\nlịch và liên lạc gia đình"];
+    U7 [label="Quản lý học phí,\ncông nợ và thanh toán"];
+    U8 [label="Quản lý thư viện,\nmượn trả và cơ sở vật chất"];
+  }
+  SA -- U1; CA -- U1; CA -- U2; HT -- U2; HT -- U3; HT -- U4;
+  GVU -- U2; GVU -- U3; GV -- U4; GV -- U5; GV -- U6;
+  HS -- U5; HS -- U6; PH -- U6; PH -- U7; KT -- U7; TT -- U8;
+  {rank=same; SA; CA; HT; GVU; GV;}
+  {rank=same; HS; PH; KT; TT;}
+}

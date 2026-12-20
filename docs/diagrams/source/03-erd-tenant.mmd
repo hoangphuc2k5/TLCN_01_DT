@@ -1,0 +1,61 @@
+erDiagram
+  direction TB
+  Cluster {
+    ObjectId _id PK
+    string name
+    string code
+  }
+  School {
+    ObjectId _id PK
+    ObjectId clusterId "Tùy chọn"
+    string code UK
+    string subdomain UK
+    string schoolType
+    string status
+  }
+  Role {
+    ObjectId _id PK
+    string code UK
+    ObjectId schoolId "Tùy chọn"
+    ObjectId clusterId "Tùy chọn"
+    array permissions "Nhúng resource và actions"
+  }
+  User {
+    ObjectId _id PK
+    string email UK
+    string role "Mã vai trò, không phải ObjectId"
+    ObjectId schoolId "Tùy chọn theo vai trò"
+    ObjectId clusterId "Tùy chọn theo vai trò"
+    ObjectId classId "Lớp hiện tại, tùy chọn"
+    array parentOf "Tham chiếu User học sinh"
+    array classHistory "Lịch sử nhúng"
+  }
+  AcademicYear {
+    ObjectId _id PK
+    ObjectId schoolId
+    string name
+    Date startDate
+    Date endDate
+    boolean isCurrent
+  }
+  "Class" {
+    ObjectId _id PK
+    ObjectId schoolId
+    ObjectId academicYearId
+    ObjectId homeroomTeacherId "Tùy chọn"
+    string name
+    number gradeLevel
+    number maxStudents
+  }
+  Cluster o|..o{ School : "clusterId"
+  School o|..o{ User : "schoolId"
+  Cluster o|..o{ User : "clusterId"
+  Role ||..o{ User : "Quan hệ logic qua code / role"
+  School o|..o{ Role : "schoolId"
+  Cluster o|..o{ Role : "clusterId"
+  School ||..o{ AcademicYear : "schoolId"
+  AcademicYear ||..o{ "Class" : "academicYearId"
+  School ||..o{ "Class" : "schoolId"
+  "Class" o|..o{ User : "classId hiện tại"
+  User o|..o{ "Class" : "homeroomTeacherId"
+  User }o..o{ User : "parentOf phụ huynh - con"

@@ -60,6 +60,8 @@ export const downloadHomeworkAttachmentApi = (id, name) => downloadPrivateFile(`
 
 export const gradeHomeworkApi = (id, data) => axios.patch(`/v1/api/assignment-submissions/${id}/grade`, data);
 
+export const syncHomeworkGradeApi = (id, semester) => axios.post(`/v1/api/assignment-submissions/${id}/sync-grade`, { semester });
+
 export const getLessonPlansApi = (params) => axios.get('/v1/api/lesson-plans', { params });
 
 export const createLessonPlanApi = data => axios.post('/v1/api/lesson-plans', data);

@@ -9,6 +9,15 @@ const SeedAcademicData = require('./seed/academic-data.seed');
 const SeedFunctionalData = require('./seed/functional-data.seed');
 
 const DEMO_PASSWORD = 'Password@123';
+
+function resolveSeedPassword(env = process.env) {
+  const password = env.DEFAULT_PASSWORD || '';
+  if (env.NODE_ENV === 'production' && (password.trim().length < 12 || password.trim() === DEMO_PASSWORD)) {
+    throw new Error('Set a unique DEFAULT_PASSWORD of at least 12 characters before seeding in production mode');
+  }
+  return password || DEMO_PASSWORD;
+}
+
 const COLLECTIONS_TO_CLEAR = [
   'notification', 'leave-request', 'attendance', 'grade', 'fee-invoice',
   'timetable', 'teacher-assignment', 'announcement', 'exam-attempt', 'exam',
@@ -20,6 +29,8 @@ const COLLECTIONS_TO_CLEAR = [
 
 class SeedService {
   constructor(dependencies) {
+    // The container copies own properties into its circular-dependency placeholder.
+    this.run = this.run.bind(this);
     this.seedRepository = dependencies.repositories.seed;
     this.seedSystemRoles = dependencies.services.role.seedSystemRoles;
     this.logger = dependencies.logger;
@@ -30,19 +41,20 @@ class SeedService {
   }
 
   async run() {
+    const seedPassword = resolveSeedPassword();
     this.logger.log('Connected. Clearing old data...');
     await this.seedRepository.clear(COLLECTIONS_TO_CLEAR);
 
     this.logger.log('Seeding system roles...');
     await this.seedSystemRoles({ force: true });
-    const password = await bcrypt.hash(DEMO_PASSWORD, 10);
+    const password = await bcrypt.hash(seedPassword, 10);
     const platform = await this.platformData.seed();
     const accounts = await this.accounts.seed({ ...platform, password });
     const academic = await this.academicData.seed({ ...platform, ...accounts, password });
     await this.functionalData.seed({ ...platform, ...accounts, ...academic });
 
     this.logger.log('\n========== SEED COMPLETE ==========');
-    this.logger.log('Password for all accounts: ' + DEMO_PASSWORD + '\n');
+    this.logger.log('Accounts use the configured seed password.\n');
     this.logger.log('Accounts:');
     this.logger.log('  superadmin@system.vn          SUPER_ADMIN');
     this.logger.log('  cluster@anhsang.edu.vn        CLUSTER_ADMIN');
@@ -60,3 +72,4 @@ class SeedService {
 }
 
 module.exports = SeedService;
+module.exports.resolveSeedPassword = resolveSeedPassword;

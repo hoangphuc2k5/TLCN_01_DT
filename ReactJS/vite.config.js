@@ -10,14 +10,12 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           const normalizedId = id.replaceAll('\\', '/');
-          const antdComponent = normalizedId.match(/\/node_modules\/antd\/es\/([^/]+)\//)?.[1];
-          if (antdComponent) {
-            if (['form', 'date-picker', 'input', 'input-number', 'select', 'upload', 'radio', 'checkbox'].includes(antdComponent)) {
-              return 'vendor-antd-form-fields';
-            }
-            if (['table', 'tree', 'list', 'pagination'].includes(antdComponent)) return 'vendor-antd-data';
-          }
           if (normalizedId.includes('/node_modules/')) {
+            if (normalizedId.includes('/node_modules/axios/')) return 'vendor-http';
+            if (normalizedId.includes('/node_modules/antd/es/config-provider/') ||
+                normalizedId.includes('/node_modules/antd/es/spin/') ||
+                normalizedId.includes('/node_modules/antd/locale/') ||
+                normalizedId.includes('/node_modules/@ant-design/cssinjs/')) return 'vendor-antd-core';
             if (
               normalizedId.includes('/node_modules/react/') ||
               normalizedId.includes('/node_modules/react-dom/') ||

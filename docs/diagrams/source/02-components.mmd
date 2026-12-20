@@ -1,0 +1,27 @@
+flowchart TB
+  UI["React SPA<br/>Routes, features, state, giao diện theo vai trò"]
+  API["Express app.js<br/>REST /v1/api"]
+  SEC["Middleware<br/>Xác thực → tenantContext → quyền tài nguyên / hành động"]
+  RT["Feature routes → controllers → DTO"]
+  subgraph BUSINESS["Dịch vụ nghiệp vụ trong cùng ứng dụng Express"]
+    direction LR
+    AD["Admin<br/>Tenant, user, role, học vụ,<br/>tuyển sinh, hồ sơ, chuyển trường"]
+    TE["Teacher và academics<br/>Điểm danh, điểm, giáo án,<br/>bài tập, thi online"]
+    FI["Finance / operations<br/>Học phí, thanh toán,<br/>thư viện, cơ sở vật chất"]
+    CO["Common<br/>File, thông báo, lịch,<br/>dashboard, nhập / xuất"]
+  end
+  REPO["Repositories<br/>Truy vấn, transaction, persistence"]
+  MODEL["Mongoose models<br/>Schema và index"]
+  DB[("MongoDB")]
+  DI["config/container.js<br/>Khởi tạo và nối dependency"]
+  FILE["File storage adapter<br/>Local hoặc S3 theo cấu hình"]
+  JOB["Worker CLI<br/>Job handler / job queue trong MongoDB"]
+  LIVE["Realtime transports<br/>WebSocket tin nhắn / SSE thông báo"]
+  UI -->|"HTTP / JSON, multipart"| API --> SEC --> RT
+  RT --> AD & TE & FI & CO
+  AD & TE & FI & CO --> REPO --> MODEL --> DB
+  CO --> FILE
+  JOB --> REPO
+  DI -. "Inject dependency" .-> RT & BUSINESS & REPO
+  LIVE <--> UI
+  LIVE --> CO

@@ -1,6 +1,7 @@
 function createScheduleTransactionService(dependencies) {
   const persistence = dependencies.persistence;
   const ApiError = require("../../../utils/common/http/api-error.util");
+  const { isTransactionUnavailable } = require('../../../utils/common/database/transaction-error.util');
   
   // All timetable writes and teacher leave approvals serialize on the same school.
   // The write happens before reads, so a transaction retry sees the winner's schedule.
@@ -12,7 +13,7 @@ function createScheduleTransactionService(dependencies) {
         return work(session);
       });
     } catch (error) {
-      if (error.code === 20 || error.codeName === 'IllegalOperation') {
+      if (isTransactionUnavailable(error)) {
         throw new ApiError(503, 'Cập nhật lịch cần MongoDB replica set để bảo đảm không trùng lịch');
       }
       throw error;

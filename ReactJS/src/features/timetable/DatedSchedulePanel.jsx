@@ -128,7 +128,7 @@ export default function DatedSchedulePanel({ classId, teacherId, active }) {
         {years.length > 0 && (
           <Select
             style={{ minWidth: 160 }}
-            placeholder="Chọn năm học"
+            aria-label="Chọn năm học" placeholder="Chọn năm học"
             value={selectedYearId}
             onChange={handleYearChange}
             options={years.map(y => ({ value: y._id, label: `${y.name}${y.isCurrent ? ' (Hiện tại)' : ''}` }))}
@@ -137,7 +137,7 @@ export default function DatedSchedulePanel({ classId, teacherId, active }) {
         {weeks.length > 0 && (
           <Select
             style={{ minWidth: 280 }}
-            placeholder="Chọn tuần học"
+            aria-label="Chọn tuần học" placeholder="Chọn tuần học"
             value={selectedWeek}
             onChange={handleWeekChange}
             options={weeks.map(w => ({ value: w.value, label: w.label }))}

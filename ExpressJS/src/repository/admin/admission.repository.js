@@ -26,16 +26,28 @@ class AdmissionRepository {
     return this.models["admission-application"].find(arg1).populate('schoolId', 'name code').populate('reviewedBy', 'name email').populate('enrolledStudentId', 'name email code').sort(arg2).limit(500);
   }
 
-  rowFindOne2(arg1) {
-    return this.models["admission-application"].findOne(arg1);
+  rowFindOne2(arg1, session = null) {
+    return this.models["admission-application"].findOne(arg1).session(session);
   }
 
-  studentFindByAdmissionId(arg1) {
-    return this.models.user.findOne({ admissionApplicationId: arg1 }).select('+admissionApplicationId');
+  studentFindByAdmissionId(arg1, session = null) {
+    return this.models.user.findOne({ admissionApplicationId: arg1 }).select('+admissionApplicationId').session(session);
   }
 
-  reviewSave(document) {
-    return document.save();
+  reviewSave(document, options = {}) {
+    return document.save(options);
+  }
+
+  enrollmentClass(id, schoolId, session) {
+    return this.models.class.findOne({ _id: id, schoolId }).session(session);
+  }
+
+  enrollmentYearExists(id, schoolId, session) {
+    return this.models['academic-year'].exists({ _id: id, schoolId, status: 'ACTIVE' }).session(session);
+  }
+
+  enrollmentStudentCount(classId, schoolId, session) {
+    return this.models.user.countDocuments({ classId, schoolId, role: 'STUDENT', status: 'ACTIVE' }).session(session);
   }
 }
 

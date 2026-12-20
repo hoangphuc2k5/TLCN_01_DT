@@ -1,10 +1,11 @@
 function createGradeService(dependencies) {
   const persistence = dependencies.persistence;
   const ApiError = require("../../utils/common/http/api-error.util");
+  const { isTransactionUnavailable } = require('../../utils/common/database/transaction-error.util');
   const { getGradeStrategy } = dependencies.services["grade-strategy"];
   const { ROLES } = require("../../config/constants/roles.config");
   const { buildExportScope } = dependencies.services["export-scope"];
-  const { academicReferences } = dependencies.services["write-scope"];
+  const { academicReferences, scopedDocument } = dependencies.services["write-scope"];
   const withStudentLock = async (studentId, work) => {
     try {
       return await persistence.withStudentLockTransaction(async session => {
@@ -13,7 +14,7 @@ function createGradeService(dependencies) {
         return work(session);
       });
     } catch (error) {
-      if (error.code === 20 || error.codeName === 'IllegalOperation') throw new ApiError(503, 'Cập nhật điểm cần MongoDB replica set để bảo toàn dữ liệu khi chuyển lớp');
+      if (isTransactionUnavailable(error)) throw new ApiError(503, 'Cập nhật điểm cần MongoDB replica set để bảo toàn dữ liệu khi chuyển lớp');
       throw error;
     }
   };
@@ -27,25 +28,23 @@ function createGradeService(dependencies) {
     });
   };
   
-  const writeGrade = async (actor, data, session) => {
+  const writeGrade = async (actor, data, session, { syncSource = false } = {}) => {
     const {
       academicYearId,
       classId,
       subjectId,
       studentId,
       semester = 1,
-      scores,
+      scores: requestedScores,
       strategy = 'weighted',
     } = data;
   
-    if (!academicYearId || !classId || !subjectId || !studentId || !scores?.length) {
+    if (!academicYearId || !classId || !subjectId || !studentId || !Array.isArray(requestedScores) || !requestedScores.length || requestedScores.some(item => !item || typeof item !== 'object')) {
       throw new ApiError(400, 'Thiếu thông tin điểm');
     }
   
     const calc = getGradeStrategy(strategy);
     const cls = await academicReferences(actor, data, { historicalStudent: true });
-    const average = calc.calculateAverage(scores);
-    const classification = calc.classify(average);
   
     const filter = {
       schoolId: cls.schoolId,
@@ -57,6 +56,15 @@ function createGradeService(dependencies) {
     };
   
     const existing = await persistence.existingFindOne(filter, session);
+    const linkedScores = (existing?.scores || []).filter(item => item.sourceSubmissionId);
+    // Manual grade entry replaces manual columns only; provenance is owned by the sync endpoint.
+    const scores = syncSource ? requestedScores : [
+      ...requestedScores.filter(item => !item.sourceSubmissionId && !linkedScores.some(linked => String(linked._id) === String(item._id))),
+      ...linkedScores.map(item => item.toObject()),
+    ];
+    if (!scores.length) throw new ApiError(400, 'Không có điểm nhập tay hợp lệ');
+    const average = calc.calculateAverage(scores);
+    const classification = calc.classify(average);
     if (existing) {
       const updated = await persistence.updatedFindOneAndUpdate({ _id: existing._id, classId: cls._id }, {
         scores,
@@ -90,6 +98,7 @@ function createGradeService(dependencies) {
   };
   
   const addScore = async (actor, gradeId, scoreItem) => {
+    if (scoreItem.sourceSubmissionId !== undefined) throw new ApiError(400, 'Nguồn bài nộp chỉ được ghi qua đồng bộ bài tập');
     const initial = await persistence.initialFindById(gradeId);
     if (!initial) throw new ApiError(404, 'Không tìm thấy bảng điểm');
     await academicReferences(actor, initial, { historicalStudent: true });
@@ -113,7 +122,37 @@ function createGradeService(dependencies) {
     return updated;
   };
   
-  return { listGrades, upsertGrade, addScore };
+  const syncHomeworkScore = async (actor, submissionId, data = {}) => {
+    if (![1, 2].includes(data.semester)) throw new ApiError(400, 'Cần chọn học kỳ 1 hoặc 2');
+    const initial = await scopedDocument('homework-submission', actor, submissionId);
+    // Homework visibility restricts teachers to their own assignments, in addition to grade permissions on the route.
+    await dependencies.services.homework.getHomework(actor, initial.homeworkId);
+    return withStudentLock(initial.studentId, async session => {
+      const submission = await persistence.syncSubmission(initial._id, session);
+      if (!submission || submission.status !== 'GRADED') throw new ApiError(409, 'Chỉ đồng bộ bài đã chấm');
+      const homework = await persistence.syncHomework(submission.homeworkId, session);
+      if (!homework || String(homework.schoolId) !== String(submission.schoolId)) throw new ApiError(409, 'Bài tập không còn hợp lệ');
+      if (!Number.isFinite(submission.score) || submission.score < 0 || !Number.isFinite(homework.maxScore) || homework.maxScore <= 0 || submission.score > homework.maxScore) throw new ApiError(409, 'Điểm bài tập không hợp lệ');
+      const identity = { schoolId: homework.schoolId, studentId: submission.studentId, subjectId: homework.subjectId, academicYearId: homework.academicYearId };
+      const linked = await persistence.syncedGrade({ ...identity, 'scores.sourceSubmissionId': submission._id }, session);
+      if (linked && linked.semester !== data.semester) throw new ApiError(409, 'Bài nộp đã được đồng bộ vào học kỳ khác');
+      const existing = await persistence.existingFindOne({ ...identity, semester: data.semester }, session);
+      if (existing && String(existing.classId) !== String(homework.classId)) throw new ApiError(409, 'Bảng điểm đã bàn giao sang lớp khác; không đồng bộ từ lớp cũ');
+      const scores = (existing?.scores || []).map(score => score.toObject());
+      const score = Math.round((submission.score / homework.maxScore) * 1000) / 100;
+      const previous = scores.find(item => String(item.sourceSubmissionId) === String(submission._id));
+      if (previous) {
+        previous.score = score;
+      } else {
+        scores.push({ type: 'QUIZ_15', score, weight: 1, note: `Bài: ${homework.title}`, sourceSubmissionId: submission._id });
+      }
+      return writeGrade(actor, {
+        ...identity, classId: homework.classId, semester: data.semester, scores, strategy: 'weighted',
+      }, session, { syncSource: true });
+    });
+  };
+
+  return { listGrades, upsertGrade, addScore, syncHomeworkScore };
   
 }
 

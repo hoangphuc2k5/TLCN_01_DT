@@ -65,6 +65,12 @@
 
 .exam-page-section > .ant-typography {
   margin-bottom: 12px;
+  font-size: 18px;
+}
+
+.exam-page-section .ant-table-expanded-row-fixed,
+.exam-page-section .ant-empty-description {
+  color: #46545c;
 }
 
 .exam-builder__metadata {

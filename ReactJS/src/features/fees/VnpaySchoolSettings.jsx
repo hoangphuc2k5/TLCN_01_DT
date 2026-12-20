@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Form, Input, message, Popconfirm, Space, Tag, Typography } from 'antd';
+import './vnpay-settings.css';
 import {
   disableVnpaySchoolSettingsApi,
   getVnpaySchoolSettingsApi,
@@ -58,6 +59,7 @@ const VnpaySchoolSettings = () => {
 
   return (
     <Card
+      className="vnpay-settings"
       title="Cấu hình nhận thanh toán VNPay"
       loading={loading}
       style={{ marginBottom: 16 }}

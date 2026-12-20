@@ -22,7 +22,10 @@ instance.interceptors.request.use(
 instance.interceptors.response.use(
   (response) => (response?.data !== undefined ? response.data : response),
   (error) => {
-    if (error?.response?.status === 401 && !error.config?.url?.startsWith('/v1/api/online-payments/vnpay/return')) {
+    const token = localStorage.getItem('access_token');
+    const authorization = error.config?.headers?.Authorization || error.config?.headers?.authorization;
+    // A response from an earlier session must not clear a token issued by a later login.
+    if (error?.response?.status === 401 && token && authorization === `Bearer ${token}` && !error.config?.url?.startsWith('/v1/api/online-payments/vnpay/return')) {
       localStorage.removeItem('access_token');
     }
     if (error?.response?.data) return error.response.data;

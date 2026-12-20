@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Card, Form, Space, Table, Tag, message } from 'antd';
+import { Button, Card, Form, Space, Tag, message } from 'antd';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import {
@@ -11,6 +11,7 @@ import { ROLES } from '../../constants/roles';
 import { enumLabel } from '../../utils/enum-labels';
 import { can } from '../../utils/permissions';
 import AssignmentDialogs from './AssignmentDialogs';
+import ScrollableAssignmentTable from './ScrollableAssignmentTable';
 
 const teacherRoles = [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER];
 const formatDate = value => value ? dayjs(value).format('DD/MM/YYYY HH:mm') : '-';
@@ -131,11 +132,11 @@ export default function AssignmentsPage() {
 
   return <Space direction="vertical" style={{ width: '100%' }} size="large">
     <Card title="Bài tập" extra={manage && <Button type="primary" onClick={() => { form.resetFields(); setOpen(true); }}>{createTitle}</Button>}>
-      <Table rowKey="_id" dataSource={rows} columns={columns} />
+      <ScrollableAssignmentTable label="Bảng bài tập" rowKey="_id" dataSource={rows} columns={columns} />
     </Card>
 
     {seeRetakes && <Card title="Yêu cầu thi lại / học lại" extra={student && <Button type="primary" onClick={() => { retakeForm.resetFields(); retakeForm.setFieldsValue({ requestType: 'RETAKE_EXAM' }); setRetakeOpen(true); }}>Tạo yêu cầu</Button>}>
-      <Table rowKey="_id" dataSource={retakes} columns={[
+      <ScrollableAssignmentTable label="Bảng yêu cầu thi lại hoặc học lại" rowKey="_id" dataSource={retakes} columns={[
         { title: 'Loại yêu cầu', dataIndex: 'requestType', render: value => requestTypeLabels[value] || requestTypeLabels.RETAKE_EXAM },
         { title: 'Học sinh', render: (_, row) => row.studentId?.name },
         { title: 'Môn', render: (_, row) => row.subjectId?.name },
@@ -146,6 +147,6 @@ export default function AssignmentsPage() {
       ]} />
     </Card>}
 
-    <AssignmentDialogs open={open} createTitle={createTitle} setOpen={setOpen} form={form} classes={classes} subjects={subjects} years={years} teachers={teachers} isTeacher={isTeacher} loadHomeworks={loadHomeworks} submitTarget={submitTarget} setSubmitTarget={setSubmitTarget} submitFile={submitFile} setSubmitFile={setSubmitFile} submitForm={submitForm} submissionMode={submissionMode} gradeTarget={gradeTarget} setGradeTarget={setGradeTarget} submissions={submissions} setSubmissions={setSubmissions} gradeForm={gradeForm} retakeOpen={retakeOpen} setRetakeOpen={setRetakeOpen} retakeForm={retakeForm} loadRetakes={loadRetakes} formatDate={formatDate} modeLabels={modeLabels} requestTypeLabels={requestTypeLabels} />
+    <AssignmentDialogs open={open} createTitle={createTitle} setOpen={setOpen} form={form} classes={classes} subjects={subjects} years={years} teachers={teachers} isTeacher={isTeacher} canSyncGrades={can(user, 'grades', 'create') && can(user, 'grades', 'update')} loadHomeworks={loadHomeworks} submitTarget={submitTarget} setSubmitTarget={setSubmitTarget} submitFile={submitFile} setSubmitFile={setSubmitFile} submitForm={submitForm} submissionMode={submissionMode} gradeTarget={gradeTarget} setGradeTarget={setGradeTarget} submissions={submissions} setSubmissions={setSubmissions} gradeForm={gradeForm} retakeOpen={retakeOpen} setRetakeOpen={setRetakeOpen} retakeForm={retakeForm} loadRetakes={loadRetakes} formatDate={formatDate} modeLabels={modeLabels} requestTypeLabels={requestTypeLabels} />
   </Space>;
 }

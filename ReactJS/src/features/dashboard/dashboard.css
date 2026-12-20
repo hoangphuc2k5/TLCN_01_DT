@@ -48,7 +48,7 @@
   border-radius: 999px;
   background: #fff;
   color: #52646d;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -105,9 +105,7 @@
 }
 
 .dashboard-metric-label > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .dashboard-metric > strong {
@@ -122,7 +120,7 @@
 .dashboard-metric > small {
   margin-top: 2px;
   color: #52646d;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.3;
 }
 
@@ -197,8 +195,9 @@
 .dashboard-panel-caption {
   margin: 14px 0 0;
   color: #52646d;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.4;
+  text-wrap: pretty;
 }
 
 .dashboard-bars {
@@ -228,7 +227,7 @@
 .dashboard-bar-meta {
   overflow: hidden;
   color: #52646d;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   text-align: right;
   text-overflow: ellipsis;
@@ -245,7 +244,7 @@
 
 .dashboard-bar-baseline {
   color: #52646d;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -268,23 +267,58 @@
 }
 
 .dashboard-chart-badge {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  right: 0;
+  width: fit-content;
+  margin-left: auto;
   padding: 7px 10px;
   border-radius: 999px;
   background: #e3f5f2;
   color: #0f4c5c;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .dashboard-attendance-chart {
   display: block;
   width: 100%;
-  height: 250px;
-  overflow: visible;
+  height: auto;
+  overflow: hidden;
+}
+
+.dashboard-trend {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.dashboard-trend-data {
+  margin-top: 8px;
+  color: #46545c;
+  font-size: 13px;
+}
+
+.dashboard-trend-data summary {
+  width: fit-content;
+  cursor: pointer;
+  color: #0f4c5c;
+  font-weight: 600;
+}
+
+.dashboard-trend-data summary:focus-visible {
+  outline: 2px solid #0f4c5c;
+  outline-offset: 2px;
+}
+
+.dashboard-trend-data dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));
+  gap: 8px;
+  margin: 10px 0 0;
+}
+
+.dashboard-trend-data dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .dashboard-attendance-chart line {
@@ -307,11 +341,11 @@
 .dashboard-attendance-chart text {
   fill: #52646d;
   font-family: inherit;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .dashboard-attendance-chart .dashboard-chart-date {
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .dashboard-table-wrap {
@@ -409,7 +443,7 @@
 .dashboard-activity-copy span,
 .dashboard-activity-item time {
   color: #52646d;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .dashboard-activity-item time {
@@ -421,14 +455,14 @@
   width: 100%;
   border-collapse: collapse;
   color: #1f2933;
-  font-size: 11px;
+  font-size: 12px;
   text-align: left;
 }
 
 .dashboard-table th {
   height: 31px;
   color: #52646d;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -436,7 +470,7 @@
 .dashboard-table td {
   height: 58px;
   border-top: 1px solid #dbe5e8;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .dashboard-table th,
@@ -495,31 +529,29 @@
 }
 
 .dashboard-highlight-copy strong {
-  overflow: hidden;
   color: #1f2933;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .dashboard-highlight-copy small {
   color: #52646d;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
 .dashboard-highlight > b {
   flex: 0 0 auto;
   color: #1f2933;
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   text-align: right;
 }
 
 .dashboard-highlight > b.is-priority {
-  color: #df6b16;
+  color: #a7470a;
 }
 
 .dashboard-shortcuts {
@@ -529,7 +561,7 @@
 .dashboard-shortcuts > p {
   margin: 4px 0 18px;
   color: #52646d;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .dashboard-shortcut-list {
@@ -551,7 +583,7 @@
   color: #1f2933;
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   text-align: left;
   transition: border-color 160ms ease, background-color 160ms ease;
 }
@@ -571,7 +603,7 @@
   display: block;
   margin-top: 13px;
   color: #52646d;
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .dashboard-empty-state,
@@ -601,6 +633,10 @@
 }
 
 @media (max-width: 767px) {
+  .app-shell-dashboard .dashboard-heading {
+    align-items: flex-start;
+  }
+
   .role-dashboard {
     gap: 14px;
   }
@@ -608,6 +644,8 @@
   .dashboard-heading {
     min-height: 0;
     align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
   }
 
   .dashboard-heading h1 {
@@ -616,9 +654,11 @@
 
   .dashboard-data-label {
     min-width: 0;
-    height: 25px;
+    max-width: 100%;
+    height: auto;
+    min-height: 26px;
     padding: 0 8px;
-    font-size: 8px;
+    font-size: 12px;
   }
 
   .dashboard-metrics {
@@ -632,7 +672,7 @@
 
   .dashboard-metric-label {
     gap: 6px;
-    font-size: 10px;
+    font-size: 12px;
   }
 
   .dashboard-metric-icon {
@@ -675,12 +715,9 @@
   .dashboard-shortcut-list button {
     min-width: 0;
     padding: 0 9px;
-    font-size: 10px;
+    font-size: 12px;
   }
 
-  .dashboard-attendance-chart {
-    height: 220px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

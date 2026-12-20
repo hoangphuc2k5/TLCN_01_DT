@@ -8,7 +8,7 @@ export default [
   },
   js.configs.recommended,
   {
-    files: ['src/**/*.{js,jsx}', 'e2e/**/*.js', 'tests/**/*.js'],
+    files: ['src/**/*.{js,jsx}', 'e2e/**/*.js', 'tests/**/*.js', 'scripts/audit-*.mjs'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

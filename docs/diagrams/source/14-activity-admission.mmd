@@ -1,0 +1,25 @@
+flowchart LR
+  subgraph APPLY["1. Nộp và tra cứu hồ sơ"]
+    direction TB
+    START(("Bắt đầu")) --> FORM("Ứng viên / phụ huynh gửi hồ sơ<br/>qua cổng tuyển sinh công khai")
+    FORM --> CHECK{"[Hệ thống] Trường,<br/>thông tin, ngày sinh,<br/>khối hợp lệ?"}
+    CHECK -->|Không| ERROR("Báo lỗi để sửa hồ sơ") --> FORM
+    CHECK -->|Có| STORE("Lưu SUBMITTED;<br/>cấp trackingCode để tra cứu")
+  end
+  subgraph REVIEW["2. Thẩm định trong phạm vi trường"]
+    direction TB
+    STAFF("Cán bộ có quyền xem hồ sơ") --> DECIDE{"Kết quả xử lý"}
+    DECIDE -->|UNDER_REVIEW| STAFF
+    DECIDE -->|REJECTED / WAITLISTED| CLOSE("Lưu kết quả và kết thúc xử lý")
+    DECIDE -->|ACCEPTED| ACCEPT("Lưu kết quả được nhận học")
+  end
+  subgraph ENROLL["3. Nhập học: thao tác enroll riêng"]
+    direction TB
+    ACCOUNT("Cán bộ nhập tài khoản / lớp") --> EXISTS{"Hồ sơ đã có học sinh?"}
+    EXISTS -->|Có| EXISTING("Trả lại học sinh đã tạo")
+    EXISTS -->|Chưa| USER("Tạo User STUDENT với<br/>admissionApplicationId duy nhất")
+    USER --> LINK("Lưu enrolledStudentId")
+    EXISTING --> END(("Kết thúc"))
+    LINK --> END
+  end
+  APPLY -->|"Hồ sơ hợp lệ"| REVIEW -->|"Chỉ hồ sơ ACCEPTED"| ENROLL

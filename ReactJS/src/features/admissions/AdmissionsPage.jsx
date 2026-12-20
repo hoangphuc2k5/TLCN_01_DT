@@ -62,19 +62,23 @@ const AdmissionsPage = () => {
     }
   };
 
+  const receivingClasses = row => row ? classes.filter(c => c.status === 'ACTIVE' &&
+    c.gradeLevel === row.requestedGrade &&
+    String(c.schoolId?._id || c.schoolId) === String(row.schoolId?._id || row.schoolId)) : [];
+
   const openEnroll = (row) => {
     enrollForm.resetFields();
     const clean = (row.trackingCode || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
     const cleanNum = (row.trackingCode || '').replace(/[^0-9]/g, '');
     const autoCode = `HS${dayjs().year()}-${cleanNum ? cleanNum.slice(-4) : clean ? clean.slice(-4) : Math.floor(1000 + Math.random() * 9000)}`;
-    const gradeClasses = classes.filter((c) => !row.requestedGrade || c.gradeLevel === row.requestedGrade);
+    const gradeClasses = receivingClasses(row);
     enrollForm.setFieldsValue({
       name: row.applicantName,
       code: autoCode,
       dateOfBirth: row.dateOfBirth ? dayjs(row.dateOfBirth) : undefined,
       phone: row.guardianPhone,
         email: '',
-      classId: gradeClasses[0]?._id || classes[0]?._id,
+      classId: gradeClasses[0]?._id,
     });
     setEnrollTarget(row);
   };
@@ -124,7 +128,7 @@ const AdmissionsPage = () => {
       <Space style={{ marginBottom: 16 }} wrap>
         <Select
           style={{ width: 180 }}
-          placeholder="Lọc theo trạng thái"
+          aria-label="Lọc theo trạng thái" placeholder="Lọc theo trạng thái"
           allowClear
           options={[
             { value: 'SUBMITTED', label: 'Đã nộp' },
@@ -205,7 +209,7 @@ const AdmissionsPage = () => {
           },
         ]}
       />
-      <AdmissionDialogs reviewTarget={reviewTarget} reviewModalTitle={reviewModalTitle} reviewStatus={reviewStatus} setReviewTarget={setReviewTarget} form={form} submitReview={submitReview} enrollTarget={enrollTarget} setEnrollTarget={setEnrollTarget} enrolling={enrolling} enrollForm={enrollForm} submitEnroll={submitEnroll} classes={classes} />
+      <AdmissionDialogs reviewTarget={reviewTarget} reviewModalTitle={reviewModalTitle} reviewStatus={reviewStatus} setReviewTarget={setReviewTarget} form={form} submitReview={submitReview} enrollTarget={enrollTarget} setEnrollTarget={setEnrollTarget} enrolling={enrolling} enrollForm={enrollForm} submitEnroll={submitEnroll} classes={receivingClasses(enrollTarget)} />
     </PageShell>
   );
 };

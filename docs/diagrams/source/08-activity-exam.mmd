@@ -1,0 +1,24 @@
+flowchart LR
+  subgraph PREP["1. Chuẩn bị đề"]
+    direction TB
+    START(("Bắt đầu")) --> GV("Giáo viên tạo đề DRAFT,<br/>câu hỏi, lịch thi, giới hạn lượt")
+    GV --> PUB("Giáo viên công bố PUBLISHED")
+  end
+  subgraph TAKE["2. Thực hiện bài thi"]
+    direction TB
+    HS("Học sinh bắt đầu / tiếp tục") --> VALID{"[Hệ thống] Đủ điều kiện<br/>tham gia hoặc tiếp tục?"}
+    VALID -->|Không| REJECT("Báo lý do, dừng yêu cầu")
+    VALID -->|Có| LOAD("[Hệ thống] Tiếp tục lượt còn hạn;<br/>hoặc tạo mới nếu chưa hết lượt")
+    LOAD --> ANSWER("Học sinh trả lời;<br/>React gửi nháp có debounce")
+    ANSWER --> CHECK{"Nộp bài hoặc hết hạn?"}
+    CHECK -->|Chưa| ANSWER
+    CHECK -->|Có| SUBMIT("[Hệ thống] Chấm câu khách quan;<br/>lưu SUBMITTED có điều kiện")
+  end
+  subgraph RESULT["3. Chấm và công bố kết quả"]
+    direction TB
+    ESSAY{"Còn câu tự luận<br/>cần chấm?"} -->|Có| MANUAL("Giáo viên nhập điểm tự luận")
+    MANUAL --> STATUS("[Hệ thống] Tính lại tổng điểm;<br/>GRADED khi hết câu chờ chấm")
+    ESSAY -->|Không| DISPLAY("[Hệ thống] Trả kết quả<br/>theo showResults")
+    STATUS --> DISPLAY --> END(("Kết thúc"))
+  end
+  PREP --> TAKE --> RESULT

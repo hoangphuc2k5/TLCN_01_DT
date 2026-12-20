@@ -7,6 +7,7 @@ const scoreItemSchema = new mongoose.Schema(
     score: { type: Number, required: true, min: 0, max: 10 },
     weight: { type: Number, default: 1 },
     note: { type: String, default: '' },
+    sourceSubmissionId: { type: mongoose.Schema.Types.ObjectId, ref: 'HomeworkSubmission', default: undefined },
     recordedAt: { type: Date, default: Date.now },
   },
   { _id: true }
