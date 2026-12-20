@@ -12,9 +12,9 @@ Mở `http://localhost:3000`; kiểm tra API qua `http://localhost:3000/v1/api/h
 
 API và worker dùng cùng cấu hình và volume `private_files` tại `/app/storage/private`. Tệp được giữ khi tạo lại container. Database lưu tại volume `mongo_data`. `docker compose down` dừng/xóa container nhưng giữ volume; không thêm `-v` nếu cần giữ dữ liệu. Việc có volume không thay thế backup.
 
-Nếu cần dữ liệu demo, chỉ seed sau khi đã xác nhận đây là database demo riêng: `docker compose exec backend npm run seed` sẽ xóa và tạo lại dữ liệu ứng dụng. Sau seed nên khởi động lại API/worker: `docker compose restart backend worker`. Worker chạy độc lập để xử lý tác vụ email và dọn file; cấu hình SMTP trống không chứng minh đã gửi thư thật.
+Nếu cần dữ liệu demo, chỉ seed sau khi đã xác nhận đây là database demo riêng: `docker compose exec backend npm run seed` sẽ xóa và tạo lại dữ liệu ứng dụng. Trước khi seed, đặt `DEFAULT_PASSWORD` duy nhất, dài ít nhất 12 ký tự trong `.env` ở thư mục gốc, rồi tạo lại container backend để nhận cấu hình. Seed sẽ từ chối chạy khi thiếu mật khẩu phù hợp trong chế độ production. Sau seed nên khởi động lại API/worker: `docker compose restart backend worker`. Worker chạy độc lập để xử lý tác vụ email và dọn file; cấu hình SMTP trống không chứng minh đã gửi thư thật.
 
-Các giá trị mặc định chỉ phục vụ demo local. Có thể cấu hình `JWT_SECRET`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `AUTH_MFA_ENCRYPTION_KEY`, `PAYMENT_CONFIG_ENCRYPTION_KEY` trong `.env` ở thư mục gốc (bị Git ignore). Đây là tệp nội suy cho Compose, khác `ExpressJS/.env` khi chạy Node trực tiếp. Không đưa môi trường demo ra Internet bằng mật khẩu/secret mặc định. Trước deployment thật cần cấu hình TLS, secrets, origin và callback đúng domain.
+Các giá trị mặc định chỉ phục vụ demo local. Có thể cấu hình `DEFAULT_PASSWORD`, `JWT_SECRET`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `AUTH_MFA_ENCRYPTION_KEY`, `PAYMENT_CONFIG_ENCRYPTION_KEY` trong `.env` ở thư mục gốc (bị Git ignore). Đây là tệp nội suy cho Compose, khác `ExpressJS/.env` khi chạy Node trực tiếp. Không đưa môi trường demo ra Internet bằng mật khẩu/secret mặc định. Trước deployment thật cần cấu hình TLS, secrets, origin và callback đúng domain. Tài khoản đã seed trước đây vẫn giữ mật khẩu cũ cho đến khi được đổi.
 
 ## Volume MongoDB được tạo bằng cấu hình cũ
 

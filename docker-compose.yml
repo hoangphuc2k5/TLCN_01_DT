@@ -42,7 +42,7 @@ services:
       JWT_EXPIRE: 1d
       ALLOW_PASSWORD_LOGIN: "true"
       AUTH_GMAIL_ONLY: "false"
-      DEFAULT_PASSWORD: Password@123
+      DEFAULT_PASSWORD: ${DEFAULT_PASSWORD:-}
       FRONTEND_URL: http://localhost:3000
       FILE_STORAGE_DRIVER: local
       FILE_LOCAL_ROOT: /app/storage/private
