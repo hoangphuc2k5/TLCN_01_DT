@@ -90,7 +90,9 @@ const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects
         /><Button
           size="small"
           type="primary"
-          disabled={!syncSemester}
+          aria-label="Đồng bộ tất cả bài đã chấm vào sổ điểm (cột 15p)"
+          aria-busy={syncing}
+          disabled={!syncSemester || syncing}
           loading={syncing}
           onClick={() => syncScores(submissions.filter(item => item.status === 'GRADED' && item.score != null))}
         >
