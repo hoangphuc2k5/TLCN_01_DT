@@ -1,5 +1,7 @@
 # Đánh giá giao diện EduMoet bằng Impeccable
 
+Đây là kết quả trước khi sửa. Xem [kết quả xử lý](ui-remediation.md) để theo dõi các thay đổi và kiểm chứng sau đó.
+
 ## Phạm vi
 
 Kiểm tra trên bản tích hợp của nhánh refactor/integrate-pending-changes, dựa trên origin/Develop tại 388194a. Bản mã nguồn được kiểm tra trước khi thêm tài liệu này là 3d33e86.
