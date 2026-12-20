@@ -31,7 +31,7 @@ const GradebookPanel = ({ canEnter, canExportGrades, onOpenEntry, onImportDone, 
                 <Space wrap style={{ marginBottom: 16 }}>
                   <Select
                     allowClear
-                    placeholder="Lọc theo Lớp"
+                    aria-label="Lọc theo lớp" placeholder="Lọc theo Lớp"
                     style={{ width: 160 }}
                     value={filterClass}
                     onChange={setFilterClass}
@@ -39,7 +39,7 @@ const GradebookPanel = ({ canEnter, canExportGrades, onOpenEntry, onImportDone, 
                   />
                   <Select
                     allowClear
-                    placeholder="Lọc theo Môn"
+                    aria-label="Lọc theo môn" placeholder="Lọc theo Môn"
                     style={{ width: 160 }}
                     value={filterSubject}
                     onChange={setFilterSubject}
@@ -47,7 +47,7 @@ const GradebookPanel = ({ canEnter, canExportGrades, onOpenEntry, onImportDone, 
                   />
                   <Select
                     allowClear
-                    placeholder="Lọc theo Học kỳ"
+                    aria-label="Lọc theo học kỳ" placeholder="Lọc theo Học kỳ"
                     style={{ width: 140 }}
                     value={filterSemester}
                     onChange={setFilterSemester}

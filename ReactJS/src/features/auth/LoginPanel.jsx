@@ -4,7 +4,7 @@ import logo from '../../Logo/icon.png';
 
 const LoginPanel = ({ config, localError, error, challenge, loading, phoneChallenge, phoneMode, setPhoneMode, setLocalError, dispatch, navigate, onFinish, googleBtnRef, clientId, allowPassword, googleReady, googleRenderError }) => (
 
-    <div
+    <main
       style={{
         minHeight: '100vh',
         display: 'flex',
@@ -21,7 +21,7 @@ const LoginPanel = ({ config, localError, error, challenge, loading, phoneChalle
             alt={`Logo ${config.appName || 'EduMoet'}`}
             style={{ width: 88, height: 88, objectFit: 'contain', marginBottom: 8 }}
           />
-          <Typography.Title level={3} style={{ marginBottom: 4, color: '#0f4c5c' }}>
+          <Typography.Title level={1} style={{ fontSize: 24, lineHeight: 1.35, marginBottom: 4, color: '#0f4c5c' }}>
             {config.appName || 'EduMoet'}
           </Typography.Title>
         </div>
@@ -184,7 +184,7 @@ const LoginPanel = ({ config, localError, error, challenge, loading, phoneChalle
           )}
         </div>}
       </Card>
-    </div>
+    </main>
 );
 
 export default LoginPanel;

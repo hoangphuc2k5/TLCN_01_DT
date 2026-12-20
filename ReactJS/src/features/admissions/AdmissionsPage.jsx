@@ -128,7 +128,7 @@ const AdmissionsPage = () => {
       <Space style={{ marginBottom: 16 }} wrap>
         <Select
           style={{ width: 180 }}
-          placeholder="Lọc theo trạng thái"
+          aria-label="Lọc theo trạng thái" placeholder="Lọc theo trạng thái"
           allowClear
           options={[
             { value: 'SUBMITTED', label: 'Đã nộp' },

@@ -22,7 +22,7 @@ const GradeSummaryPanel = ({ summaryData, classes, summaryClassId, setSummaryCla
               <div>
                 <Space wrap style={{ marginBottom: 16 }}>
                   <Select
-                    placeholder="Chọn Lớp"
+                    aria-label="Lớp xem tổng kết" placeholder="Chọn Lớp"
                     style={{ width: 180 }}
                     value={summaryClassId}
                     onChange={setSummaryClassId}
@@ -30,7 +30,7 @@ const GradeSummaryPanel = ({ summaryData, classes, summaryClassId, setSummaryCla
                   />
                   <Select
                     style={{ width: 140 }}
-                    value={summarySemester}
+                    aria-label="Học kỳ xem tổng kết" value={summarySemester}
                     onChange={setSummarySemester}
                     options={[
                       { value: 1, label: 'Học kỳ 1' },

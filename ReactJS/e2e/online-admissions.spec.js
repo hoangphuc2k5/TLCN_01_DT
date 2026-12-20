@@ -1,22 +1,25 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 
 test('public applicant can submit and track an admission application', async ({ page }) => {
   await page.goto('/admissions/apply');
-  await page.getByLabel('Ma truong/subdomain').fill('QA0');
-  await page.getByLabel('Ho ten hoc sinh').fill('E2E Applicant');
-  await page.getByLabel('Ngay sinh').fill('2012-05-10');
-  await page.getByLabel('Ho ten phu huynh').fill('E2E Guardian');
-  await page.getByLabel('So dien thoai').fill('0900000000');
-  await page.getByLabel('Khoi dang ky').fill('7');
+  await page.getByLabel('Mã trường hoặc tên miền phụ').fill('QA0');
+  await page.getByLabel('Họ tên học sinh').fill('E2E Applicant');
+  await page.getByLabel('Ngày sinh').fill('2012-05-10');
+  await page.getByLabel('Họ tên phụ huynh').fill('E2E Guardian');
+  await page.getByLabel('Số điện thoại').fill('0900000000');
+  await page.getByLabel('Khối đăng ký').fill('7');
   const response = page.waitForResponse(r => r.url().includes('/v1/api/admissions/public') && r.request().method() === 'POST');
-  await page.getByRole('button', { name: 'Nop ho so', exact: true }).click();
+  await page.getByRole('button', { name: 'Nộp hồ sơ', exact: true }).click();
   expect((await response).status()).toBe(201);
-  await expect(page.getByText(/Ma tra cuu: ADM-/)).toBeVisible();
+  await expect(page.getByText(/Mã tra cứu: ADM-/)).toBeVisible();
 });
 
 test('staff reviews an application and enrolls the student into a matching class', async ({ page }) => {
+  const runId = randomUUID();
+  const applicantName = 'E2E Enrollment Applicant ' + runId;
   const submitted = await page.request.post('/v1/api/admissions/public', { data: {
-    schoolCode: 'QA0', applicantName: 'E2E Enrollment Applicant', dateOfBirth: '2012-05-10',
+    schoolCode: 'QA0', applicantName, dateOfBirth: '2012-05-10',
     guardianName: 'E2E Guardian', guardianPhone: '0900000000', requestedGrade: 10,
   } });
   expect(submitted.status()).toBe(201);
@@ -26,11 +29,11 @@ test('staff reviews an application and enrolls the student into a matching class
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto('/admissions');
-  const row = page.getByRole('row').filter({ hasText: 'E2E Enrollment Applicant' });
+  const row = page.getByRole('row').filter({ hasText: applicantName });
   await row.getByRole('button', { name: 'Nhận học', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận', exact: true }).click();
   await row.getByRole('button', { name: 'Tạo tài khoản học sinh', exact: true }).click();
-  await page.getByLabel('Email đăng nhập của học sinh', { exact: true }).fill('enrolled-ui@test.invalid');
+  await page.getByLabel('Email đăng nhập của học sinh', { exact: true }).fill('enrolled-' + runId + '@test.invalid');
   const enrollment = page.waitForResponse(response => response.url().endsWith('/enroll') && response.request().method() === 'POST');
   await page.getByRole('dialog').getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
   const response = await enrollment;

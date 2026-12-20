@@ -14,8 +14,8 @@ test('parent sees the class meeting and records RSVP', async ({ page }) => {
   await page.goto('/class-life');
   expect((await loaded).status()).toBe(200);
   await expect(page.getByText('QA Parent Meeting 0', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Respond', exact: true }).click();
+  await page.getByRole('button', { name: 'Phản hồi', exact: true }).click();
   const saved = page.waitForResponse(r => r.url().includes('/v1/api/parent-meetings/') && r.url().endsWith('/rsvp') && r.request().method() === 'PATCH');
-  await page.getByRole('dialog').locator('button').last().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Gửi phản hồi', exact: true }).click();
   expect((await saved).status()).toBe(200);
 });

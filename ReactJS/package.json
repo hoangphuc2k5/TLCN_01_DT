@@ -9,9 +9,11 @@
     "build": "vite build",
     "postbuild": "node scripts/check-build-budget.mjs",
     "preview": "vite preview",
-    "lint": "eslint src e2e tests --max-warnings 0",
+    "lint": "eslint src e2e tests scripts/audit-accessibility.mjs scripts/audit-performance.mjs --max-warnings 0",
     "test": "node --test tests/unit/*.test.js",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "audit:a11y": "node scripts/audit-accessibility.mjs",
+    "audit:performance": "node scripts/audit-performance.mjs"
   },
   "dependencies": {
     "@ant-design/icons": "^5.4.0",
@@ -30,6 +32,7 @@
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react-swc": "^3.5.0",
+    "axe-core": "^4.14.1",
     "eslint": "^10.13.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.13.0",

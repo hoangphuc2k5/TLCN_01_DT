@@ -166,7 +166,7 @@ const StudentDocumentsPage = () => {
           <Space wrap style={{ marginBottom: 16 }}>
             <Select
               showSearch
-              placeholder="Chọn học sinh để xuất học bạ"
+              aria-label="Chọn học sinh để xuất học bạ" placeholder="Chọn học sinh để xuất học bạ"
               value={selectedStudent || undefined}
               onChange={setSelectedStudent}
               options={students.map(s => ({ value: s._id, label: `${s.name}${s.code ? ` (${s.code})` : ''}` }))}

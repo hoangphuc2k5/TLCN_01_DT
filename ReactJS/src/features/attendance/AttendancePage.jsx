@@ -233,7 +233,7 @@ const AttendancePage = () => {
           onFinish={submit}
           initialValues={{ date: dayjs(), period: 1 }}
         >
-          <Form.Item name="classId" rules={[{ required: true, message: 'Chọn lớp' }]}>
+          <Form.Item name="classId" label="Lớp" rules={[{ required: true, message: 'Chọn lớp' }]}>
             <Select
               placeholder="Lớp"
               style={{ width: '100%' }}
@@ -241,7 +241,7 @@ const AttendancePage = () => {
               onChange={onClassChange}
             />
           </Form.Item>
-          <Form.Item name="subjectId">
+          <Form.Item name="subjectId" label="Môn">
             <Select
               allowClear
               placeholder="Môn"
@@ -249,7 +249,7 @@ const AttendancePage = () => {
               options={subjects.map((s) => ({ value: s._id, label: s.name }))}
             />
           </Form.Item>
-          <Form.Item name="date" rules={[{ required: true }]}>
+          <Form.Item name="date" label="Ngày" rules={[{ required: true }]}>
             <DatePicker
               format="DD/MM/YYYY"
               onChange={(d) => {
