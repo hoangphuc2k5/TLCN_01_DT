@@ -9,7 +9,7 @@ export function teachingOptions({ user, assignments, classes, subjects, years = 
   const inClass = inYear.filter(item => !classroom || teachingId(item.classId) === classroom);
   const classIds = new Set(inYear.map(item => teachingId(item.classId)));
   const subjectIds = new Set(inClass.map(item => teachingId(item.subjectId)));
-  const yearIds = new Set(own.filter(item => !classroom || teachingId(item.classId) === classroom).map(item => teachingId(item.academicYearId)));
+  const yearIds = new Set(own.map(item => teachingId(item.academicYearId)));
   return {
     restricted,
     classes: classes.filter(item => classIds.has(teachingId(item))),

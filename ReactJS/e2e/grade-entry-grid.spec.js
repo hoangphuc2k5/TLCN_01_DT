@@ -18,7 +18,7 @@ test.beforeEach(async ({ request }) => {
   }
 });
 async function choose(page, label, name) {
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('region', { name: 'Sổ điểm nhập trực tiếp', exact: true });
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
   await dialog.getByLabel(label, { exact: true }).locator('xpath=ancestor::div[contains(@class,"ant-select-selector")]').click();
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: name }).click();
@@ -31,12 +31,12 @@ async function openGrid(page) {
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto('/grades');
-  await page.getByRole('button', { name: 'Nhập / cập nhật điểm', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await choose(page, 'Lớp', 'QA Class 0');
   await choose(page, 'Môn', 'QA Math');
   await choose(page, 'Học kỳ', 'Học kỳ II');
-  await expect(page.getByRole('dialog').getByLabel('Miệng 1 — student 0', { exact: true })).toHaveValue('5');
-  return page.getByRole('dialog');
+  await expect(page.getByRole('region', { name: 'Sổ điểm nhập trực tiếp', exact: true }).getByLabel('Miệng 1 — student 0', { exact: true })).toHaveValue('5');
+  return page.getByRole('region', { name: 'Sổ điểm nhập trực tiếp', exact: true });
 }
 const cell = (dialog, column, name = 'student 0') => dialog.getByLabel(`${column} — ${name}`, { exact: true });
 async function paste(input, text) {
@@ -78,7 +78,7 @@ for (const width of [360, 768, 1280]) {
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
-    const issues = await page.evaluate(async () => (await window.axe.run('.ant-modal-content', { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] })).violations.map(item => ({ id: item.id, nodes: item.nodes.map(n => n.target) })));
+    const issues = await page.evaluate(async () => (await window.axe.run('.grade-entry-panel', { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] })).violations.map(item => ({ id: item.id, nodes: item.nodes.map(n => n.target) })));
     expect(issues).toEqual([]);
     await page.screenshot({ path: `test-results/grade-grid-${width}.png`, fullPage: true });
   });
@@ -120,12 +120,14 @@ test('partial save keeps failed edits and does not resubmit successful students'
   await dialog.getByRole('button', { name: 'Lưu 1 học sinh', exact: true }).click();
   await expect(dialog.getByText('Đã lưu', { exact: true })).toHaveCount(2);
 });
-test('dirty close asks before discarding; server conflict preserves unsaved cells', async ({ page, request }) => {
+test('unsaved inline changes lock context and server conflict preserves unsaved cells', async ({ page, request }) => {
   const dialog = await openGrid(page);
   await cell(dialog, 'Miệng 2').fill('8');
-  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
-  await expect(page.getByRole('dialog').last()).toContainText('Đóng bảng và bỏ thay đổi chưa lưu?');
-  await page.getByRole('button', { name: 'Tiếp tục nhập', exact: true }).click();
+  await expect(dialog.getByLabel('Lớp', { exact: true })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Xem tất cả điểm', exact: true })).toBeDisabled();
+  await page.getByRole('tab', { name: 'Bảng tổng kết ĐTB & Học lực cả lớp', exact: true }).click();
+  await page.getByRole('tab', { name: 'Sổ điểm chi tiết các môn', exact: true }).click();
+  await expect(cell(dialog, 'Miệng 2')).toHaveValue('8');
   const studentId = pupils.find(item => item.name === 'student 0')._id;
   await request.post('/v1/api/grades', { headers, data: { ...identity, studentId, scores: [{ type: 'ORAL', score: 9, weight: 1 }] } });
   await dialog.getByRole('button', { name: 'Lưu 1 học sinh', exact: true }).click();
@@ -154,4 +156,42 @@ test('a failed grade lookup cannot turn saved grades into an editable empty shee
   await expect(dialog.getByText(/Không tải được danh sách học sinh hoặc điểm/)).toBeVisible();
   await expect(dialog.locator('.grade-entry-table input')).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Lưu thay đổi', exact: true })).toBeDisabled();
+});
+test('grade page shows editable cells immediately and preserves all-grade lookup on the same page', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email', { exact: true }).fill('teacher0@test.invalid');
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('Phase0@Test123');
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto('/grades');
+  const panel = page.getByRole('region', { name: 'Sổ điểm nhập trực tiếp', exact: true });
+  await expect(panel.locator('.grade-entry-table input').first()).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Nhập / cập nhật điểm', exact: true })).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Xem tất cả điểm', exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: 'Miệng 3', exact: true })).toBeVisible();
+  await expect(page.locator('.grade-entry-table input')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Nhập điểm trực tiếp', exact: true }).click();
+  await expect(panel.locator('.grade-entry-table input').first()).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+test('inline defaults still allow changing to another assigned academic year', async ({ page, request }) => {
+  const auth = await request.post('/v1/api/auth/login', { data: { email: 'admin0@test.invalid', password: 'Phase0@Test123' } });
+  const adminHeaders = { Authorization: `Bearer ${(await auth.json()).data.access_token}` };
+  const teacher = (await (await request.get('/v1/api/users/directory?role=SUBJECT_TEACHER', { headers: adminHeaders })).json()).data.find(item => item.email === 'teacher0@test.invalid');
+  const yearResult = await request.post('/v1/api/academic-years', { headers: adminHeaders, data: { name: '2025-2026', startDate: '2025-08-01', endDate: '2026-07-01' } });
+  expect(yearResult.status()).toBe(201);
+  const year = (await yearResult.json()).data;
+  const classResult = await request.post('/v1/api/classes', { headers: adminHeaders, data: { name: 'QA Prior Year', gradeLevel: 10, academicYearId: year._id } });
+  expect(classResult.status()).toBe(201);
+  const cls = (await classResult.json()).data;
+  const assigned = await request.post('/v1/api/assignments', { headers: adminHeaders, data: { teacherId: teacher._id, classId: cls._id, subjectId: identity.subjectId, academicYearId: year._id } });
+  expect(assigned.status()).toBe(201);
+  const panel = await openGrid(page);
+  await choose(page, 'Năm học', '2025-2026');
+  await expect(panel.getByText('QA Prior Year', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Lớp chưa có học sinh.', { exact: true })).toBeVisible();
+  await choose(page, 'Năm học', '2026-2027');
+  await expect(cell(panel, 'Miệng 1')).toHaveValue('5');
 });

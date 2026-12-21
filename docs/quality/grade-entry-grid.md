@@ -1,6 +1,6 @@
 # Nhập điểm theo lớp
 
-Mở **Điểm số → Nhập / cập nhật điểm**, chọn lớp, môn, năm học và học kỳ. Giáo viên chỉ chọn được đúng phân công giảng dạy. Bảng tự tải danh sách học sinh và điểm đã lưu theo lựa chọn này.
+Mở **Điểm số → Sổ điểm chi tiết các môn**. Người có quyền nhập điểm thấy ngay bảng có thể chỉnh sửa trên trang, không cần mở hộp thoại. Bảng tự chọn một phân công hợp lệ trong năm học hiện tại (hoặc năm có phân công nếu không có năm hiện tại), sau đó tải học sinh và điểm đã lưu. Có thể đổi lớp, môn, năm học và học kỳ ngay phía trên bảng; giáo viên chỉ chọn đúng phân công giảng dạy.
 
 - Có 3 cột Miệng (hệ số 1), 15 phút (1), Giữa kỳ (2), Cuối kỳ (3).
 - Ô trống chưa có điểm; nhập 0 là một điểm có tính hệ số. Chấp nhận dấu chấm hoặc dấu phẩy thập phân, từ 0 đến 10.
@@ -8,7 +8,8 @@ Mở **Điểm số → Nhập / cập nhật điểm**, chọn lớp, môn, nă
 - Sao chép vùng điểm trong Excel và dán vào ô đầu vùng đích. Không sao chép tiêu đề hay tên học sinh. Vùng vượt quá hàng/cột hoặc chứa điểm sai bị từ chối toàn bộ.
 - ĐTB tạm tính gồm cả điểm đã đồng bộ từ bài tập và những cột cũ ngoài bảng. Các điểm này được hiển thị riêng và giữ nguyên khi lưu.
 - Chỉ những học sinh có thay đổi được gửi lưu. Mỗi học sinh là một giao dịch riêng: dòng thành công được đánh dấu đã lưu; dòng lỗi giữ nguyên nội dung để sửa hoặc thử lại. Lưu cả lớp không phải một giao dịch nguyên khối.
-- Cần lưu hoặc hoàn tác trước khi đổi phạm vi nhập. Đóng khi chưa lưu yêu cầu xác nhận. Tải lại bảng sau khi hoàn tác nếu cần lấy phiên bản mới từ máy chủ.
+- Nút lưu và hoàn tác nằm ngay phía trên bảng. Cần lưu hoặc hoàn tác trước khi đổi phạm vi nhập, import hoặc chuyển sang xem tất cả điểm. Chuyển qua lại tab tổng kết vẫn giữ các ô đang nhập. Tải lại bảng sau khi hoàn tác nếu cần lấy phiên bản mới từ máy chủ.
+- **Xem tất cả điểm** mở danh sách tra cứu nhiều lớp/môn/học kỳ ngay trên cùng trang; **Nhập điểm trực tiếp** quay lại bảng nhập. Tài khoản chỉ có quyền xem dùng danh sách tra cứu và không có ô sửa điểm. Các cột Miệng 1–3, 15 phút, Giữa kỳ, Cuối kỳ được tách riêng cả ở danh sách tra cứu.
 
 ## Lưu trữ và kiểm tra
 

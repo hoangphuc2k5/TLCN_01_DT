@@ -20,6 +20,7 @@ test('teacher subject choices follow the exact class and academic year combinati
   assert.deepEqual(ids(options({ classId: 'b', academicYearId: 'current' }).subjects), ['math']);
   assert.deepEqual(ids(options({ classId: 'a', academicYearId: 'old' }).subjects), ['chem']);
   assert.deepEqual(ids(options({ academicYearId: 'old' }).classes), ['a']);
+  assert.deepEqual(ids(options({ classId: 'b', academicYearId: 'current' }).years), ['current', 'old']);
 });
 
 test('homeroom status does not grant write choices for another teacher or unassigned subject', () => {

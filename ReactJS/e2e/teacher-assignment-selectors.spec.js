@@ -45,8 +45,8 @@ for (const width of [360, 768, 1280]) {
     await login(page);
     for (const [route, button] of [['/assignments', 'Giao bài tập'], ['/grades', 'Nhập / cập nhật điểm']]) {
       await page.goto(route);
-      await page.getByRole('button', { name: button, exact: true }).click();
-      const dialog = page.getByRole('dialog');
+      if (route !== '/grades') await page.getByRole('button', { name: button, exact: true }).click();
+      const dialog = route === '/grades' ? page.getByRole('region', { name: 'Sổ điểm nhập trực tiếp', exact: true }) : page.getByRole('dialog');
       await choose(page, dialog, 'Lớp', 'QA Class 0');
       expect(await subjectChoices(page, dialog)).toEqual(['QA Literature']);
       await page.locator('.ant-select-dropdown:visible .ant-select-item-option').click();
@@ -76,8 +76,7 @@ test('teacher can save homework and grades for the assigned Literature class', a
   expect((await saved).status()).toBe(201);
   await expect(dialog).toBeHidden();
   await page.goto('/grades');
-  await page.getByRole('button', { name: 'Nhập / cập nhật điểm', exact: true }).click();
-  dialog = page.getByRole('dialog');
+  dialog = page.getByRole('region', { name: 'Sổ điểm nhập trực tiếp', exact: true });
   await choose(page, dialog, 'Lớp', 'QA Class 0');
   await choose(page, dialog, 'Môn', 'QA Literature');
   await dialog.getByLabel('Miệng 1 — student 0', { exact: true }).fill('8');
@@ -85,8 +84,7 @@ test('teacher can save homework and grades for the assigned Literature class', a
   await dialog.getByRole('button', { name: 'Lưu 1 học sinh', exact: true }).click();
   expect((await saved).status()).toBe(200);
   await expect(dialog.getByText('Đã lưu', { exact: true })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
-  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('exam creation, Excel import and lesson plans use the same subject restrictions', async ({ page }) => {
@@ -112,7 +110,7 @@ test('failed assignment lookup disables teacher choices without offering unrelat
   await page.goto('/assignments');
   await page.getByRole('button', { name: 'Giao bài tập', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('Không tải được phân công giảng dạy. Vui lòng mở lại hộp thoại.')).toBeVisible();
+  await expect(dialog.getByText('Không tải được phân công giảng dạy. Vui lòng tải lại trang.')).toBeVisible();
   await expect(dialog.getByLabel('Môn', { exact: true })).toBeDisabled();
 });
 

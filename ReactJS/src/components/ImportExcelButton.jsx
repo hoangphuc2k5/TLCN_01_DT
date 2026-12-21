@@ -16,7 +16,7 @@ const TYPE_LABELS = {
  * Nút tải mẫu + upload Excel import
  * @param {{ type: 'users'|'grades'|'fees'|'attendance'|'exams', onDone?: () => void, label?: string, examOptions?: object }} props
  */
-const ImportExcelButton = ({ type, onDone, label = 'Import Excel', examOptions = {} }) => {
+const ImportExcelButton = ({ type, onDone, label = 'Import Excel', examOptions = {}, disabled = false }) => {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
@@ -72,7 +72,7 @@ const ImportExcelButton = ({ type, onDone, label = 'Import Excel', examOptions =
 
   return (
     <>
-      <Button icon={<UploadOutlined />} onClick={() => setOpen(true)}>
+      <Button icon={<UploadOutlined />} onClick={() => setOpen(true)} disabled={disabled}>
         {label}
       </Button>
       <Modal

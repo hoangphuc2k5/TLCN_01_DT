@@ -20,12 +20,12 @@ export default function useTeachingScope({ form, classes, subjects, years = [], 
     setError('');
     getAssignmentsApi().then(result => {
       if (cancelled) return;
-      if (result?.EC !== 0) throw new Error('Không tải được phân công giảng dạy. Vui lòng mở lại hộp thoại.');
+      if (result?.EC !== 0) throw new Error('Không tải được phân công giảng dạy. Vui lòng tải lại trang.');
       setAssignments(result.data || []);
     }).catch(() => {
       if (!cancelled) {
         setAssignments([]);
-        setError('Không tải được phân công giảng dạy. Vui lòng mở lại hộp thoại.');
+        setError('Không tải được phân công giảng dạy. Vui lòng tải lại trang.');
       }
     }).finally(() => { if (!cancelled) setLoaded(true); });
     return () => { cancelled = true; };

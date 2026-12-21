@@ -41,7 +41,11 @@ for (const [path, endpoint, forbidden] of [
       await expect(page.getByRole('button', { name: 'Trả sách', exact: true })).toHaveCount(0);
     }
     if (['/grades', '/attendance', '/fees'].includes(path)) await expect(page.getByRole('button', { name: 'Xuất Excel', exact: true })).toBeVisible();
-    if (path === '/grades') await page.screenshot({ path: 'test-results/reader-grades.png', fullPage: true });
+    if (path === '/grades') {
+      await expect(page.getByRole('region', { name: 'Sổ điểm nhập trực tiếp', exact: true })).toHaveCount(0);
+      await expect(page.locator('.grade-entry-table input')).toHaveCount(0);
+      await page.screenshot({ path: 'test-results/reader-grades.png', fullPage: true });
+    }
   });
 }
 
@@ -139,19 +143,19 @@ test('librarian can choose scoped student, and cannot approve own request', asyn
 test('teacher updates a grade for an assigned class using the UI', async ({ page }) => {
   await login(page, 'teacher0');
   await openPage(page, '/grades');
-  await page.getByRole('button', { name: 'Nhập / cập nhật điểm', exact: true }).click();
+  const panel = page.getByRole('region', { name: 'Sổ điểm nhập trực tiếp', exact: true });
   for (const [label, option] of [['Lớp', 'QA Class 0'], ['Môn', 'QA Math']]) {
-    await page.getByLabel(label, { exact: true }).click();
-    await page.getByTitle(option, { exact: true }).click();
+    await panel.getByLabel(label, { exact: true }).locator('xpath=ancestor::div[contains(@class,"ant-select-selector")]').click();
+    await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: option }).click();
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
   }
   await page.getByLabel('Cuối kỳ — student 0', { exact: true }).fill('9');
   const saved = page.waitForResponse(r => r.url().endsWith('/v1/api/grades') && r.request().method() === 'POST');
-  await page.getByRole('dialog').getByRole('button', { name: 'Lưu 1 học sinh', exact: true }).click();
+  await panel.getByRole('button', { name: 'Lưu 1 học sinh', exact: true }).click();
   expect((await saved).status()).toBe(200);
-  await expect(page.getByRole('dialog').getByText('Đã lưu', { exact: true })).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: 'Đóng', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(page.getByRole('row').filter({ hasText: 'student 0' }).getByRole('cell', { name: '9', exact: true })).toBeVisible();
+  await expect(panel.getByText('Đã lưu', { exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(panel.getByRole('row').filter({ hasText: 'student 0' }).locator('.grade-average')).toHaveText('9');
   await page.screenshot({ path: 'test-results/teacher-grade-saved.png', fullPage: true });
 });
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Form, Tabs, Tag, message } from 'antd';
+import { Tabs, Tag, message } from 'antd';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import {
@@ -11,14 +11,12 @@ import {
 } from '../../services/api.service';
 import { can, canExport } from '../../utils/permissions';
 import GradebookPanel from './GradebookPanel';
-import GradeEntryModal from './GradeEntryModal';
 import GradeSummaryPanel from './GradeSummaryPanel';
 
 const GradesPage = () => {
   const user = useSelector((s) => s.auth.user);
   const canEnter = can(user, 'grades', 'create') && can(user, 'grades', 'update');
   const [rows, setRows] = useState([]);
-  const [open, setOpen] = useState(false);
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [years, setYears] = useState([]);
@@ -27,7 +25,6 @@ const GradesPage = () => {
   const [filterSemester, setFilterSemester] = useState(null);
   const [summaryClassId, setSummaryClassId] = useState(null);
   const [summarySemester, setSummarySemester] = useState(1);
-  const [form] = Form.useForm();
 
   const load = async () => {
     const res = await getGradesApi();
@@ -183,7 +180,7 @@ const GradesPage = () => {
             key: 'details',
             label: 'Sổ điểm chi tiết các môn',
             children: (
-              <GradebookPanel canEnter={canEnter} canExportGrades={canExport(user, 'grades')} onOpenEntry={() => setOpen(true)} onImportDone={load} onExport={() => downloadExport('grades')} classes={classes} subjects={subjects} displayRows={displayRows} getClassificationTag={getClassificationTag} filterClass={filterClass} setFilterClass={setFilterClass} filterSubject={filterSubject} setFilterSubject={setFilterSubject} filterSemester={filterSemester} setFilterSemester={setFilterSemester} />
+              <GradebookPanel canEnter={canEnter} canExportGrades={canExport(user, 'grades')} onImportDone={load} onExport={() => downloadExport('grades')} years={years} classes={classes} subjects={subjects} displayRows={displayRows} getClassificationTag={getClassificationTag} filterClass={filterClass} setFilterClass={setFilterClass} filterSubject={filterSubject} setFilterSubject={setFilterSubject} filterSemester={filterSemester} setFilterSemester={setFilterSemester} />
             ),
           },
           {
@@ -194,15 +191,6 @@ const GradesPage = () => {
             ),
           },
         ]}
-      />
-      <GradeEntryModal
-        open={open}
-        setOpen={setOpen}
-        form={form}
-        years={years}
-        classes={classes}
-        subjects={subjects}
-        load={load}
       />
     </div>
   );
