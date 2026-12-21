@@ -1,7 +1,10 @@
-import { Form, InputNumber, Modal, Select, Space, message } from 'antd';
+import { Alert, Form, InputNumber, Modal, Select, Space, message } from 'antd';
 import { getClassStudentsApi, upsertGradeApi } from '../../services/api.service';
+import useTeachingScope from '../../hooks/useTeachingScope';
 
-const GradeEntryModal = ({ open, setOpen, form, years, classes, students, setStudents, subjects, load }) => (
+const GradeEntryModal = ({ open, setOpen, form, years, classes, students, setStudents, subjects, load }) => {
+  const teaching = useTeachingScope({ form, classes, subjects, years, enabled: open });
+  return (
       <Modal
         open={open}
         title="Nhập điểm"
@@ -36,25 +39,29 @@ const GradeEntryModal = ({ open, setOpen, form, years, classes, students, setStu
             } else message.error(res?.EM);
           }}
         >
-          <Form.Item name="academicYearId" label="Năm học" rules={[{ required: true }]}>
-            <Select options={years.map((y) => ({ value: y._id, label: y.name }))} />
+          {teaching.notice && <Alert type="warning" showIcon message={teaching.notice} />}
+          <Form.Item name="academicYearId" label="Năm học" rules={[{ required: true }, { validator: teaching.validator('academicYearId') }]}>
+            <Select allowClear loading={teaching.loading} disabled={teaching.blocked} onChange={() => { teaching.changeYear(); if (teaching.restricted) setStudents([]); }} options={teaching.years.map((y) => ({ value: y._id, label: y.name }))} />
           </Form.Item>
-          <Form.Item name="classId" label="Lớp" rules={[{ required: true }]}>
+          <Form.Item name="classId" label="Lớp" rules={[{ required: true }, { validator: teaching.validator('classId') }]}>
             <Select
-              options={classes.map((c) => ({ value: c._id, label: c.name }))}
+              allowClear loading={teaching.loading} disabled={teaching.blocked}
+              options={teaching.classes.map((c) => ({ value: c._id, label: c.name }))}
               onChange={async (id) => {
+                teaching.changeClass(id);
                 form.setFieldValue('studentId', undefined);
                 setStudents([]);
+                if (!id) return;
                 const res = await getClassStudentsApi(id);
-                if (res?.EC === 0) setStudents(res.data || []);
+                if (res?.EC === 0 && form.getFieldValue('classId') === id) setStudents(res.data || []);
               }}
             />
           </Form.Item>
           <Form.Item name="studentId" label="Học sinh" rules={[{ required: true }]}>
             <Select options={students.map((s) => ({ value: s._id, label: s.name }))} />
           </Form.Item>
-          <Form.Item name="subjectId" label="Môn" rules={[{ required: true }]}>
-            <Select options={subjects.map((s) => ({ value: s._id, label: s.name }))} />
+          <Form.Item name="subjectId" label="Môn" rules={[{ required: true }, { validator: teaching.validator('subjectId') }]}>
+            <Select loading={teaching.loading} disabled={teaching.blocked} options={teaching.subjects.map((s) => ({ value: s._id, label: s.name }))} />
           </Form.Item>
           <Form.Item name="semester" label="Học kỳ" initialValue={1}>
             <Select
@@ -80,6 +87,7 @@ const GradeEntryModal = ({ open, setOpen, form, years, classes, students, setStu
           </Space>
         </Form>
       </Modal>
-);
+  );
+};
 
 export default GradeEntryModal;

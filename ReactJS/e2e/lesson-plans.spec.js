@@ -26,7 +26,7 @@ test('teacher submits a structured lesson plan and academic staff approves it', 
     await dialog.getByLabel('Tiêu đề', { exact: true }).fill('Giáo án QA phương trình');
     await choose(teacher, dialog, 'Lớp', 'QA Class 0');
     await choose(teacher, dialog, 'Môn', 'QA Math');
-    await choose(teacher, dialog, 'Năm học', '2026-2027');
+    await expect(dialog.getByText('2026-2027', { exact: true })).toBeVisible();
     await dialog.getByLabel('Ngày dạy', { exact: true }).fill('2026-09-15');
     await dialog.getByLabel('Mục tiêu', { exact: true }).fill('Học sinh vận dụng được kiến thức vào bài tập.');
     await dialog.getByLabel('Chuẩn bị', { exact: true }).fill('Phiếu học tập.');

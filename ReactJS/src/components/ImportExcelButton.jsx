@@ -2,6 +2,7 @@ import { Alert, Button, Form, Input, InputNumber, Modal, Select, Space, Table, T
 import { DownloadOutlined, UploadOutlined } from '@ant-design/icons';
 import { useState } from 'react';
 import { downloadImportTemplateApi, importExcelApi, importExamFileApi } from '../services/api.service';
+import useTeachingScope from '../hooks/useTeachingScope';
 
 const TYPE_LABELS = {
   users: 'người dùng',
@@ -21,7 +22,8 @@ const ImportExcelButton = ({ type, onDone, label = 'Import Excel', examOptions =
   const [result, setResult] = useState(null);
   const [examForm] = Form.useForm();
   const { classes = [], subjects = [], requireClass = false, loading: optionsLoading = false, error: optionsError = '' } = examOptions;
-  const examImportBlocked = type === 'exams' && (optionsLoading || !!optionsError || (requireClass && !classes.length));
+  const teaching = useTeachingScope({ form: examForm, classes, subjects, enabled: type === 'exams' && open });
+  const examImportBlocked = type === 'exams' && (optionsLoading || !!optionsError || teaching.blocked || (requireClass && !teaching.classes.length));
 
   const downloadTemplate = async () => {
     try {
@@ -100,27 +102,28 @@ const ImportExcelButton = ({ type, onDone, label = 'Import Excel', examOptions =
               <Form.Item name="title" label="Tên đề thi" rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên đề thi' }]}>
                 <Input placeholder="VD: Cuối học kì I - Toán 12" />
               </Form.Item>
-              <Form.Item name="classId" label="Lớp học" rules={[{ required: requireClass, message: 'Vui lòng chọn lớp được phân công' }]}>
+              <Form.Item name="classId" label="Lớp học" rules={[{ required: requireClass, message: 'Vui lòng chọn lớp được phân công' }, { validator: teaching.validator('classId') }]}>
                 <Select
                   allowClear
                   showSearch
                   optionFilterProp="label"
                   placeholder="Chọn lớp"
-                  loading={optionsLoading}
-                  disabled={loading || optionsLoading || !!optionsError}
-                  options={classes.map(item => ({ value: item._id, label: item.name }))}
+                  loading={optionsLoading || teaching.loading}
+                  disabled={loading || optionsLoading || !!optionsError || teaching.blocked}
+                  onChange={teaching.changeClass}
+                  options={teaching.classes.map(item => ({ value: item._id, label: item.name }))}
                   notFoundContent="Không có lớp học"
                 />
               </Form.Item>
-              <Form.Item name="subjectId" label="Môn học">
+              <Form.Item name="subjectId" label="Môn học" rules={[{ validator: teaching.validator('subjectId') }]}>
                 <Select
                   allowClear
                   showSearch
                   optionFilterProp="label"
                   placeholder="Chọn môn học"
-                  loading={optionsLoading}
-                  disabled={loading || optionsLoading || !!optionsError}
-                  options={subjects.map(item => ({ value: item._id, label: item.name }))}
+                  loading={optionsLoading || teaching.loading}
+                  disabled={loading || optionsLoading || !!optionsError || teaching.blocked}
+                  options={teaching.subjects.map(item => ({ value: item._id, label: item.name }))}
                   notFoundContent="Không có môn học"
                 />
               </Form.Item>
@@ -135,6 +138,7 @@ const ImportExcelButton = ({ type, onDone, label = 'Import Excel', examOptions =
                 <InputNumber min={1} max={1440} precision={0} style={{ width: '100%' }} />
               </Form.Item>
               {!!optionsError && <Alert type="error" showIcon message={optionsError} />}
+              {!optionsError && teaching.notice && <Alert type="warning" showIcon message={teaching.notice} />}
               {!optionsLoading && !optionsError && requireClass && !classes.length && (
                 <Alert type="warning" showIcon message="Bạn chưa có lớp được phân công. Liên hệ quản trị nhà trường để kiểm tra phân công trước khi import đề thi." />
               )}

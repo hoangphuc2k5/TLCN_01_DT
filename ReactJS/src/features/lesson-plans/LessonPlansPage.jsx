@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
+import { Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import {
@@ -8,6 +8,7 @@ import {
 } from '../../services/api.service';
 import { can, sameId } from '../../utils/permissions';
 import { enumLabel } from '../../utils/enum-labels';
+import useTeachingScope from '../../hooks/useTeachingScope';
 
 const statusColor = { DRAFT: 'default', SUBMITTED: 'processing', APPROVED: 'success', REJECTED: 'error' };
 
@@ -23,6 +24,7 @@ export default function LessonPlansPage() {
   const [reviewing, setReviewing] = useState(null);
   const [form] = Form.useForm();
   const [reviewForm] = Form.useForm();
+  const teaching = useTeachingScope({ form, classes, subjects, years, enabled: !!editing });
   const canCreate = can(user, 'lesson_plans', 'create');
   const canReview = can(user, 'lesson_plans', 'execute');
 
@@ -124,10 +126,11 @@ export default function LessonPlansPage() {
     <Modal open={!!editing} title={editing?._id ? 'Sửa giáo án' : 'Soạn giáo án'} onCancel={() => setEditing(null)} onOk={() => form.submit()} confirmLoading={saving} width={820} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={save}>
         <Form.Item name="title" label="Tiêu đề" rules={[{ required: true, whitespace: true }]}><Input maxLength={200} /></Form.Item>
+        {teaching.notice && <Alert type="warning" showIcon message={teaching.notice} />}
         <Space align="start" wrap>
-          <Form.Item name="classId" label="Lớp" rules={[{ required: true }]}><Select style={{ width: 180 }} options={classes.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
-          <Form.Item name="subjectId" label="Môn" rules={[{ required: true }]}><Select style={{ width: 180 }} options={subjects.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
-          <Form.Item name="academicYearId" label="Năm học" rules={[{ required: true }]}><Select style={{ width: 180 }} options={years.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
+          <Form.Item name="classId" label="Lớp" rules={[{ required: true }, { validator: teaching.validator('classId') }]}><Select allowClear loading={teaching.loading} disabled={teaching.blocked} onChange={teaching.changeClass} style={{ width: 180 }} options={teaching.classes.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
+          <Form.Item name="subjectId" label="Môn" rules={[{ required: true }, { validator: teaching.validator('subjectId') }]}><Select loading={teaching.loading} disabled={teaching.blocked} style={{ width: 180 }} options={teaching.subjects.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
+          <Form.Item name="academicYearId" label="Năm học" rules={[{ required: true }, { validator: teaching.validator('academicYearId') }]}><Select allowClear loading={teaching.loading} disabled={teaching.blocked} onChange={teaching.changeYear} style={{ width: 180 }} options={teaching.years.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
           <Form.Item name="lessonDate" label="Ngày dạy"><Input type="date" /></Form.Item>
           <Form.Item name="durationMinutes" label="Thời lượng (phút)" rules={[{ required: true }]}><InputNumber min={1} max={300} /></Form.Item>
         </Space>
