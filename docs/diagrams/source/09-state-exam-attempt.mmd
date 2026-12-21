@@ -1,0 +1,17 @@
+stateDiagram-v2
+  [*] --> IN_PROGRESS : startAttempt tạo lượt mới
+  IN_PROGRESS --> IN_PROGRESS : saveDraft còn hạn / tiếp tục lượt
+  IN_PROGRESS --> SUBMITTED : submitAttempt trước hạn / MANUAL
+  IN_PROGRESS --> SUBMITTED : timeout khi start, submit, draft hoặc list / TIMEOUT
+  SUBMITTED --> SUBMITTED : gradeEssay vẫn còn câu chờ chấm
+  SUBMITTED --> GRADED : gradeEssay và pendingManualGrading = 0
+  GRADED --> GRADED : gradeEssay sửa điểm hợp lệ
+  note right of IN_PROGRESS
+    expiresAt được cố định khi tạo lượt.
+    Sau hạn không nhận câu trả lời mới.
+  end note
+  note right of SUBMITTED
+    Câu khách quan đã được chấm tự động.
+    Không có chuyển GRADED tự động khi submit.
+    Xem điểm còn phụ thuộc showResults.
+  end note

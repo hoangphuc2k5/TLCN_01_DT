@@ -11,12 +11,12 @@ services:
     healthcheck:
       test: >
         mongosh --port 27017 --quiet --eval "
-          try {
-            var status = rs.status();
-            if (status.ok === 1) quit(0);
-          } catch (e) {}
-          rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: '127.0.0.1:27017' }] });
-          quit(0);
+          try { rs.status(); }
+          catch (e) {
+            if (e.code !== 94) quit(1);
+            rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] });
+          }
+          quit(db.hello().isWritablePrimary ? 0 : 1);
         "
       interval: 5s
       timeout: 5s
@@ -24,6 +24,7 @@ services:
       start_period: 5s
 
   backend:
+    image: edumoet-api:local
     build:
       context: ./ExpressJS
       dockerfile: Dockerfile
@@ -31,17 +32,44 @@ services:
     restart: unless-stopped
     ports:
       - "8080:8080"
-    environment:
+    environment: &api-environment
       NODE_ENV: production
       PORT: 8080
       APP_NAME: EduMoet
       MONGO_DB_URL: mongodb://mongo:27017/school_management?replicaSet=rs0
-      JWT_SECRET: edumoet-production-docker-secret-change-me
+      # Demo default only. Set JWT_SECRET in the root .env before public deployment.
+      JWT_SECRET: ${JWT_SECRET:-edumoet-local-compose-secret-change-me}
       JWT_EXPIRE: 1d
       ALLOW_PASSWORD_LOGIN: "true"
       AUTH_GMAIL_ONLY: "false"
-      DEFAULT_PASSWORD: Password@123
+      DEFAULT_PASSWORD: ${DEFAULT_PASSWORD:-}
       FRONTEND_URL: http://localhost:3000
+      FILE_STORAGE_DRIVER: local
+      FILE_LOCAL_ROOT: /app/storage/private
+      GMAIL_USER: ${GMAIL_USER:-}
+      GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
+      AUTH_MFA_ENCRYPTION_KEY: ${AUTH_MFA_ENCRYPTION_KEY:-}
+      PAYMENT_CONFIG_ENCRYPTION_KEY: ${PAYMENT_CONFIG_ENCRYPTION_KEY:-}
+    volumes:
+      - private_files:/app/storage/private
+    networks:
+      default:
+        aliases:
+          - api
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  worker:
+    image: edumoet-api:local
+    build:
+      context: ./ExpressJS
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["npm", "run", "worker"]
+    environment: *api-environment
+    volumes:
+      - private_files:/app/storage/private
     depends_on:
       mongo:
         condition: service_healthy
@@ -61,3 +89,4 @@ services:
 
 volumes:
   mongo_data:
+  private_files:

@@ -4,24 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { clearError, loginGoogleThunk, loginThunk } from '../../store/auth.slice';
 import { getAuthConfigApi } from '../../services/api.service';
 import LoginPanel from './LoginPanel';
-
-const waitForGoogle = (timeoutMs = 10000) =>
-  new Promise((resolve, reject) => {
-    if (window.google?.accounts?.id) {
-      resolve(window.google.accounts.id);
-      return;
-    }
-    const started = Date.now();
-    const timer = setInterval(() => {
-      if (window.google?.accounts?.id) {
-        clearInterval(timer);
-        resolve(window.google.accounts.id);
-      } else if (Date.now() - started > timeoutMs) {
-        clearInterval(timer);
-        reject(new Error('Google Sign-In script timeout'));
-      }
-    }, 100);
-  });
+import { loadGoogleIdentity } from '../../services/google-identity';
 
 const LoginPage = () => {
   const dispatch = useDispatch();
@@ -79,17 +62,17 @@ const LoginPage = () => {
 
     (async () => {
       try {
-        await waitForGoogle();
+        const identity = await loadGoogleIdentity();
         if (cancelled || !googleBtnRef.current) return;
 
-        window.google.accounts.id.initialize({
+        identity.initialize({
           client_id: clientId,
           callback: onGoogleCredential,
           auto_select: false,
           ux_mode: 'popup',
         });
         googleBtnRef.current.innerHTML = '';
-        window.google.accounts.id.renderButton(googleBtnRef.current, {
+        identity.renderButton(googleBtnRef.current, {
           theme: 'outline',
           size: 'large',
           width: 360,

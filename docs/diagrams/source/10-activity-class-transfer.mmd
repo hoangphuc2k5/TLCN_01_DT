@@ -1,0 +1,21 @@
+flowchart LR
+  subgraph REQUEST["1. Yêu cầu chuyển lớp"]
+    direction TB
+    START(("Bắt đầu")) --> REQ("Quản trị chọn học sinh, lớp đích,<br/>học kỳ và lý do")
+    REQ --> SCOPE{"Có quyền, cùng trường,<br/>đầu vào hợp lệ?"}
+    SCOPE -->|Không| ERROR("Trả lỗi, không thay đổi dữ liệu")
+    SCOPE -->|Có| READY("[Hệ thống] Gọi dịch vụ chuyển lớp")
+  end
+  subgraph VALIDATE["2. Mở transaction và kiểm tra lại"]
+    direction TB
+    TX("[Hệ thống] Mở transaction;<br/>tăng academicRevision khóa học sinh") --> CHECK{"Lớp hiện tại chưa đổi;<br/>lớp đích ACTIVE,<br/>năm học hợp lệ, còn chỗ?"}
+    CHECK -->|Không| ROLLBACK("Rollback toàn bộ, trả lỗi")
+    CHECK -->|Có| SNAP("Lập bản ghi User.classHistory")
+  end
+  subgraph SAVE["3. Cập nhật trong cùng transaction"]
+    direction TB
+    FIND("Chọn Grade theo học sinh,<br/>năm học đích và học kỳ đã chọn") --> MOVE("Chụp điểm vào transferHistory;<br/>đổi Grade.classId sang lớp đích")
+    MOVE --> USER("Đổi User.classId;<br/>thêm classHistory")
+    USER --> COMMIT("Commit và tải lại giao diện") --> END(("Kết thúc"))
+  end
+  REQUEST -->|"Đầu vào hợp lệ"| VALIDATE -->|"Kiểm tra đạt"| SAVE

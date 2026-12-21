@@ -1,4 +1,34 @@
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap');
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  src: url('/fonts/be-vietnam-pro/BeVietnamPro-Regular.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  src: url('/fonts/be-vietnam-pro/BeVietnamPro-Medium.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  src: url('/fonts/be-vietnam-pro/BeVietnamPro-SemiBold.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  src: url('/fonts/be-vietnam-pro/BeVietnamPro-Bold.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
 
 * {
   box-sizing: border-box;
@@ -26,6 +56,16 @@ body {
   overflow: hidden;
 }
 
+.app-shell-figma,
+.app-mobile-drawer {
+  --app-nav-bg: #07598e;
+  --app-nav-text: #edf5fb;
+  --app-nav-muted: #b5ccdc;
+  --app-nav-hover: #1a4c69;
+  --app-nav-selected: #e6f0f7;
+  --app-nav-accent: #ffd166;
+}
+
 .app-sider {
   height: 100vh;
   height: 100dvh;
@@ -41,7 +81,7 @@ body {
   max-width: 250px !important;
   min-width: 250px !important;
   border-right: 0;
-  background: #07598e;
+  background: var(--app-nav-bg);
 }
 
 .app-shell-figma .app-sider > .ant-layout-sider-children {
@@ -121,11 +161,12 @@ body {
   flex: 0 0 72px;
   padding: 0 24px;
   border-bottom: 1px solid #064b78;
-  background: #07598e;
+  background: var(--app-nav-bg);
 }
 
 .dashboard-header-content,
 .dashboard-header-left,
+.dashboard-header-brand,
 .dashboard-header-actions,
 .dashboard-wordmark,
 .dashboard-scope-pill,
@@ -144,6 +185,11 @@ body {
 .dashboard-header-left {
   min-width: 0;
   gap: 24px;
+}
+
+.dashboard-header-brand {
+  flex: 0 0 auto;
+  gap: 10px;
 }
 
 .dashboard-wordmark {
@@ -405,7 +451,7 @@ body {
 }
 
 .app-dashboard-menu .ant-menu-item-selected {
-  box-shadow: inset 3px 0 #059694;
+  box-shadow: inset 0 0 0 1px #9cc5c2;
   background: #e3f5f2 !important;
 }
 
@@ -602,6 +648,8 @@ body {
 
 .app-mobile-drawer .ant-drawer-body {
   overscroll-behavior: contain;
+  scrollbar-color: rgb(255 255 255 / 45%) var(--app-nav-bg);
+  scrollbar-width: thin;
 }
 
 .attendance-form {
@@ -689,7 +737,7 @@ body {
 }
 
 .app-dashboard-menu .ant-menu-item-selected {
-  box-shadow: inset 4px 0 #0b7775;
+  box-shadow: inset 0 0 0 1px #9cc5c2;
   background: #d2ece7 !important;
   color: #0b3d4a !important;
   font-weight: 600;
@@ -893,6 +941,7 @@ body {
 }
 
 @media (min-width: 992px) {
+  .dashboard-header-brand,
   .dashboard-wordmark,
   .dashboard-header-divider {
     display: none;
@@ -923,58 +972,73 @@ body {
     display: none;
   }
 
-  .app-mobile-drawer .ant-drawer-header {
-    border-bottom-color: #064b78;
-    background: #07598e;
-  }
-
-  .app-mobile-drawer .ant-drawer-title,
-  .app-mobile-drawer .ant-drawer-close {
-    color: #fff;
-  }
-
-  .app-mobile-drawer .ant-drawer-body {
-    background: #07598e;
-  }
-
   .app-mobile-drawer .sidebar-brand {
     display: none;
   }
 }
 
-.app-shell-figma .app-dashboard-menu.ant-menu {
-  color: #f5f8fb;
+.app-mobile-drawer .ant-drawer-header,
+.app-mobile-drawer .ant-drawer-body {
+  background: var(--app-nav-bg);
+}
+
+.app-mobile-drawer .ant-drawer-header {
+  border-bottom-color: rgb(255 255 255 / 14%);
+}
+
+.app-mobile-drawer .ant-drawer-title,
+.app-mobile-drawer .ant-drawer-close {
+  color: var(--app-nav-text);
+}
+
+.app-mobile-drawer .ant-drawer-close {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+}
+
+.app-mobile-drawer .ant-drawer-close:hover {
+  color: #fff;
+  background: var(--app-nav-hover);
+}
+
+.app-mobile-drawer .ant-drawer-close:focus-visible {
+  outline: 2px solid var(--app-nav-accent);
+  outline-offset: -2px;
+}
+
+.app-dashboard-menu.ant-menu {
+  color: var(--app-nav-text);
   background: transparent;
 }
 
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu {
-  border-bottom-color: rgb(255 255 255 / 28%);
+.app-dashboard-menu.ant-menu .ant-menu-submenu {
+  border-bottom-color: #c5ced3;
 }
 
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu-title {
-  color: #ffd166;
+.app-dashboard-menu.ant-menu .ant-menu-submenu-title {
+  height: 44px;
+  line-height: 44px;
+  color: var(--app-nav-accent);
   font-size: 11px;
   font-weight: 700;
 }
 
-.app-mobile-drawer .app-dashboard-menu .ant-menu-submenu-title {
-  color: #ffd166;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.app-shell-figma .app-dashboard-menu .ant-menu-item {
-  color: #f5f8fb;
+.app-dashboard-menu.ant-menu .ant-menu-item {
+  color: var(--app-nav-text);
 }
 
 .app-dashboard-menu .ant-menu-item {
-  height: 42px;
+  height: 44px;
   margin: 4px 4px;
   padding-inline: 20px !important;
   border: 1px solid transparent;
   border-radius: 8px;
-  line-height: 40px;
-  transition: background-color 160ms ease, border-color 160ms ease;
+  line-height: 42px;
+  transition: background-color 160ms ease-out, color 160ms ease-out;
 }
 
 .app-dashboard-menu > .ant-menu-item {
@@ -987,81 +1051,59 @@ body {
   margin: 4px 4px 4px 18px;
 }
 
-.app-shell-figma .app-dashboard-menu .ant-menu-item a {
+.app-dashboard-menu.ant-menu .ant-menu-item a {
   color: inherit;
 }
 
-.app-shell-figma .app-dashboard-menu .ant-menu-item-icon,
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu-arrow {
-  color: #e0edf5;
+.app-dashboard-menu.ant-menu .ant-menu-item-icon,
+.app-dashboard-menu.ant-menu .ant-menu-submenu-arrow {
+  color: var(--app-nav-muted);
 }
 
-.app-shell-figma .app-dashboard-menu .ant-menu-item:hover:not(.ant-menu-item-selected),
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu-title:hover {
+.app-dashboard-menu.ant-menu .ant-menu-item:hover:not(.ant-menu-item-selected),
+.app-dashboard-menu.ant-menu .ant-menu-submenu-title:hover {
   border-color: transparent;
   color: #fff;
-  background: #0a659d;
+  background: var(--app-nav-hover);
 }
 
-.app-shell-figma .app-dashboard-menu .ant-menu-item-selected {
-  box-shadow: inset 4px 0 #f2c365;
-  border-color: #f2c365;
-  background: #f4f7fa !important;
-  color: #07598e !important;
+.app-dashboard-menu.ant-menu .ant-menu-submenu-title:hover {
+  color: var(--app-nav-accent);
+}
+
+.app-dashboard-menu.ant-menu .ant-menu-item-selected {
+  box-shadow: inset 0 0 0 1px #9cc5c2;
+  border-color: transparent;
+  background: var(--app-nav-selected) !important;
+  color: #103b56 !important;
   font-weight: 700;
 }
 
-.app-shell-figma .app-dashboard-menu .ant-menu-item-selected a,
-.app-shell-figma .app-dashboard-menu .ant-menu-item-selected .ant-menu-item-icon {
-  color: #07598e !important;
+.app-dashboard-menu.ant-menu .ant-menu-item-selected a,
+.app-dashboard-menu.ant-menu .ant-menu-item-selected .ant-menu-item-icon {
+  color: #103b56 !important;
 }
 
-.app-shell-figma .app-dashboard-menu > .ant-menu-item-selected {
-  box-shadow: inset 3px 0 #f2c365;
-  border-color: transparent;
-  background: transparent !important;
-  color: #fff !important;
-  font-weight: 700;
-}
-
-.app-shell-figma .app-dashboard-menu > .ant-menu-item-selected a {
-  color: #fff !important;
-}
-
-.app-shell-figma .app-dashboard-menu > .ant-menu-item-selected .ant-menu-item-icon {
-  color: #ffd166 !important;
-}
-
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu .ant-menu-item {
-  border-color: transparent;
-  background: transparent;
-}
-
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu .ant-menu-item:hover:not(.ant-menu-item-selected) {
-  border-color: transparent;
-  background: #0a659d;
-}
-
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu .ant-menu-item-selected {
-  box-shadow: inset 3px 0 #f2c365;
-  border-color: transparent;
-  background: transparent !important;
-  color: #fff !important;
-  font-weight: 700;
-}
-
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu .ant-menu-item-selected a {
-  color: #fff !important;
-}
-
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu .ant-menu-item-selected .ant-menu-item-icon {
-  color: #ffd166 !important;
-}
-
-.app-shell-figma .app-dashboard-menu .ant-menu-item:focus-visible,
-.app-shell-figma .app-dashboard-menu .ant-menu-submenu-title:focus-visible {
-  outline: 2px solid #f2c365;
+.app-dashboard-menu.ant-menu .ant-menu-item:focus-visible,
+.app-dashboard-menu.ant-menu .ant-menu-submenu-title:focus-visible {
+  outline: 2px solid var(--app-nav-accent);
   outline-offset: -2px;
+}
+
+.app-dashboard-menu.ant-menu .ant-menu-item a:focus-visible {
+  outline: 2px solid var(--app-nav-accent);
+  outline-offset: 2px;
+}
+
+.app-dashboard-menu.ant-menu .ant-menu-item-selected:focus-visible,
+.app-dashboard-menu.ant-menu .ant-menu-item-selected a:focus-visible {
+  outline-color: #103b56;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-dashboard-menu .ant-menu-item {
+    transition: none;
+  }
 }
 
 .app-shell-figma .dashboard-app-header .dashboard-scope-icon {
@@ -1102,6 +1144,7 @@ body {
 
 .app-shell-figma .dashboard-app-header .dashboard-account-details small {
   color: #e0edf5;
+  font-size: 12px;
 }
 
 .app-shell-figma .app-page-header {
@@ -1172,4 +1215,210 @@ body {
 
 a {
   color: inherit;
+}
+
+@media (max-width: 991px) {
+  .dashboard-header-left {
+    flex: 1 1 auto;
+  }
+
+  .dashboard-scope-pill {
+    width: auto;
+    flex: 1 1 auto;
+  }
+
+  .app-shell-figma .dashboard-app-header .dashboard-scope-copy strong {
+    font-size: 14px;
+  }
+
+  .app-shell-figma .dashboard-app-header .dashboard-scope-copy small {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 767px) {
+  .app-shell-figma .app-main-layout {
+    padding-top: 0;
+  }
+
+  .app-shell-figma .app-page-header {
+    align-items: flex-start;
+  }
+
+  .app-shell-figma .app-page-title,
+  .app-shell-dashboard .dashboard-heading h1 {
+    font-size: 20px;
+  }
+
+  .app-shell-figma .dashboard-app-header {
+    position: relative;
+    height: auto;
+    flex: 0 0 auto;
+    padding: 6px 12px 8px;
+  }
+
+  .dashboard-header-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+
+  .dashboard-header-left {
+    display: contents;
+  }
+
+  .dashboard-header-brand {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .dashboard-header-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .dashboard-scope-pill {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    height: auto;
+    min-height: 34px;
+    padding: 3px 0;
+  }
+
+  .app-shell-figma .dashboard-app-header .dashboard-scope-copy strong,
+  .app-shell-figma .dashboard-app-header .dashboard-scope-copy small {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    letter-spacing: normal;
+  }
+}
+
+[data-keyboard-scroll]:focus-visible {
+  outline: 2px solid var(--ui-color-primary, #07598e);
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+  .app-shell .ant-btn {
+    min-height: 44px;
+  }
+
+  .app-shell .ant-btn-icon-only {
+    min-width: 44px;
+  }
+
+  .app-shell .ant-select-single:not(.ant-select-customize-input) .ant-select-selector {
+    height: 44px;
+  }
+
+  .app-shell .ant-select-single .ant-select-selection-item,
+  .app-shell .ant-select-single .ant-select-selection-placeholder {
+    line-height: 42px;
+  }
+
+  .app-shell .ant-picker {
+    min-height: 44px;
+  }
+
+  .app-shell .ant-tabs-tab {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .app-shell .ant-pagination .ant-pagination-item,
+  .app-shell .ant-pagination .ant-pagination-prev,
+  .app-shell .ant-pagination .ant-pagination-next {
+    min-width: 40px;
+    height: 40px;
+    line-height: 38px;
+  }
+}
+
+.ant-table-placeholder > .ant-table-cell,
+.ant-table-placeholder .ant-table-expanded-row-fixed {
+  color: var(--ui-color-text-secondary, #46545c);
+}
+
+@media (max-width: 767px) {
+  :is(.ant-table-content, .timetable-grid-wrap, .dashboard-table-wrap)[data-horizontal-scroll]::before {
+    position: sticky;
+    left: 0;
+    display: block;
+    width: fit-content;
+    padding: 4px 0;
+    color: var(--ui-color-text-secondary, #46545c);
+    font-size: 13px;
+    line-height: 1.4;
+    content: 'Cuộn ngang để xem thêm cột';
+  }
+}
+
+.ant-input-number .ant-input-number-handler {
+  flex: 0 0 50% !important;
+  height: 50% !important;
+}
+
+.app-dashboard-menu.ant-menu .ant-menu-item .ant-menu-title-content {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.app-dashboard-menu.ant-menu .ant-menu-item .ant-menu-title-content > a {
+  display: flex;
+  min-height: 40px;
+  flex: 1;
+  align-items: center;
+}
+
+@media (pointer: coarse) {
+  .app-dashboard-menu.ant-menu .ant-menu-item,
+  .app-dashboard-menu.ant-menu .ant-menu-item .ant-menu-title-content > a {
+    min-height: 44px;
+  }
+}
+
+.ant-tag.ant-tag-gold,
+.ant-tag.ant-tag-warning {
+  color: #704400;
+}
+
+.ant-tag.ant-tag-orange,
+.ant-tag.ant-tag-volcano {
+  color: #853500;
+}
+
+.ant-tag.ant-tag-yellow,
+.ant-tag.ant-tag-lime {
+  color: #465300;
+}
+
+.ant-tag.ant-tag-green,
+.ant-tag.ant-tag-success {
+  color: #20552a;
+}
+
+.ant-tag.ant-tag-cyan {
+  color: #00545b;
+}
+
+.ant-tag.ant-tag-blue,
+.ant-tag.ant-tag-processing {
+  color: #064b78;
+}
+
+.ant-tag.ant-tag-geekblue,
+.ant-tag.ant-tag-purple {
+  color: #3e297a;
+}
+
+.ant-tag.ant-tag-magenta {
+  color: #7e1644;
+}
+
+.ant-tag.ant-tag-red,
+.ant-tag.ant-tag-error {
+  color: #8c1d18;
 }

@@ -2,6 +2,7 @@ function createFileService(dependencies) {
   const persistence = dependencies.persistence;
   const { randomUUID, createHash } = require('node:crypto');
   const ApiError = require("../../../utils/common/http/api-error.util");
+  const { isTransactionUnavailable } = require('../../../utils/common/database/transaction-error.util');
   const config = require("../../../config/file-storage/file-storage.config");
   const storage = dependencies.services["file-storage"];
   const { validateFile } = require("../../../middleware/common/files/file-upload.middleware");
@@ -11,7 +12,7 @@ function createFileService(dependencies) {
   const transaction = async work => {
     try { return await persistence.transactionTransaction(work); }
     catch (error) {
-      if (error.code === 20 || error.codeName === 'IllegalOperation') throw new ApiError(503, 'Kho file cần MongoDB replica set để bảo đảm hạn mức');
+      if (isTransactionUnavailable(error)) throw new ApiError(503, 'Kho file cần MongoDB replica set để bảo đảm hạn mức');
       throw error;
     }
   };
@@ -55,6 +56,7 @@ function createFileService(dependencies) {
       if (released.modifiedCount !== 1) throw new ApiError(409, 'Bộ đếm dung lượng cần được kiểm tra');
       await persistence.purgeAssetDeleteMany({ fileAssetId: current._id, schoolId: current.schoolId }, session);
       await persistence.purgeAssetDeleteMany2({ fileAssetId: current._id, schoolId: current.schoolId }, session);
+      await persistence.purgeStudentDocuments({ fileAssetId: current._id, schoolId: current.schoolId }, session);
       await persistence.purgeAssetUpdateMany({ schoolId: current.schoolId, attachmentIds: current._id }, { $pull: { attachmentIds: current._id } }, { session });
       await persistence.purgeAssetDeleteOne({ _id: current._id }, session);
     });

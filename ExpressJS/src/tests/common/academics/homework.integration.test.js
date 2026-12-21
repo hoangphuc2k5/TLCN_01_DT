@@ -21,6 +21,7 @@ const TeacherAssignment = require("../../../models/admin/teacher-assignment.mode
 const Homework = require("../../../models/common/academics/homework.model");
 const Submission = require("../../../models/common/academics/homework-submission.model");
 const FileAsset = require("../../../models/common/files/file-asset.model");
+const Grade = require('../../../models/teacher/grade.model');
 
 let mongo, server, origin, school, foreignSchool, year, foreignYear, cls, foreignClass, subject, actors, storageRoot;
 const listenOnFetchSafePort = async application => {
@@ -80,10 +81,10 @@ before(async () => {
   ]) actors[name] = await User.create({ name, email: `${name}@homework.invalid`, role, schoolId: extra.schoolId || school._id, ...extra });
   actors.parent.parentOf = [actors.student._id]; await actors.parent.save();
   await TeacherAssignment.create({ schoolId: school._id, teacherId: actors.teacher._id, classId: cls._id, subjectId: subject._id, academicYearId: year._id });
-  await Promise.all([Homework.init(), Submission.init()]);
+  await Promise.all([Homework.init(), Submission.init(), Grade.init()]);
   server = await listenOnFetchSafePort(app); origin = `http://127.0.0.1:${server.address().port}`;
 });
-beforeEach(async () => { await Homework.deleteMany({}); await Submission.deleteMany({}); await FileAsset.deleteMany({}); await School.updateMany({}, { storageUsedBytes: 0 }); });
+beforeEach(async () => { await Homework.deleteMany({}); await Submission.deleteMany({}); await Grade.deleteMany({}); await FileAsset.deleteMany({}); await School.updateMany({}, { storageUsedBytes: 0 }); });
 after(async () => { if (server) await new Promise(resolve => server.close(resolve)); await mongoose.disconnect(); if (mongo) await mongo.stop(); if (storageRoot) await fs.rm(storageRoot, { recursive: true, force: true }); });
 
 test('teacher creates draft, updates it, publishes it and students see only published assignments', async () => {
@@ -186,4 +187,97 @@ test('student uploads a private attachment and teacher/parent can download it be
   assert.equal(submissions.data[0].submissionMode, 'MIXED');
   await request('PATCH', `/assignment-submissions/${submissions.data[0]._id}/grade`, actors.teacher, { score: 8 });
   assert.equal((await request('DELETE', `/homework-submission-files/${asset._id}`, actors.student)).status, 409);
+});
+
+const gradedSubmission = async (score = 15, maxScore = 20) => {
+  const homework = await create(actors.teacher, { maxScore });
+  assert.equal(homework.status, 201, homework.EM);
+  await publish(homework.data._id);
+  const submission = await request('POST', `/homeworks/${homework.data._id}/submissions`, actors.student, { answerText: 'Answer' });
+  const graded = await request('PATCH', `/assignment-submissions/${submission.data._id}/grade`, actors.teacher, { score });
+  assert.equal(graded.status, 200, graded.EM);
+  return submission.data._id;
+};
+const syncGrade = (id, actor = actors.teacher, body = { semester: 2 }) => request('POST', `/assignment-submissions/${id}/sync-grade`, actor, body);
+const gradeIdentity = () => ({ schoolId: school._id, academicYearId: year._id, classId: cls._id, subjectId: subject._id, studentId: actors.student._id, teacherId: actors.teacher._id });
+
+test('homework sync preserves existing scores, selects semester and derives a ten-point score from stored grading', async () => {
+  await Grade.create({ ...gradeIdentity(), semester: 1, scores: [{ type: 'FINAL', score: 9, weight: 3 }] });
+  const existing = await Grade.create({ ...gradeIdentity(), semester: 2, scores: [{ type: 'ORAL', score: 6, weight: 1 }] });
+  const submissionId = await gradedSubmission();
+  const result = await syncGrade(submissionId, actors.teacher, { semester: 2, score: 10, studentId: actors.peer._id });
+  assert.equal(result.status, 200, result.EM);
+  assert.equal(result.data._id, String(existing._id));
+  assert.equal(result.data.scores.length, 2);
+  assert.equal(result.data.scores[0]._id, String(existing.scores[0]._id));
+  assert.equal(result.data.scores[0].score, 6);
+  assert.equal(result.data.scores[1].score, 7.5);
+  assert.equal(result.data.scores[1].sourceSubmissionId, submissionId);
+  assert.equal(result.data.average, 6.75);
+  assert.equal((await Grade.findOne({ studentId: actors.student._id, semester: 1 })).scores[0].score, 9);
+  assert.equal(await Grade.countDocuments({ studentId: actors.peer._id }), 0);
+});
+
+test('concurrent homework sync is idempotent and different assignments do not overwrite each other', async () => {
+  const first = await gradedSubmission();
+  const second = await gradedSubmission(10, 20);
+  const results = await Promise.all([syncGrade(first), syncGrade(first), syncGrade(second)]);
+  for (const result of results) assert.equal(result.status, 200, result.EM);
+  const grade = await Grade.findOne({ studentId: actors.student._id, semester: 2 });
+  assert.equal(grade.scores.length, 2);
+  assert.deepEqual(grade.scores.map(item => item.score).sort(), [5, 7.5]);
+  const sourceScore = grade.scores.find(item => String(item.sourceSubmissionId) === first);
+  const repeated = await syncGrade(first);
+  assert.equal(repeated.data.scores.find(item => item.sourceSubmissionId === first)._id, String(sourceScore._id));
+  assert.equal((await syncGrade(first, actors.teacher, { semester: 1 })).status, 409);
+  assert.equal(await Grade.countDocuments({ studentId: actors.student._id }), 1);
+});
+
+test('homework sync rejects ungraded work, invalid semesters, missing grade permission and out-of-scope actors', async () => {
+  const homework = await create(); await publish(homework.data._id);
+  const pending = await request('POST', `/homeworks/${homework.data._id}/submissions`, actors.student, { submissionMode: 'FILE' });
+  assert.equal((await syncGrade(pending.data._id)).status, 409);
+  const submissionId = await gradedSubmission();
+  for (const semester of [undefined, 0, 3, '2']) assert.equal((await syncGrade(submissionId, actors.teacher, { semester })).status, 400);
+  assert.equal((await syncGrade(submissionId, actors.student)).status, 403);
+  assert.equal((await syncGrade(submissionId, actors.otherTeacher)).status, 404);
+  const foreignAdmin = await User.create({ name: 'foreign admin', email: 'foreignAdmin@homework.invalid', role: 'SCHOOL_ADMIN', schoolId: foreignSchool._id });
+  assert.equal((await syncGrade(submissionId, foreignAdmin)).status, 404);
+  await Role.create({ code: 'QA_HW_GRADER', name: 'Homework only', level: 40, permissions: [{ resource: 'assignments', actions: ['view', 'update'] }] });
+  await cache.reload();
+  const grader = await User.create({ name: 'grader', email: 'grader@homework.invalid', role: 'QA_HW_GRADER', schoolId: school._id });
+  assert.equal((await syncGrade(submissionId, grader)).status, 403);
+  assert.equal(await Grade.countDocuments(), 0);
+});
+
+test('homework sync accepts a zero score and refuses to overwrite grades handed over to another class', async () => {
+  const submissionId = await gradedSubmission(0, 20);
+  const synced = await syncGrade(submissionId);
+  assert.equal(synced.status, 200, synced.EM);
+  assert.equal(synced.data.scores[0].score, 0);
+  const target = await Class.create({ schoolId: school._id, academicYearId: year._id, name: '10A2', gradeLevel: 10 });
+  await Grade.updateOne({ _id: synced.data._id }, { classId: target._id });
+  assert.equal((await syncGrade(submissionId)).status, 409);
+  const grade = await Grade.findById(synced.data._id);
+  assert.equal(String(grade.classId), String(target._id));
+  assert.equal(grade.scores.length, 1);
+});
+
+test('manual grade entry preserves linked homework scores and a later sync does not duplicate them', async () => {
+  const submissionId = await gradedSubmission();
+  const synced = await syncGrade(submissionId);
+  const linkedId = synced.data.scores[0]._id;
+  const manual = await request('POST', '/grades', actors.teacher, {
+    ...gradeIdentity(), semester: 2, scores: [{ type: 'MIDTERM', score: 9, weight: 2 }],
+  });
+  assert.equal(manual.status, 200, manual.EM);
+  assert.equal(manual.data.scores.length, 2);
+  assert.equal(manual.data.scores.find(item => item.sourceSubmissionId === submissionId)._id, linkedId);
+  const repeated = await syncGrade(submissionId);
+  assert.equal(repeated.status, 200, repeated.EM);
+  assert.equal(repeated.data.scores.length, 2);
+  assert.equal(repeated.data.scores.find(item => item.type === 'MIDTERM').score, 9);
+  assert.equal(repeated.data.average, 8.5);
+  const forged = await request('POST', `/grades/${synced.data._id}/scores`, actors.teacher, { type: 'QUIZ_15', score: 10, sourceSubmissionId: new mongoose.Types.ObjectId() });
+  assert.equal(forged.status, 400);
 });

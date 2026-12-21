@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, Form, Select, Space, Table, Tag, message } from 'antd';
 import { useSelector } from 'react-redux';
 import {
-  cancelParentMeetingApi,  getAcademicYearsApi,
+  cancelParentMeetingApi,
+  getAcademicYearsApi,
   getClassActivitiesApi,
   getClassesApi,
   getParentMeetingsApi,
-  publishClassActivityApi,} from '../../services/api.service';
+  publishClassActivityApi,
+} from '../../services/api.service';
 import { can, sameId } from '../../utils/permissions';
 import dayjs from 'dayjs';
 import ClassLifeDialogs from './ClassLifeDialogs';
@@ -123,7 +125,6 @@ export default function ClassLifePage() {
         parent ? (
           <Button
             size="small"
-            aria-label="Respond"
             type={r.response?.status ? 'default' : 'primary'}
             onClick={() => {
               rsvpForm.resetFields();

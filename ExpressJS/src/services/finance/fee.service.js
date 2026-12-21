@@ -1,6 +1,7 @@
 function createFeeService(dependencies) {
   const persistence = dependencies.persistence;
   const ApiError = require("../../utils/common/http/api-error.util");
+  const { isTransactionUnavailable } = require('../../utils/common/database/transaction-error.util');
   const { FEE_STATUS } = require("../../config/constants/status.config");
   const { ROLES } = require("../../config/constants/roles.config");
   const { buildExportScope } = dependencies.services["export-scope"];
@@ -134,7 +135,7 @@ function createFeeService(dependencies) {
         return { payment, invoice: current };
       });
     } catch (error) {
-      if (error.code === 20) throw new ApiError(503, 'Payment recording requires a MongoDB replica set');
+      if (isTransactionUnavailable(error)) throw new ApiError(503, 'Payment recording requires a MongoDB replica set');
       throw error;
     }
   };

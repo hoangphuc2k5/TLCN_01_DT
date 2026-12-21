@@ -65,7 +65,7 @@
 
 .timetable-lesson {
   background: hsl(var(--subject-hue) 65% 93%);
-  border-inline-start: 4px solid hsl(var(--subject-hue) 55% 37%);
+  border: 1px solid hsl(var(--subject-hue) 45% 55%);
   border-radius: 6px;
   color: #172943;
   margin-block-end: 4px;

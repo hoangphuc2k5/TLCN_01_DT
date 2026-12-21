@@ -11,6 +11,8 @@ on:
       - 'integration/**'
       - 'feat/**'
       - 'fix/**'
+      - 'refactor/**'
+      - 'test/**'
   pull_request:
     branches:
       - main
@@ -52,6 +54,8 @@ jobs:
         run: npm run lint
       - name: Run backend tests with coverage thresholds
         run: npm run test:coverage
+      - name: Check business source line coverage
+        run: npm run test:coverage:business
 
   frontend:
     name: Frontend tests and build
@@ -114,7 +118,11 @@ jobs:
         run: npm ci
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
+      - name: Build production frontend for E2E
+        run: npm run build
       - name: Run E2E suite with MongoDB fixture
+        env:
+          E2E_USE_PREVIEW: 'true'
         run: npm run test:e2e
       - name: Upload Playwright report
         if: always()

@@ -1,0 +1,20 @@
+flowchart LR
+  B["Trình duyệt<br/>http://localhost:3000"]
+  subgraph HOST["Máy phát triển Windows / Docker Desktop"]
+    subgraph NET["Mạng Compose edumoet-verify"]
+      WEB["frontend<br/>Nginx :80 + React static assets"]
+      API["backend, network alias api<br/>Express REST + realtime :8080"]
+      WORKER["worker<br/>Cùng image API, npm run worker"]
+      DB[("mongo:27017<br/>MongoDB 7, replica set rs0")]
+      FILE[("Volume file storage<br/>API và worker dùng chung")]
+      DATA[("Volume mongo_data")]
+    end
+  end
+  B -->|"Host 3000 → container 80"| WEB
+  WEB -->|"/v1 proxy, WebSocket và SSE"| API
+  API -->|"mongodb://mongo:27017"| DB
+  WORKER -->|"Đọc / nhận job trong MongoDB"| DB
+  API & WORKER --> FILE
+  DB --> DATA
+  DEV["Công cụ API trên máy host"] -. "Host 8080 → container 8080" .-> API
+  NOTE["Môi trường Docker local đã kiểm tra.<br/>Compose ở nhánh fix/homework-grade-sync-and-compose.<br/>Không coi đây là staging công khai."] --- HOST

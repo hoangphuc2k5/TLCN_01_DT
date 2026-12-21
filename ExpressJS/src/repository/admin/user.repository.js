@@ -26,7 +26,8 @@ class UserRepository {
     return this.shared.schoolRepo.findById(arg1);
   }
 
-  userCreate(arg1) {
+  userCreate(arg1, session) {
+    if (session) return this.models.user.create([arg1], { session }).then(([user]) => user);
     return this.shared.userRepo.create(arg1);
   }
 

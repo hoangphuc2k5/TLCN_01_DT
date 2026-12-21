@@ -1,0 +1,43 @@
+sequenceDiagram
+  autonumber
+  actor HS as Học sinh
+  participant UI as React
+  participant S as Express API / ExamService
+  participant R as ExamRepository
+  participant DB as MongoDB
+  HS->>UI: Mở đề và bắt đầu làm
+  UI->>S: POST /exams/:id/attempts
+  S->>R: Đọc đề trong phạm vi và lượt đang làm
+  R->>DB: Query
+  DB-->>R: Đề và lượt hiện tại
+  R-->>S: Dữ liệu đã đọc
+  alt Có lượt IN_PROGRESS còn hạn
+    S-->>UI: Trả lại lượt để tiếp tục
+  else Cần lượt mới
+    S->>S: Kiểm tra PUBLISHED, lịch thi, maxAttempts<br/>Tính expiresAt và questionOrder
+    S->>R: Tạo lượt với attemptNumber tiếp theo
+    R->>DB: Insert với unique index
+    DB-->>R: ExamAttempt mới
+    R-->>S: Lượt đã lưu
+    S-->>UI: Lượt mới IN_PROGRESS
+  end
+  loop Thay đổi câu trả lời, debounce phía React
+    UI->>S: PATCH /exam-attempts/:attemptId/draft
+    S->>S: Kiểm tra chủ bài, trạng thái, hạn làm bài
+    S->>R: Cập nhật answers nếu vẫn IN_PROGRESS
+    R->>DB: Conditional update
+  end
+  HS->>UI: Chọn nộp bài
+  Note over UI,S: React cũng gửi submit khi đồng hồ về 0.
+  UI->>S: POST /exam-attempts/:attemptId/submit
+  alt Request còn trong hạn
+    S->>S: Validate và chấm payload vừa nhận
+  else Đã hết hạn
+    S->>S: Chỉ chấm answers đã lưu, bỏ payload muộn
+  end
+  S->>R: Ghi điểm và SUBMITTED nếu vẫn IN_PROGRESS
+  R->>DB: Conditional update, MANUAL hoặc TIMEOUT
+  DB-->>R: Lượt đã nộp hoặc không còn khớp điều kiện
+  R-->>S: Kết quả ghi dữ liệu
+  S-->>UI: Kết quả theo showResults, hoặc lỗi nộp trùng
+  Note over S,DB: Controller và middleware được gộp vào Express API.<br/>Chấm tự động không tự đổi status thành GRADED.

@@ -1,7 +1,29 @@
+import { useState } from 'react';
 import { Button, Form, Input, InputNumber, Modal, Popconfirm, Radio, Select, Space, Table, Tag, message } from 'antd';
-import { createHomeworkApi, submitHomeworkApi, uploadHomeworkAttachmentApi, getHomeworkSubmissionsApi, gradeHomeworkApi, downloadHomeworkAttachmentApi, upsertGradeApi, createRetakeRequestApi } from '../../services/api/learning.api';
+import { createHomeworkApi, submitHomeworkApi, uploadHomeworkAttachmentApi, getHomeworkSubmissionsApi, gradeHomeworkApi, downloadHomeworkAttachmentApi, syncHomeworkGradeApi, createRetakeRequestApi } from '../../services/api/learning.api';
 
-const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects, years, teachers, isTeacher, loadHomeworks, submitTarget, setSubmitTarget, submitFile, setSubmitFile, submitForm, submissionMode, gradeTarget, setGradeTarget, submissions, setSubmissions, gradeForm, retakeOpen, setRetakeOpen, retakeForm, loadRetakes, formatDate, modeLabels, requestTypeLabels }) => (
+const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects, years, teachers, isTeacher, canSyncGrades, loadHomeworks, submitTarget, setSubmitTarget, submitFile, setSubmitFile, submitForm, submissionMode, gradeTarget, setGradeTarget, submissions, setSubmissions, gradeForm, retakeOpen, setRetakeOpen, retakeForm, loadRetakes, formatDate, modeLabels, requestTypeLabels }) => {
+  const [syncSemester, setSyncSemester] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const syncScores = async items => {
+    if (!syncSemester || !canSyncGrades || syncing) return;
+    if (!items.length) return message.warning('Chưa có bài nào được chấm điểm');
+    setSyncing(true);
+    let success = 0;
+    const errors = [];
+    try {
+      for (const item of items) {
+        try {
+          const result = await syncHomeworkGradeApi(item._id, syncSemester);
+          if (result?.EC === 0) success += 1;
+          else errors.push(result?.EM || 'Không thể đồng bộ điểm');
+        } catch { errors.push('Mất kết nối khi đồng bộ điểm'); }
+      }
+      if (errors.length) message.warning(`Đã đồng bộ ${success}/${items.length} bài. ${errors[0]}`);
+      else message.success(`Đã đồng bộ ${success}/${items.length} bài vào học kỳ ${syncSemester} (thang 10)`);
+    } finally { setSyncing(false); }
+  };
+  return (
   <>
     <Modal open={open} title={createTitle} onCancel={() => setOpen(false)} onOk={() => form.submit()} width={640}>
       <Form form={form} layout="vertical" onFinish={async values => { const result = await createHomeworkApi({ ...values, dueAt: new Date(values.dueAt).toISOString(), availableFrom: values.availableFrom ? new Date(values.availableFrom).toISOString() : undefined }); if (result?.EC === 0) { message.success(result.EM); setOpen(false); loadHomeworks(); } else message.error(result?.EM); }}>
@@ -55,38 +77,27 @@ const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects
       </Form>
     </Modal>
 
-    <Modal open={!!gradeTarget} title={`Bài nộp: ${gradeTarget?.title || ''}`} onCancel={() => setGradeTarget(null)} footer={null} width={920}>
+    <Modal open={!!gradeTarget} title={`Bài nộp: ${gradeTarget?.title || ''}`} onCancel={() => { if (!syncing) { setGradeTarget(null); setSyncSemester(null); } }} footer={null} width={920}>
       <Space style={{ marginBottom: 12 }}>
-        <Button
+        {canSyncGrades && <><Select
+          aria-label="Học kỳ đồng bộ điểm"
+          placeholder="Chọn học kỳ"
+          value={syncSemester}
+          onChange={setSyncSemester}
+          disabled={syncing}
+          style={{ width: 160 }}
+          options={[{ value: 1, label: 'Học kỳ 1' }, { value: 2, label: 'Học kỳ 2' }]}
+        /><Button
           size="small"
           type="primary"
-          onClick={async () => {
-            const graded = submissions.filter((s) => s.score != null);
-            if (graded.length === 0) return message.warning('Chưa có bài nào được chấm điểm');
-            let success = 0;
-            for (const item of graded) {
-              const classId = gradeTarget?.classId?._id || gradeTarget?.classId;
-              const subjectId = gradeTarget?.subjectId?._id || gradeTarget?.subjectId;
-              const academicYearId = gradeTarget?.academicYearId?._id || gradeTarget?.academicYearId;
-              const studentId = item.studentId?._id || item.studentId;
-              if (classId && subjectId && academicYearId && studentId) {
-                const res = await upsertGradeApi({
-                  academicYearId,
-                  classId,
-                  subjectId,
-                  studentId,
-                  semester: 1,
-                  scores: [{ type: 'QUIZ_15', score: item.score, weight: 1, note: `Bài: ${gradeTarget?.title || ''}` }],
-                  strategy: 'weighted',
-                });
-                if (res?.EC === 0) success += 1;
-              }
-            }
-            message.success(`Đã đồng bộ ${success}/${graded.length} điểm vào sổ điểm môn học (cột 15 phút)!`);
-          }}
+          aria-label="Đồng bộ tất cả bài đã chấm vào sổ điểm (cột 15p)"
+          aria-busy={syncing}
+          disabled={!syncSemester || syncing}
+          loading={syncing}
+          onClick={() => syncScores(submissions.filter(item => item.status === 'GRADED' && item.score != null))}
         >
           Đồng bộ tất cả bài đã chấm vào sổ điểm (cột 15p)
-        </Button>
+        </Button><span>Điểm được quy đổi về thang 10.</span></>}
       </Space>
       <Table size="small" rowKey="_id" dataSource={submissions} columns={[
         { title: 'Học sinh', render: (_, row) => row.studentId?.name || '' },
@@ -105,30 +116,15 @@ const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects
               ) : (
                 <Tag color="green">Đã chấm</Tag>
               )}
-              {row.score != null && (
+              {canSyncGrades && row.status === 'GRADED' && row.score != null && (
                 <Popconfirm
-                  title="Đồng bộ điểm này vào sổ điểm (cột 15p)?"
+                  title={`Đồng bộ điểm vào học kỳ ${syncSemester} (cột 15p, thang 10)?`}
                   okText="Đồng ý"
                   cancelText="Hủy"
-                  onConfirm={async () => {
-                    const classId = gradeTarget?.classId?._id || gradeTarget?.classId;
-                    const subjectId = gradeTarget?.subjectId?._id || gradeTarget?.subjectId;
-                    const academicYearId = gradeTarget?.academicYearId?._id || gradeTarget?.academicYearId;
-                    const studentId = row.studentId?._id || row.studentId;
-                    const res = await upsertGradeApi({
-                      academicYearId,
-                      classId,
-                      subjectId,
-                      studentId,
-                      semester: 1,
-                      scores: [{ type: 'QUIZ_15', score: row.score, weight: 1, note: `Bài: ${gradeTarget?.title || ''}` }],
-                      strategy: 'weighted',
-                    });
-                    if (res?.EC === 0) message.success('Đã đồng bộ điểm vào sổ điểm môn học!');
-                    else message.error(res?.EM || 'Không thể đồng bộ điểm');
-                  }}
+                  disabled={!syncSemester || syncing}
+                  onConfirm={() => syncScores([row])}
                 >
-                  <Button size="small" type="link">Vào sổ điểm</Button>
+                  <Button size="small" type="link" disabled={!syncSemester || syncing}>Vào sổ điểm</Button>
                 </Popconfirm>
               )}
             </Space>
@@ -152,6 +148,7 @@ const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects
       </Form>
     </Modal>
   </>
-);
+  );
+};
 
 export default AssignmentDialogs;

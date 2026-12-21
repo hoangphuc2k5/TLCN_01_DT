@@ -74,6 +74,8 @@ const services = new Proxy(serviceCache, {
       cache[feature] = callable;
       return callable;
     }
+    // Keep prototype methods (for example SeedService.run) while preserving the cached identity used by cyclic dependencies.
+    Object.setPrototypeOf(placeholder, Object.getPrototypeOf(instance));
     Object.assign(placeholder, instance);
     return placeholder;
   },

@@ -4,7 +4,7 @@ import logo from '../../Logo/icon.png';
 
 const LoginPanel = ({ config, localError, error, challenge, loading, phoneChallenge, phoneMode, setPhoneMode, setLocalError, dispatch, navigate, onFinish, googleBtnRef, clientId, allowPassword, googleReady, googleRenderError }) => (
 
-    <div
+    <main
       style={{
         minHeight: '100vh',
         display: 'flex',
@@ -21,7 +21,7 @@ const LoginPanel = ({ config, localError, error, challenge, loading, phoneChalle
             alt={`Logo ${config.appName || 'EduMoet'}`}
             style={{ width: 88, height: 88, objectFit: 'contain', marginBottom: 8 }}
           />
-          <Typography.Title level={3} style={{ marginBottom: 4, color: '#0f4c5c' }}>
+          <Typography.Title level={1} style={{ fontSize: 24, lineHeight: 1.35, marginBottom: 4, color: '#0f4c5c' }}>
             {config.appName || 'EduMoet'}
           </Typography.Title>
         </div>
@@ -47,10 +47,10 @@ const LoginPanel = ({ config, localError, error, challenge, loading, phoneChalle
         {allowPassword && !challenge && !phoneMode && (
           <Form layout="vertical" onFinish={onFinish}>
             <Form.Item name="email" label="Email" rules={[{ required: true, type: 'email' }]}>
-              <Input size="large" placeholder="superadmin@system.vn" />
+              <Input size="large" placeholder="Nhập email của bạn" autoComplete="username" />
             </Form.Item>
             <Form.Item name="password" label="Mật khẩu" rules={[{ required: true }]}>
-              <Input.Password size="large" placeholder="Password@123" />
+              <Input.Password size="large" placeholder="Nhập mật khẩu" autoComplete="current-password" />
             </Form.Item>
             <Button type="primary" htmlType="submit" block size="large" loading={loading}>
               Đăng nhập
@@ -168,33 +168,23 @@ const LoginPanel = ({ config, localError, error, challenge, loading, phoneChalle
           </Button>
         )}
 
-        <div style={{ display: challenge ? 'none' : undefined }}>
-        <Divider plain>Hoặc (tùy chọn)</Divider>
+        {clientId && !challenge && <div>
+          <Divider plain>Hoặc (tùy chọn)</Divider>
 
-        <div style={{ minHeight: 44, display: 'flex', justifyContent: 'center' }} ref={googleBtnRef} />
+          <div style={{ minHeight: 44, display: 'flex', justifyContent: 'center' }} ref={googleBtnRef} />
 
-        {clientId && !googleReady && !googleRenderError && (
-          <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', textAlign: 'center' }}>
-            Đang tải Google Sign-In…
-          </Typography.Text>
-        )}
+          {!googleReady && !googleRenderError && (
+            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', textAlign: 'center' }}>
+              Đang tải Google Sign-In…
+            </Typography.Text>
+          )}
 
-        {!clientId && (
-          <Alert
-            type="info"
-            showIcon
-            style={{ marginTop: 8 }}
-            message="Google Sign-In chưa cấu hình"
-            description="Thêm GOOGLE_CLIENT_ID vào ExpressJS/.env và restart API."
-          />
-        )}
-
-        {googleRenderError && (
-          <Alert type="warning" showIcon style={{ marginTop: 8 }} message={googleRenderError} />
-        )}
-        </div>
+          {googleRenderError && (
+            <Alert type="warning" showIcon style={{ marginTop: 8 }} message="Chưa thể đăng nhập bằng Google" description="Vui lòng thử lại sau hoặc dùng cách đăng nhập khác nếu có." />
+          )}
+        </div>}
       </Card>
-    </div>
+    </main>
 );
 
 export default LoginPanel;

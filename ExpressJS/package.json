@@ -15,7 +15,8 @@
     "fixture:vnpay-sandbox": "node scripts/vnpay-sandbox-fixture.js",
     "lint": "eslint src --max-warnings 0",
     "test": "node --test --test-concurrency=1",
-    "test:coverage": "node --experimental-test-coverage --test --test-concurrency=1 --test-coverage-lines=83 --test-coverage-branches=78 --test-coverage-functions=80"
+    "test:coverage": "node --experimental-test-coverage --test --test-concurrency=1 --test-coverage-lines=83 --test-coverage-branches=78 --test-coverage-functions=80",
+    "test:coverage:business": "node --experimental-test-coverage --test --test-concurrency=1 --test-coverage-include=src/services/** --test-coverage-include=src/repository/** --test-coverage-include=src/utils/** --test-coverage-include=src/middleware/** --test-coverage-lines=100"
   },
   "keywords": [
     "nodejs",
@@ -37,27 +38,35 @@
     "google-auth-library": "^11.0.1",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.5.2",
+    "mongoose": "^9.13.6",
     "morgan": "^1.11.0",
     "multer": "^2.2.0",
     "nodemailer": "^10.2.1",
     "otpauth": "^9.5.2",
     "pdfkit": "^0.20.2",
-    "ws": "^8.21.3",
+    "ws": "^8.23.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.13.0",
     "globals": "^17.13.0",
-    "mongodb-memory-server": "^10.1.4",
+    "mongodb-memory-server": "^12.1.0",
     "nodemon": "^3.1.4"
   },
   "overrides": {
-    "qs": "^6.16.1"
+    "qs": "^6.16.1",
+    "nodemon": {
+      "minimatch": "^11.0.8"
+    }
+  },
+  "config": {
+    "mongodbMemoryServer": {
+      "version": "7.0.14"
+    }
   },
   "allowScripts": {
     "bcrypt@6.0.0": true,
-    "mongodb-memory-server@10.1.4": true
+    "mongodb-memory-server@12.1.0": true
   }
 }

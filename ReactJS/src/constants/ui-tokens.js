@@ -23,10 +23,22 @@ export const UI_TOKENS = Object.freeze({
 });
 
 export const ANT_DESIGN_THEME = Object.freeze({
+  components: Object.freeze({ InputNumber: Object.freeze({ handleVisible: true }) }),
   token: Object.freeze({
     colorPrimary: UI_TOKENS.colorPrimary,
+    colorLink: UI_TOKENS.colorPrimary,
+    colorLinkHover: '#084a75',
+    colorLinkActive: '#063c60',
     colorText: UI_TOKENS.colorText,
     colorTextSecondary: UI_TOKENS.colorTextSecondary,
+    colorTextDescription: UI_TOKENS.colorTextSecondary,
+    colorTextTertiary: '#52616a',
+    colorError: '#b42318',
+    colorErrorHover: '#981b12',
+    colorErrorActive: '#7a160f',
+    colorErrorText: '#b42318',
+    colorErrorTextHover: '#981b12',
+    colorErrorTextActive: '#7a160f',
     colorTextPlaceholder: UI_TOKENS.colorTextPlaceholder,
     colorBgLayout: UI_TOKENS.colorBgLayout,
     colorBgContainer: UI_TOKENS.colorBgContainer,

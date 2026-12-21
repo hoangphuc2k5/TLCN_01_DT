@@ -131,10 +131,7 @@ async function start() {
   const foreignChild = await User.findOne({ email: 'student1@test.invalid' }).select('_id');
   await User.updateOne({ email: 'parent0@test.invalid' }, { $push: { parentOf: foreignChild._id } });
   await cache.reload();
-  await require("../src/models/common/academics/exam-attempt.model").init();
-  await require("../src/models/common/files/file-asset.model").init();
-  await require("../src/models/admin/subscription.model").init();
-  await require("../src/models/admin/job.model").init();
+  await Promise.all(Object.values(mongoose.models).map(model => model.init()));
   server = http.createServer(app); messageGateway = attachMessageGateway(server); server.listen(fixturePort, '127.0.0.1');
   server.on('error', async error => { console.error(error.message); await stop(); process.exitCode = 1; });
   server.on('listening', () => console.log(`Isolated E2E fixture ready on http://127.0.0.1:${fixturePort}${useConfiguredVnpay ? ' (VNPay sandbox credentials enabled)' : ''}`));

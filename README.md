@@ -58,7 +58,7 @@ code/
 
 ### 1. Yêu cầu
 
-- Node.js 18+
+- Node.js 22.x (the same runtime as CI and the production images)
 - MongoDB local cấu hình **replica set** hoặc MongoDB Atlas. Các nghiệp vụ dùng transaction (ví dụ cập nhật điểm) không hoạt động đầy đủ trên MongoDB standalone.
 
 ### 2. Backend
@@ -345,6 +345,8 @@ sequenceDiagram
 
 ## Kiểm thử và sẵn sàng demo
 
+Chạy bộ demo với API, worker, MongoDB replica set và kho file bền vững theo [hướng dẫn Docker Compose local](docs/deployment/local-compose.md). Luồng đưa điểm bài tập vào sổ điểm được mô tả tại [đồng bộ điểm bài tập](docs/features/homework-grade-sync.md).
+
 Chạy từ các thư mục tương ứng:
 
 ```powershell
@@ -361,3 +363,9 @@ Backend test và Playwright dùng MongoDB tạm. E2E tự khởi động API ở
 GitHub Actions chạy backend, frontend, E2E và build hai Docker image. Khi push vào `main`, workflow đẩy đúng image đã kiểm tra lên GitHub Container Registry với tag theo commit; xem [hướng dẫn CI/CD](docs/deployment/ci-cd.md).
 
 Kết quả regression, phạm vi năm luồng demo và các mục còn cần xác minh được ghi tại [checklist sẵn sàng demo](docs/quality/demo-readiness-2026-09-27.md).
+
+## Khắc phục sau rà soát báo cáo
+
+Bản kiểm chứng local trên Node 22 sau cài sạch: backend 328/328, frontend unit 22/22 và Playwright production preview 74/74; lint/build đạt. Coverage mã nghiệp vụ 88,31% dòng, JavaScript entry 25.205 byte và npm audit không ghi nhận phát hiện ở hai cây phụ thuộc đầy đủ/production tại thời điểm kiểm tra.
+
+Xem [kết quả và giới hạn kiểm chứng](docs/quality/report-remediation.md), [số liệu máy đọc](docs/quality/report-remediation-validation.json), [phạm vi coverage](docs/quality/business-coverage.md) và [ngưỡng build](docs/quality/frontend-build-budget.md). Số liệu này thuộc nhánh sửa local, chưa thay thế lịch sử CI hoặc bằng chứng UAT.

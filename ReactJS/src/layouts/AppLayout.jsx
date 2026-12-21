@@ -1,3 +1,4 @@
+import { useAccessibleAntRegions } from '../hooks/useAccessibleAntRegions';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Layout, Menu, Button, Drawer, Grid, Dropdown } from 'antd';
 import {
@@ -354,6 +355,7 @@ const menuByRole = (role, user) => {
 };
 
 const AppLayout = () => {
+  useAccessibleAntRegions();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const contentRef = useRef(null);
   const { user } = useSelector((s) => s.auth);
@@ -385,7 +387,7 @@ const AppLayout = () => {
   }, [location.pathname, location.search, location.hash]);
 
   const navigationMenu = (
-    <Menu className="app-dashboard-menu" mode="inline" selectedKeys={[selected]} openKeys={openMenuGroups} onOpenChange={setOpenMenuGroups} items={items} forceSubMenuRender onClick={() => setMobileMenuOpen(false)} />
+    <Menu className="app-dashboard-menu" theme="dark" mode="inline" selectedKeys={[selected]} openKeys={openMenuGroups} onOpenChange={setOpenMenuGroups} items={items} forceSubMenuRender onClick={() => setMobileMenuOpen(false)} />
   );
 
   const dashboardScope = user?.role === ROLES.SUPER_ADMIN
@@ -412,10 +414,10 @@ const AppLayout = () => {
       {!compactNavigation && (
         <Sider
           className="app-sider"
-          theme="light"
+          theme="dark"
           width={250}
         >
-          <div className="app-brand sidebar-brand" aria-label={appName}>
+          <div className="app-brand sidebar-brand">
             <img className="sidebar-brand-logo" src={brandLogo} alt="" />
             <strong>{appName}</strong>
           </div>
@@ -431,7 +433,7 @@ const AppLayout = () => {
         onClose={() => setMobileMenuOpen(false)}
         styles={{ body: { padding: 0, overflowY: 'auto' } }}
       >
-        <div className="app-brand sidebar-brand" aria-label={appName}>
+        <div className="app-brand sidebar-brand">
           <img className="sidebar-brand-logo" src={brandLogo} alt="" />
           <strong>{appName}</strong>
         </div>
@@ -441,13 +443,15 @@ const AppLayout = () => {
         <Header className="app-header dashboard-app-header">
           <div className="dashboard-header-content">
               <div className="dashboard-header-left">
-                {compactNavigation && <Button aria-label="Mở menu điều hướng" icon={<MenuOutlined />} onClick={() => setMobileMenuOpen(true)} />}
-                <div className="dashboard-wordmark" aria-label={appName}>
-                  <span className="dashboard-brand-mark"><img src={brandLeafTeal} alt="" /><img src={brandLeafAmber} alt="" /></span>
-                  <strong>{appName}</strong>
+                <div className="dashboard-header-brand">
+                  {compactNavigation && <Button aria-label="Mở menu điều hướng" icon={<MenuOutlined />} onClick={() => setMobileMenuOpen(true)} />}
+                  <div className="dashboard-wordmark">
+                    <span className="dashboard-brand-mark"><img src={brandLeafTeal} alt="" /><img src={brandLeafAmber} alt="" /></span>
+                    <strong>{appName}</strong>
+                  </div>
+                  {!compactNavigation && <span className="dashboard-header-divider" aria-hidden="true" />}
                 </div>
-                {!compactNavigation && <span className="dashboard-header-divider" aria-hidden="true" />}
-                <div className="dashboard-scope-pill" aria-label="Phạm vi hiện tại">
+                <div className="dashboard-scope-pill" role="group" aria-label="Phạm vi hiện tại">
                   <span className="dashboard-scope-icon" aria-hidden="true">⌂</span>
                   <span className="dashboard-scope-copy"><strong>{dashboardScope}</strong><small>Phạm vi hiện tại · {getSchoolYear()}</small></span>
                 </div>

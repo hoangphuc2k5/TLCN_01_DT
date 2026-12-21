@@ -2,6 +2,7 @@
 
 - `architecture/`: kiến trúc và quy ước tổ chức mã nguồn.
 - `deployment/`: CI/CD, backup, file storage, job queue và cấu hình tích hợp.
+- [`diagrams/`](diagrams/README.md): bộ sơ đồ báo cáo, ảnh SVG/PNG, bản nguồn và đối chiếu với code.
 - `features/`: đặc tả và ghi chú theo chức năng nghiệp vụ.
 - `planning/`: kế hoạch triển khai và lịch sử tiến độ.
 - `quality/`: QA, review, regression và checklist sẵn sàng demo.
@@ -9,3 +10,5 @@
 Tài liệu mới cần được đặt theo mục đích sử dụng thay vì theo thời điểm tạo.
 
 Xem [cấu trúc repository](architecture/project-structure.md) để biết trách nhiệm của từng thư mục.
+
+Đợt khắc phục báo cáo: [kết quả kiểm chứng](quality/report-remediation.md) và [số liệu có metadata phiên bản](quality/report-remediation-validation.json).

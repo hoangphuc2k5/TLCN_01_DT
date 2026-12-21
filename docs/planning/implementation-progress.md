@@ -564,3 +564,11 @@ Ghi chú môi trường: npm ghi nhận 7 cảnh báo vulnerability ở backend 
 - Giới hạn CORS theo `FRONTEND_URL`/`CORS_ALLOWED_ORIGINS`, bật CSP mặc định của Helmet, và ẩn chi tiết lỗi 5xx ở production. Giữ thông báo lỗi 4xx để giao diện có thể hướng dẫn người dùng.
 - Thêm test âm tại `ExpressJS/test/http-boundary.test.js`; cập nhật `.env.example` và README với cấu hình origin, yêu cầu MongoDB replica set.
 - Backend chạy riêng **258/258** và Playwright **46/46** đều đạt. Lượt backend chạy đồng thời E2E có một tiến trình backup CLI thoát bất thường trên Windows; backup suite chạy riêng **20/20** và backend chạy riêng đạt toàn bộ. Xem [checklist demo](../quality/demo-readiness-2026-09-27.md) để biết phạm vi xác minh và log.
+
+## Khắc phục sau đối chiếu báo cáo — 19–20/12/2026
+
+- Nhánh tổng hợp local: `refactor/report-remediation`, bắt đầu từ `origin/Develop` tại `388194a`; mã nguồn được kiểm chứng tại `db1acc2`.
+- Hoàn thành phần sửa seed CLI, kiểm tra và transaction nhập học, cập nhật phụ thuộc, tách layout/chunk và kiểm soát budget, bảo vệ phiên mới trước phản hồi cũ, chờ index và loại bản test trùng.
+- Cài sạch Node 22: backend 328/328, frontend unit 22/22, E2E production 74/74; lint/build đạt. Coverage toàn bộ tệp 92,25/82,02/87,73%; phạm vi mã nghiệp vụ 88,31/76,12/85,07% theo thứ tự dòng/nhánh/hàm. Audit đầy đủ và production đều 0 phát hiện.
+- Bổ sung workflow kiểm tra coverage nghiệp vụ và E2E production. Chưa push, tạo PR, merge hoặc triển khai; CI mới, Docker end-to-end và UAT/SUS thực tế còn mở.
+- Chi tiết: [kết quả khắc phục](../quality/report-remediation.md). Các kết quả lịch sử phía trên giữ nguyên phiên bản và thời điểm.

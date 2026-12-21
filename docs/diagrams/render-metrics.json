@@ -1,0 +1,82 @@
+[
+  {
+    "id": "01-context",
+    "pngWidth": 2928,
+    "pngHeight": 1379
+  },
+  {
+    "id": "02-components",
+    "pngWidth": 3014,
+    "pngHeight": 4230
+  },
+  {
+    "id": "03-erd-tenant",
+    "pngWidth": 2623,
+    "pngHeight": 4380
+  },
+  {
+    "id": "04-erd-academics",
+    "pngWidth": 3200,
+    "pngHeight": 1292
+  },
+  {
+    "id": "05-erd-learning",
+    "pngWidth": 3106,
+    "pngHeight": 3673
+  },
+  {
+    "id": "06-class-grade-strategy",
+    "pngWidth": 1687,
+    "pngHeight": 2467
+  },
+  {
+    "id": "07-sequence-exam",
+    "pngWidth": 2624,
+    "pngHeight": 5391
+  },
+  {
+    "id": "08-activity-exam",
+    "pngWidth": 2500,
+    "pngHeight": 3090
+  },
+  {
+    "id": "09-state-exam-attempt",
+    "pngWidth": 2297,
+    "pngHeight": 2403
+  },
+  {
+    "id": "10-activity-class-transfer",
+    "pngWidth": 3200,
+    "pngHeight": 1560
+  },
+  {
+    "id": "11-sequence-school-transfer",
+    "pngWidth": 3200,
+    "pngHeight": 3324
+  },
+  {
+    "id": "12-deployment-local",
+    "pngWidth": 3200,
+    "pngHeight": 994
+  },
+  {
+    "id": "13-use-case-overview",
+    "pngWidth": 3200,
+    "pngHeight": 4100
+  },
+  {
+    "id": "14-activity-admission",
+    "pngWidth": 3200,
+    "pngHeight": 1623
+  },
+  {
+    "id": "15-erd-finance-library",
+    "pngWidth": 2249,
+    "pngHeight": 3454
+  },
+  {
+    "id": "16-erd-full",
+    "pngWidth": 6000,
+    "pngHeight": 8490
+  }
+]

@@ -19,10 +19,13 @@ export default function TimetablePage() {
   const { user } = useSelector(state => state.auth);
   const canEdit = can(user, 'timetable', 'create') && can(user, 'timetable', 'update');
   const canApprove = user?.role === ROLES.SCHOOL_ADMIN && can(user, 'timetable', 'execute');
+  const personalScheduleRoles = [ROLES.STUDENT, ROLES.PARENT, ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER];
+  const canViewDated = can(user, 'timetable', 'view')
+    || (personalScheduleRoles.includes(user?.role) && can(user, 'own_data', 'view'));
   const [rows, setRows] = useState([]);
   const [classes, setClasses] = useState([]);
   const [view, setView] = useState('class');
-  const [tab, setTab] = useState('dated');
+  const [tab, setTab] = useState(() => canViewDated ? 'dated' : 'regular');
   const [classFilter, setClassFilter] = useState(null);
   const [teacherFilter, setTeacherFilter] = useState(null);
   const [yearFilter, setYearFilter] = useState(null);
@@ -114,8 +117,8 @@ export default function TimetablePage() {
           </Space>}
           {preview}
         </> },
-        { key: 'dated', label: 'Lịch theo tuần', destroyOnHidden: true, children: <DatedSchedulePanel active={tab === 'dated'}
-          classId={view === 'class' ? classFilter : undefined} teacherId={view === 'teacher' ? teacherFilter : undefined} /> },
+        ...(canViewDated ? [{ key: 'dated', label: 'Lịch theo tuần', destroyOnHidden: true, children: <DatedSchedulePanel active={tab === 'dated'}
+          classId={view === 'class' ? classFilter : undefined} teacherId={view === 'teacher' ? teacherFilter : undefined} /> }] : []),
       ]} />
       <Modal open={Boolean(chosen)} title={chosen && `Lập thời khóa biểu · ${chosen.name}`} width={1150} footer={null}
         onCancel={() => setActiveClass(null)} destroyOnHidden>

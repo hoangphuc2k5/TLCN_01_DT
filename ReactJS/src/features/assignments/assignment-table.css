@@ -1,0 +1,21 @@
+.assignment-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.app-content-panel .assignment-table-scroll .ant-table-content {
+  overflow: visible !important;
+}
+
+.assignment-table-scroll:focus-visible {
+  outline: 2px solid #0f4c5c;
+  outline-offset: 2px;
+}
+
+.assignment-table-hint {
+  margin: 0 0 8px;
+  color: #46545c;
+  font-size: 13px;
+  line-height: 1.4;
+}

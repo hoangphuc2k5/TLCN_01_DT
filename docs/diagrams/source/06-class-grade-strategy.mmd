@@ -1,0 +1,28 @@
+classDiagram
+  direction TB
+  class GradeService {
+    +listGrades(actor, query)
+    +upsertGrade(actor, data)
+  }
+  class GradeStrategyService {
+    +getGradeStrategy(name)
+    +GRADE_WEIGHTS
+  }
+  class GradeStrategy {
+    +calculateAverage(scores)
+    +classify(average)
+  }
+  class WeightedAverageStrategy {
+    +calculateAverage(scores)
+    +classify(average)
+  }
+  class SimpleAverageStrategy {
+    +calculateAverage(scores)
+    +classify(average)
+  }
+  GradeStrategy <|-- WeightedAverageStrategy
+  GradeStrategy <|-- SimpleAverageStrategy
+  GradeService --> GradeStrategyService : dependency được inject
+  GradeStrategyService --> GradeStrategy : trả về strategy theo tên
+  note for GradeStrategy "Lớp cơ sở JavaScript thực tế.<br/>Phương thức cơ sở ném Not implemented."
+  note for GradeStrategyService "weighted mặc định; simple là lựa chọn khác.<br/>Sơ đồ tập trung vào Strategy, lược bỏ repository."

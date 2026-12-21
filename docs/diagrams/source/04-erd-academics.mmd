@@ -1,0 +1,67 @@
+erDiagram
+  direction TB
+  User {
+    ObjectId _id PK
+    string role
+  }
+  "Class" {
+    ObjectId _id PK
+    ObjectId academicYearId
+    ObjectId schoolId
+  }
+  Subject {
+    ObjectId _id PK
+    ObjectId schoolId
+    string name
+    string code
+  }
+  TeacherAssignment {
+    ObjectId _id PK
+    ObjectId schoolId
+    ObjectId teacherId
+    ObjectId classId
+    ObjectId subjectId
+    ObjectId academicYearId
+  }
+  Grade {
+    ObjectId _id PK
+    ObjectId schoolId
+    ObjectId studentId
+    ObjectId teacherId
+    ObjectId classId
+    ObjectId subjectId
+    ObjectId academicYearId
+    number semester
+    array scores "Điểm thành phần nhúng"
+    number average
+    array transferHistory "Bản chụp trước chuyển lớp"
+  }
+  Attendance {
+    ObjectId _id PK
+    ObjectId schoolId
+    ObjectId classId
+    ObjectId teacherId
+    ObjectId subjectId "Tùy chọn"
+    Date date
+    number period
+    array records "Nhúng studentId, status, note"
+  }
+  Timetable {
+    ObjectId _id PK
+    ObjectId schoolId
+    ObjectId classId
+    ObjectId academicYearId
+    array slots "Nhúng môn, giáo viên, thứ, tiết"
+    string status
+  }
+  User ||..o{ TeacherAssignment : "teacherId"
+  "Class" ||..o{ TeacherAssignment : "classId"
+  Subject ||..o{ TeacherAssignment : "subjectId"
+  User ||..o{ Grade : "studentId"
+  User ||..o{ Grade : "teacherId"
+  "Class" ||..o{ Grade : "classId"
+  Subject ||..o{ Grade : "subjectId"
+  "Class" ||..o{ Attendance : "classId"
+  User ||..o{ Attendance : "teacherId"
+  Subject o|..o{ Attendance : "subjectId"
+  "Class" ||..o| Timetable : "classId và academicYearId"

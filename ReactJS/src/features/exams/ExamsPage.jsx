@@ -243,7 +243,7 @@ const ExamsPage = () => {
       )}
     >
       <section className="exam-page-section" aria-labelledby="exam-list-heading">
-        <Typography.Title id="exam-list-heading" level={4}>Danh sách đề thi</Typography.Title>
+        <Typography.Title id="exam-list-heading" level={2}>Danh sách đề thi</Typography.Title>
         <ExamListTable
           exams={exams}
           loading={loading}
@@ -255,7 +255,7 @@ const ExamsPage = () => {
       </section>
 
       <section className="exam-page-section" aria-labelledby="exam-attempts-heading">
-        <Typography.Title id="exam-attempts-heading" level={4}>Lịch sử bài làm</Typography.Title>
+        <Typography.Title id="exam-attempts-heading" level={2}>Lịch sử bài làm</Typography.Title>
         <ExamAttemptsTable
           attempts={attempts}
           loading={loading}
