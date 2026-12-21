@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, Form, Select, Space, Table, message } from 'antd';
 import ImportExcelButton from '../../components/ImportExcelButton';
 import GradeEntryPanel from './GradeEntryPanel';
-import { GRADE_COLUMNS, createGridRow, scoreNumber } from './grade-grid';
+import { GRADE_COLUMNS, createGridRow, scoreNumber, otherScores } from './grade-grid';
 
 const numberFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 const GradebookPanel = ({ canEnter, canExportGrades, onImportDone, onExport, years, classes, subjects, displayRows, getClassificationTag, filterClass, setFilterClass, filterSubject, setFilterSubject, filterSemester, setFilterSemester }) => {
@@ -92,7 +92,7 @@ const GradebookPanel = ({ canEnter, canExportGrades, onImportDone, onExport, yea
                     {
                       title: 'Điểm khác',
                       render: (_, r) =>
-                        [...createGridRow(r.studentId || {}, r).extra, ...createGridRow(r.studentId || {}, r).linked].map(s => `${s.sourceSubmissionId ? 'Bài tập' : GRADE_COLUMNS.find(c => c.type === s.type)?.label || s.type}: ${numberFormat.format(s.score)}`).join(' | ') || '—',
+                        otherScores(createGridRow(r.studentId || {}, r)).map(s => `${s.sourceSubmissionId ? 'Bài tập' : s.sourceExamId ? 'Kiểm tra' : GRADE_COLUMNS.find(c => c.type === s.type)?.label || s.type}: ${numberFormat.format(s.score)}`).join(' | ') || '—',
                     },
                   ]}
                 />

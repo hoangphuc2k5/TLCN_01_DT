@@ -17,7 +17,7 @@ import { ROLES } from '../../constants/roles';
 import { can } from '../../utils/permissions';
 import ImportExcelButton from '../../components/ImportExcelButton';
 import PageShell from '../../components/layout/PageShell';
-import { createExamApi } from '../../services/api/learning.api';
+import { createExamApi, syncExamGradeApi } from '../../services/api/learning.api';
 import ExamAttemptModal from './ExamAttemptModal';
 import ExamAttemptsTable from './ExamAttemptsTable';
 import ExamListTable from './ExamListTable';
@@ -113,6 +113,7 @@ const ExamsPage = () => {
         sections: draft.sections,
         classId: values.classId || null,
         subjectId: values.subjectId || null,
+        gradeTarget: values.gradeTarget || null,
         status: 'DRAFT',
         questions,
         durationMinutes: values.durationMinutes || 45,
@@ -222,7 +223,8 @@ const ExamsPage = () => {
       .map(question => ({ questionId: question._id, pointsAwarded: Number(essayGrades[String(question._id)] || 0) }));
     const response = await gradeAttemptApi(gradingAttempt._id, grades);
     if (response?.EC === 0) {
-      message.success('Đã lưu điểm tự luận');
+      if (response.data?.gradeSyncStatus === 'FAILED') message.warning(`Đã lưu điểm tự luận; chưa ghi được sổ điểm: ${response.data.gradeSyncError}`);
+      else message.success('Đã lưu điểm tự luận');
       setGradingAttempt(null);
       setGradingExam(null);
       load();
@@ -271,6 +273,8 @@ const ExamsPage = () => {
           loading={loading}
           canGrade={canPublish}
           onGradeAttempt={openEssayGrading}
+          canSync={can(user, 'grades', 'create') && can(user, 'grades', 'update')}
+          onSyncAttempt={async attempt => { const result = await syncExamGradeApi(attempt._id); if (result?.EC === 0) { message.success(result.EM); await load(); } else { message.error(result?.EM || 'Chưa ghi được điểm'); await load(); } }}
         />
       </section>
 

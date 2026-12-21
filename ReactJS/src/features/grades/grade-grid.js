@@ -14,8 +14,14 @@ export const scoreNumber = value => {
   return number >= 0 && number <= 10 ? number : NaN;
 };
 export const cellError = value => Number.isNaN(scoreNumber(value)) ? 'Nhập số từ 0 đến 10' : '';
+export const isLinkedScore = item => !!(item?.sourceSubmissionId || item?.sourceExamId || item?.sourceAttemptId);
+export const lockedGradeCell = (row, key) => isLinkedScore(row.originals[key]);
+export const otherScores = row => {
+  const mapped = new Set(Object.values(row.originals));
+  return [...row.extra, ...row.linked.filter(item => !mapped.has(item))];
+};
 export function createGridRow(student, grade) {
-  const manual = (grade?.scores || []).filter(item => !item.sourceSubmissionId);
+  const manual = (grade?.scores || []).filter(item => !isLinkedScore(item) || item.targeted);
   const consumed = new Set();
   const originals = {};
   const values = {};
@@ -29,14 +35,15 @@ export function createGridRow(student, grade) {
   }
   return {
     student, grade, originals, values, initial: { ...values },
-    extra: manual.filter((_item, i) => !consumed.has(i)),
-    linked: (grade?.scores || []).filter(item => item.sourceSubmissionId),
+    extra: manual.filter((item, i) => !consumed.has(i) && !isLinkedScore(item)),
+    linked: (grade?.scores || []).filter(isLinkedScore),
     error: '', saved: false,
   };
 }
 export function manualScores(row) {
   return [
     ...GRADE_COLUMNS.flatMap(column => {
+      if (lockedGradeCell(row, column.key)) return [];
       const score = scoreNumber(row.values[column.key]);
       return score == null ? [] : [{ ...(row.originals[column.key] || { type: column.type, weight: column.weight }), ...(column.oralSlot ? { oralSlot: column.oralSlot } : {}), score }];
     }),
@@ -60,6 +67,7 @@ export function pasteGradeCells(rows, rowIndex, columnIndex, text) {
     throw new Error('Vùng dán vượt quá số học sinh hoặc 6 cột điểm. Chỉ sao chép vùng điểm cần nhập.');
   }
   if (matrix.some(line => line.some(value => cellError(value)))) throw new Error('Vùng dán có điểm không hợp lệ. Chỉ nhập số từ 0 đến 10 hoặc để trống.');
+  if (matrix.some((line, i) => line.some((_value, j) => lockedGradeCell(rows[rowIndex + i], GRADE_COLUMNS[columnIndex + j].key)))) throw new Error('Vùng dán có điểm đã đồng bộ từ bài làm. Hãy sửa điểm tại bài làm gốc.');
   return rows.map((row, i) => {
     const line = matrix[i - rowIndex];
     if (!line) return row;

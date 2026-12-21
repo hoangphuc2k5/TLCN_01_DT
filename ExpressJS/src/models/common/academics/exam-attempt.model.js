@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { gradeSyncFields } = require('./grade-target.schema');
 
 const answerSchema = new mongoose.Schema(
   {
@@ -30,6 +31,7 @@ const examAttemptSchema = new mongoose.Schema(
     autoSubmitted: { type: Boolean, default: false },
     submissionReason: { type: String, enum: ['MANUAL', 'TIMEOUT'], default: 'MANUAL' },
     questionOrder: [{ type: mongoose.Schema.Types.ObjectId }],
+    ...gradeSyncFields,
   },
   { timestamps: true }
 );

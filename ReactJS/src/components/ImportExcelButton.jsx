@@ -3,6 +3,7 @@ import { DownloadOutlined, UploadOutlined } from '@ant-design/icons';
 import { useState } from 'react';
 import { downloadImportTemplateApi, importExcelApi, importExamFileApi } from '../services/api.service';
 import useTeachingScope from '../hooks/useTeachingScope';
+import GradeTargetField from './GradeTargetField';
 
 const TYPE_LABELS = {
   users: 'người dùng',
@@ -21,6 +22,7 @@ const ImportExcelButton = ({ type, onDone, label = 'Import Excel', examOptions =
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [examForm] = Form.useForm();
+  const gradeTarget = Form.useWatch('gradeTarget', examForm);
   const { classes = [], subjects = [], requireClass = false, loading: optionsLoading = false, error: optionsError = '' } = examOptions;
   const teaching = useTeachingScope({ form: examForm, classes, subjects, enabled: type === 'exams' && open });
   const examImportBlocked = type === 'exams' && (optionsLoading || !!optionsError || teaching.blocked || (requireClass && !teaching.classes.length));
@@ -102,7 +104,7 @@ const ImportExcelButton = ({ type, onDone, label = 'Import Excel', examOptions =
               <Form.Item name="title" label="Tên đề thi" rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên đề thi' }]}>
                 <Input placeholder="VD: Cuối học kì I - Toán 12" />
               </Form.Item>
-              <Form.Item name="classId" label="Lớp học" rules={[{ required: requireClass, message: 'Vui lòng chọn lớp được phân công' }, { validator: teaching.validator('classId') }]}>
+              <Form.Item name="classId" label="Lớp học" rules={[{ required: requireClass || !!gradeTarget, message: 'Vui lòng chọn lớp được phân công' }, { validator: teaching.validator('classId') }]}>
                 <Select
                   allowClear
                   showSearch
@@ -115,7 +117,7 @@ const ImportExcelButton = ({ type, onDone, label = 'Import Excel', examOptions =
                   notFoundContent="Không có lớp học"
                 />
               </Form.Item>
-              <Form.Item name="subjectId" label="Môn học" rules={[{ validator: teaching.validator('subjectId') }]}>
+              <Form.Item name="subjectId" label="Môn học" rules={[{ required: !!gradeTarget, message: 'Vui lòng chọn môn để ghi điểm' }, { validator: teaching.validator('subjectId') }]}>
                 <Select
                   allowClear
                   showSearch
@@ -138,6 +140,7 @@ const ImportExcelButton = ({ type, onDone, label = 'Import Excel', examOptions =
                 <InputNumber min={1} max={1440} precision={0} style={{ width: '100%' }} />
               </Form.Item>
               {!!optionsError && <Alert type="error" showIcon message={optionsError} />}
+              <GradeTargetField exam disabled={loading} />
               {!optionsError && teaching.notice && <Alert type="warning" showIcon message={teaching.notice} />}
               {!optionsLoading && !optionsError && requireClass && !classes.length && (
                 <Alert type="warning" showIcon message="Bạn chưa có lớp được phân công. Liên hệ quản trị nhà trường để kiểm tra phân công trước khi import đề thi." />

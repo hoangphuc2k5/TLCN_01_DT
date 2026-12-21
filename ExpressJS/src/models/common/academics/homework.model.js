@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { gradeTargetSchema } = require('./grade-target.schema');
 
 const homeworkSchema = new mongoose.Schema({
   schoolId: { type: mongoose.Schema.Types.ObjectId, ref: 'School', required: true },
@@ -13,6 +14,7 @@ const homeworkSchema = new mongoose.Schema({
   lateUntil: { type: Date, default: null },
   allowLate: { type: Boolean, default: false },
   maxScore: { type: Number, min: 0, max: 100, default: 10 },
+  gradeTarget: { type: gradeTargetSchema, default: null },
   status: { type: String, enum: ['DRAFT', 'PUBLISHED', 'CLOSED'], default: 'DRAFT' },
 }, { timestamps: true });
 

@@ -31,6 +31,7 @@ export const saveAttemptDraftApi = (attemptId, answers) =>
 
 export const gradeAttemptApi = (attemptId, grades) =>
   axios.post(`/v1/api/exam-attempts/${attemptId}/grade`, { grades });
+export const syncExamGradeApi = attemptId => axios.post(`/v1/api/exam-attempts/${attemptId}/sync-grade`);
 
 export const getAttemptsApi = (params) => axios.get('/v1/api/exam-attempts', { params });
 

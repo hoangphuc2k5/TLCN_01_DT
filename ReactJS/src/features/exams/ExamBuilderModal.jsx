@@ -3,6 +3,7 @@ import ExamQuestionInputTabs from './ExamQuestionInputTabs';
 import ExamQuestionList from './ExamQuestionList';
 import ExamSectionsEditor from './ExamSectionsEditor';
 import useTeachingScope from '../../hooks/useTeachingScope';
+import GradeTargetField from '../../components/GradeTargetField';
 
 const createCustomSections = () => [{ key: `section_${Date.now()}`, title: 'Phần 1', instructions: '', order: 0, questionType: null }];
 const createThptSections = () => [
@@ -13,6 +14,7 @@ const createThptSections = () => [
 
 const ExamBuilderModal = ({ open, setOpen, form, draft, classes, subjects, onSubmit, saving }) => {
   const teaching = useTeachingScope({ form, classes, subjects, enabled: open });
+  const gradeTarget = Form.useWatch('gradeTarget', form);
   const handleFinish = values => {
     if (!draft.questions.length) {
       return message.error('Vui lòng thêm ít nhất 1 câu hỏi cho đề thi (từ file Excel, dán văn bản hoặc thêm thủ công)');
@@ -34,6 +36,7 @@ const ExamBuilderModal = ({ open, setOpen, form, draft, classes, subjects, onSub
     >
       <Form form={form} layout="vertical" onFinish={handleFinish}>
         {teaching.notice && <Alert type="warning" showIcon message={teaching.notice} />}
+        <GradeTargetField exam disabled={saving} />
         <Space className="exam-builder__metadata" size="middle" wrap>
           <Form.Item
             name="title"
@@ -42,10 +45,10 @@ const ExamBuilderModal = ({ open, setOpen, form, draft, classes, subjects, onSub
           >
             <Input placeholder="VD: Kiểm tra 1 tiết - Môn Toán HK1" />
           </Form.Item>
-          <Form.Item name="classId" label="Lớp học" rules={[{ required: teaching.restricted, message: 'Vui lòng chọn lớp được phân công' }, { validator: teaching.validator('classId') }]}>
+          <Form.Item name="classId" label="Lớp học" rules={[{ required: teaching.restricted || !!gradeTarget, message: 'Vui lòng chọn lớp được phân công' }, { validator: teaching.validator('classId') }]}>
             <Select allowClear placeholder="Chọn lớp" loading={teaching.loading} disabled={teaching.blocked} onChange={teaching.changeClass} options={teaching.classes.map(item => ({ value: item._id, label: item.name }))} />
           </Form.Item>
-          <Form.Item name="subjectId" label="Môn học" rules={[{ validator: teaching.validator('subjectId') }]}>
+          <Form.Item name="subjectId" label="Môn học" rules={[{ required: !!gradeTarget, message: 'Vui lòng chọn môn để ghi điểm' }, { validator: teaching.validator('subjectId') }]}>
             <Select allowClear placeholder="Chọn môn" loading={teaching.loading} disabled={teaching.blocked} options={teaching.subjects.map(item => ({ value: item._id, label: item.name }))} />
           </Form.Item>
           <Form.Item

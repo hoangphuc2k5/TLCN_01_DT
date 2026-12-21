@@ -85,6 +85,7 @@
   "router.post('/grades', authorizePermissionAction(['create', 'update'], PERMISSIONS.ENTER_GRADES), audit('UPSERT', 'Grade'), upsertGrade);\r",
   "router.post('/grades/:id/scores', authorizePermissionAction('update', PERMISSIONS.ENTER_GRADES), addScore);\r",
   "router.post('/assignment-submissions/:submissionId/sync-grade', syncHomeworkScore);",
+  "router.post('/exam-attempts/:attemptId/sync-grade', syncExamScore);",
   "router.get('/fees', listInvoices);\r",
   "router.post('/fees', authorizePermissionAction('create', PERMISSIONS.MANAGE_FEES), audit('CREATE', 'FeeInvoice'), createInvoice);\r",
   "router.get('/payments', authorizePermissionAction('view', PERMISSIONS.MANAGE_FEES), listPayments);\r",

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGridRow, scoreNumber, isDirty, manualScores, previewAverage, pasteGradeCells } from '../../src/features/grades/grade-grid.js';
+import { createGridRow, scoreNumber, isDirty, manualScores, previewAverage, pasteGradeCells, lockedGradeCell, otherScores } from '../../src/features/grades/grade-grid.js';
 const student = { _id: 'one', name: 'QA Student' };
 
 test('zero, decimal commas and blank cells remain distinct and invalid scores are rejected', () => {
@@ -40,6 +40,20 @@ test('oral column positions survive saving with gaps and coexist with older unnu
   assert.equal(reloaded.values.oral1, ''); assert.equal(reloaded.values.oral2, '9');
   const mixed = createGridRow(student, { scores: [{ type: 'ORAL', score: 7, weight: 1 }, { type: 'ORAL', score: 9, weight: 1, oralSlot: 2 }] });
   assert.equal(mixed.values.oral1, '7'); assert.equal(mixed.values.oral2, '9');
+});
+test('targeted homework and exam results occupy locked columns and are counted once in previews', () => {
+  const row = createGridRow(student, { scores: [
+    { type: 'ORAL', oralSlot: 2, score: 8, weight: 1, targeted: true, sourceSubmissionId: 'hw' },
+    { type: 'FINAL', score: 9, weight: 3, targeted: true, sourceExamId: 'exam', sourceAttemptId: 'attempt' },
+    { type: 'QUIZ_15', score: 7, weight: 1, sourceSubmissionId: 'legacy' },
+  ] });
+  assert.equal(row.values.oral2, '8'); assert.equal(row.values.final, '9');
+  assert.equal(lockedGradeCell(row, 'oral2'), true); assert.equal(lockedGradeCell(row, 'final'), true);
+  assert.deepEqual(manualScores(row), []);
+  assert.equal(otherScores(row).length, 1);
+  assert.equal(previewAverage(row), 8.4);
+  assert.throws(() => pasteGradeCells([row], 0, 1, '7\t8'), /đã đồng bộ/);
+  assert.equal(row.values.oral2, '8');
 });
 test('Excel rectangular paste preserves blank positions and rejects invalid or oversized regions atomically', () => {
   const rows = [createGridRow(student), createGridRow({ _id: 'two' })];
