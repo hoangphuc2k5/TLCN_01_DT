@@ -1,93 +1,154 @@
-import { Alert, Form, InputNumber, Modal, Select, Space, message } from 'antd';
-import { getClassStudentsApi, upsertGradeApi } from '../../services/api.service';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Button, Empty, Form, Modal, Select, Spin, message } from 'antd';
+import { getClassStudentsApi, getGradesApi, upsertGradeApi } from '../../services/api.service';
 import useTeachingScope from '../../hooks/useTeachingScope';
+import { teachingId } from '../../utils/teaching-options';
+import { GRADE_COLUMNS, cellError, createGridRow, isDirty, manualScores, pasteGradeCells, previewAverage } from './grade-grid';
+import './grade-entry.css';
 
-const GradeEntryModal = ({ open, setOpen, form, years, classes, students, setStudents, subjects, load }) => {
+const numberFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
+const GradeEntryModal = ({ open, setOpen, form, years, classes, subjects, load }) => {
   const teaching = useTeachingScope({ form, classes, subjects, years, enabled: open });
-  return (
-      <Modal
-        open={open}
-        title="Nhập điểm"
-        onCancel={() => setOpen(false)}
-        onOk={() => form.submit()}
-        width={640}
-      >
-        <Form
-          form={form}
-          layout="vertical"
-          onFinish={async (v) => {
-            const scores = [
-              { type: 'ORAL', score: v.oral, weight: 1 },
-              { type: 'QUIZ_15', score: v.quiz, weight: 1 },
-              { type: 'MIDTERM', score: v.midterm, weight: 2 },
-              { type: 'FINAL', score: v.final, weight: 3 },
-            ].filter((s) => s.score != null);
-            const res = await upsertGradeApi({
-              academicYearId: v.academicYearId,
-              classId: v.classId,
-              subjectId: v.subjectId,
-              studentId: v.studentId,
-              semester: v.semester || 1,
-              scores,
-              strategy: 'weighted',
-            });
-            if (res?.EC === 0) {
-              message.success(res.EM);
-              setOpen(false);
-              form.resetFields();
-              load();
-            } else message.error(res?.EM);
-          }}
-        >
-          {teaching.notice && <Alert type="warning" showIcon message={teaching.notice} />}
-          <Form.Item name="academicYearId" label="Năm học" rules={[{ required: true }, { validator: teaching.validator('academicYearId') }]}>
-            <Select allowClear loading={teaching.loading} disabled={teaching.blocked} onChange={() => { teaching.changeYear(); if (teaching.restricted) setStudents([]); }} options={teaching.years.map((y) => ({ value: y._id, label: y.name }))} />
-          </Form.Item>
-          <Form.Item name="classId" label="Lớp" rules={[{ required: true }, { validator: teaching.validator('classId') }]}>
-            <Select
-              allowClear loading={teaching.loading} disabled={teaching.blocked}
-              options={teaching.classes.map((c) => ({ value: c._id, label: c.name }))}
-              onChange={async (id) => {
-                teaching.changeClass(id);
-                form.setFieldValue('studentId', undefined);
-                setStudents([]);
-                if (!id) return;
-                const res = await getClassStudentsApi(id);
-                if (res?.EC === 0 && form.getFieldValue('classId') === id) setStudents(res.data || []);
-              }}
-            />
-          </Form.Item>
-          <Form.Item name="studentId" label="Học sinh" rules={[{ required: true }]}>
-            <Select options={students.map((s) => ({ value: s._id, label: s.name }))} />
-          </Form.Item>
-          <Form.Item name="subjectId" label="Môn" rules={[{ required: true }, { validator: teaching.validator('subjectId') }]}>
-            <Select loading={teaching.loading} disabled={teaching.blocked} options={teaching.subjects.map((s) => ({ value: s._id, label: s.name }))} />
-          </Form.Item>
-          <Form.Item name="semester" label="Học kỳ" initialValue={1}>
-            <Select
-              options={[
-                { value: 1, label: 'HK1' },
-                { value: 2, label: 'HK2' },
-              ]}
-            />
-          </Form.Item>
-          <Space wrap>
-            <Form.Item name="oral" label="Miệng">
-              <InputNumber min={0} max={10} step={0.1} />
-            </Form.Item>
-            <Form.Item name="quiz" label="15 phút">
-              <InputNumber min={0} max={10} step={0.1} />
-            </Form.Item>
-            <Form.Item name="midterm" label="Giữa kỳ">
-              <InputNumber min={0} max={10} step={0.1} />
-            </Form.Item>
-            <Form.Item name="final" label="Cuối kỳ">
-              <InputNumber min={0} max={10} step={0.1} />
-            </Form.Item>
-          </Space>
-        </Form>
-      </Modal>
-  );
-};
+  const classId = Form.useWatch('classId', form);
+  const subjectId = Form.useWatch('subjectId', form);
+  const academicYearId = Form.useWatch('academicYearId', form);
+  const semester = Form.useWatch('semester', form);
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  const cellRefs = useRef({});
+  const savingRef = useRef(false);
+  const dirtyRows = rows.filter(isDirty);
+  const invalid = dirtyRows.some(row => GRADE_COLUMNS.some(c => cellError(row.values[c.key])));
+  const contextLocked = saving || dirtyRows.length > 0;
 
+  useEffect(() => {
+    let cancelled = false;
+    setRows([]);
+    setError('');
+    if (!open || !classId || !subjectId || !academicYearId || !semester || teaching.blocked) {
+      setLoading(false);
+      return undefined;
+    }
+    setLoading(true);
+    Promise.all([
+      getClassStudentsApi(classId),
+      getGradesApi({ classId, subjectId, academicYearId, semester }),
+    ]).then(([students, grades]) => {
+      if (cancelled) return;
+      if (students?.EC !== 0 || grades?.EC !== 0) throw new Error('Không tải được danh sách học sinh hoặc điểm. Vui lòng thử tải lại.');
+      const byStudent = new Map((grades.data || []).map(grade => [teachingId(grade.studentId), grade]));
+      const roster = [...(students.data || [])].sort((a, b) => (a.code || a.name).localeCompare(b.code || b.name, 'vi', { numeric: true }));
+      setRows(roster.map(student => createGridRow(student, byStudent.get(teachingId(student)))));
+    }).catch(reason => { if (!cancelled) setError(reason.message || 'Không tải được bảng điểm.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [open, classId, subjectId, academicYearId, semester, teaching.blocked, reloadKey]);
+
+  const close = () => {
+    if (savingRef.current) return;
+    if (dirtyRows.length) {
+      Modal.confirm({ title: 'Đóng bảng và bỏ thay đổi chưa lưu?', content: `Còn ${dirtyRows.length} học sinh chưa lưu điểm.`, okText: 'Bỏ thay đổi', cancelText: 'Tiếp tục nhập', onOk: () => setOpen(false) });
+    } else setOpen(false);
+  };
+  const changeCell = (studentId, key, value) => setRows(current => current.map(row => teachingId(row.student) === studentId ? { ...row, values: { ...row.values, [key]: value }, saved: false, error: '' } : row));
+  const moveCell = (event, rowIndex, colIndex) => {
+    if (!['Enter', 'ArrowUp', 'ArrowDown'].includes(event.key) || event.isComposing) return;
+    event.preventDefault();
+    const next = rowIndex + (event.key === 'ArrowUp' || (event.key === 'Enter' && event.shiftKey) ? -1 : 1);
+    const input = cellRefs.current[`${next}:${colIndex}`];
+    input?.focus();
+    input?.select();
+  };
+  const paste = (event, rowIndex, colIndex) => {
+    const text = event.clipboardData.getData('text/plain');
+    if (!/[\t\r\n]/.test(text)) return;
+    event.preventDefault();
+    try { setRows(pasteGradeCells(rows, rowIndex, colIndex, text)); }
+    catch (reason) { message.error(reason.message); }
+  };
+  const save = async () => {
+    if (savingRef.current || !dirtyRows.length || invalid || loading || error || teaching.blocked) return;
+    try { await form.validateFields(); } catch { return; }
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    let success = 0, failed = 0;
+    try {
+      for (const row of dirtyRows) {
+        try {
+          const result = await upsertGradeApi({ classId, subjectId, academicYearId, semester, studentId: row.student._id, scores: manualScores(row), strategy: 'weighted', expectedUpdatedAt: row.grade?.updatedAt || null });
+          if (result?.EC !== 0) throw new Error(result?.EM || 'Lưu không thành công.');
+          const updated = { ...createGridRow(row.student, result.data), saved: true };
+          setRows(current => current.map(item => teachingId(item.student) === teachingId(row.student) ? updated : item));
+          success++;
+        } catch (reason) {
+          failed++;
+          setRows(current => current.map(item => teachingId(item.student) === teachingId(row.student) ? { ...item, error: reason.message || 'Lưu không thành công.' } : item));
+        }
+      }
+      if (success) { message.success(`Đã lưu điểm cho ${success} học sinh.`); await load(); }
+      if (failed) message.error(`${failed} dòng chưa lưu được. Điểm đang nhập được giữ lại để bạn kiểm tra.`);
+    } finally { savingRef.current = false; setSaving(false); }
+  };
+  const reset = () => Modal.confirm({ title: 'Hoàn tác các ô chưa lưu?', content: 'Các điểm đã lưu thành công vẫn được giữ nguyên.', okText: 'Hoàn tác', cancelText: 'Tiếp tục nhập', onOk: () => setRows(current => current.map(row => ({ ...row, values: { ...row.initial }, error: '' }))) });
+  const ready = classId && subjectId && academicYearId && semester;
+
+  return <Modal open={open} onCancel={close} title="Nhập điểm theo lớp" width={1320} className="grade-entry-modal" destroyOnHidden maskClosable={false} keyboard={!saving} footer={
+    <div className="grade-entry-footer">
+      <span role="status">{saving ? 'Đang lưu từng học sinh…' : `${dirtyRows.length} học sinh có thay đổi chưa lưu`}</span>
+      <div className="grade-entry-actions">
+        <Button onClick={close} disabled={saving}>Đóng</Button>
+        <Button onClick={reset} disabled={!dirtyRows.length || saving}>Hoàn tác</Button>
+        <Button type="primary" onClick={save} loading={saving} disabled={!dirtyRows.length || invalid || loading || !!error || teaching.blocked}>{dirtyRows.length ? `Lưu ${dirtyRows.length} học sinh` : 'Lưu thay đổi'}</Button>
+      </div>
+    </div>
+  }>
+    <p className="grade-entry-intro">Nhập điểm cả lớp trong cùng một bảng. Mỗi học sinh có tối đa 3 điểm miệng, hệ số 1.</p>
+    <Form form={form} layout="vertical" className="grade-entry-filters" initialValues={{ semester: 1 }}>
+      <Form.Item name="academicYearId" label="Năm học" rules={[{ required: true }, { validator: teaching.validator('academicYearId') }]}>
+        <Select allowClear disabled={contextLocked || teaching.blocked} loading={teaching.loading} onChange={teaching.changeYear} options={teaching.years.map(item => ({ value: item._id, label: item.name }))} />
+      </Form.Item>
+      <Form.Item name="classId" label="Lớp" rules={[{ required: true }, { validator: teaching.validator('classId') }]}>
+        <Select allowClear showSearch optionFilterProp="label" disabled={contextLocked || teaching.blocked} loading={teaching.loading} onChange={id => { teaching.changeClass(id); if (!teaching.restricted) { const cls = classes.find(item => item._id === id); form.setFieldValue('academicYearId', teachingId(cls?.academicYearId) || undefined); } }} options={teaching.classes.map(item => ({ value: item._id, label: item.name }))} />
+      </Form.Item>
+      <Form.Item name="subjectId" label="Môn" rules={[{ required: true }, { validator: teaching.validator('subjectId') }]}>
+        <Select allowClear disabled={contextLocked || teaching.blocked} loading={teaching.loading} options={teaching.subjects.map(item => ({ value: item._id, label: item.name }))} />
+      </Form.Item>
+      <Form.Item name="semester" label="Học kỳ" rules={[{ required: true }]}>
+        <Select disabled={contextLocked} options={[{ value: 1, label: 'Học kỳ I' }, { value: 2, label: 'Học kỳ II' }]} />
+      </Form.Item>
+    </Form>
+    {teaching.notice && <Alert type="warning" showIcon message={teaching.notice} />}
+    <div className="grade-entry-toolbar">
+      <p id="grade-grid-help"><strong>Tab</strong> sang ô · <strong>Enter / ↑ ↓</strong> xuống / lên dòng · <strong>Ctrl+V</strong> dán vùng điểm từ Excel. Ô trống chưa có điểm, số 0 vẫn được tính.</p>
+      <Button onClick={() => setReloadKey(key => key + 1)} disabled={!ready || contextLocked || loading || teaching.blocked}>Tải lại bảng</Button>
+    </div>
+    {!!dirtyRows.length && <p className="grade-entry-note">Lưu hoặc hoàn tác trước khi đổi lớp, môn, năm học hoặc học kỳ.</p>}
+    {invalid && <Alert type="error" showIcon message="Có ô không hợp lệ. Chỉ nhập điểm từ 0 đến 10, dùng dấu phẩy hoặc dấu chấm thập phân." />}
+    {error && <Alert type="error" showIcon message={error} />}
+    {loading ? <div className="grade-entry-empty"><Spin tip="Đang tải học sinh và điểm…"><div /></Spin></div> : !ready ? <Empty description="Chọn năm học, lớp, môn và học kỳ để bắt đầu nhập điểm." /> : !error && !rows.length ? <Empty description="Lớp chưa có học sinh." /> : !error && <div className="grade-entry-scroll" role="region" aria-label="Bảng nhập điểm học sinh" aria-describedby="grade-grid-help" tabIndex={0}>
+      <table className="grade-entry-table">
+        <thead><tr><th scope="col" className="grade-student-heading">Học sinh <span>({rows.length})</span></th>{GRADE_COLUMNS.map(c => <th key={c.key} scope="col">{c.label}<small>Hệ số {c.weight}</small></th>)}<th scope="col">Điểm khác<small>Giữ nguyên</small></th><th scope="col">ĐTB<small>Tạm tính</small></th><th scope="col">Trạng thái</th></tr></thead>
+        <tbody>{rows.map((row, i) => {
+          const average = previewAverage(row);
+          const others = [...row.extra, ...row.linked];
+          return <tr key={row.student._id} className={isDirty(row) ? 'grade-row-dirty' : ''}>
+            <th scope="row" className="grade-student-heading"><span className="grade-student-name">{i + 1}. {row.student.name}</span><small>{row.student.code || 'Chưa có mã học sinh'}</small>{row.error && <span className="grade-row-error" role="alert">{row.error}</span>}</th>
+            {GRADE_COLUMNS.map((column, j) => {
+              const invalidCell = cellError(row.values[column.key]);
+              return <td key={column.key}><input ref={element => { cellRefs.current[`${i}:${j}`] = element; }} aria-label={`${column.label} — ${row.student.name}`} aria-invalid={!!invalidCell} title={invalidCell || column.label} type="text" inputMode="decimal" autoComplete="off" value={row.values[column.key]} disabled={saving} onChange={event => changeCell(row.student._id, column.key, event.target.value)} onKeyDown={event => moveCell(event, i, j)} onPaste={event => paste(event, i, j)} /></td>;
+            })}
+            <td className="grade-other-scores">{others.length ? others.map((score, index) => <small key={score._id || index}>{score.sourceSubmissionId ? 'Bài tập' : GRADE_COLUMNS.find(c => c.type === score.type)?.label || score.type}: {numberFormat.format(score.score)}</small>) : '—'}</td>
+            <td className="grade-average">{average == null ? '—' : numberFormat.format(average)}</td>
+            <td className="grade-row-status">{row.error ? 'Chưa lưu được' : isDirty(row) ? 'Chưa lưu' : row.saved ? 'Đã lưu' : row.grade ? 'Đã có điểm' : 'Chưa có điểm'}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>}
+    <p className="grade-entry-note">ĐTB = tổng (điểm × hệ số) / tổng hệ số các điểm đã có. Điểm bài tập đồng bộ và các cột cũ ngoài bảng được giữ nguyên khi lưu.</p>
+  </Modal>;
+};
 export default GradeEntryModal;

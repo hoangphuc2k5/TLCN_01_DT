@@ -6,6 +6,7 @@ const scoreItemSchema = new mongoose.Schema(
     type: { type: String, enum: Object.values(GRADE_TYPES), required: true },
     score: { type: Number, required: true, min: 0, max: 10 },
     weight: { type: Number, default: 1 },
+    oralSlot: { type: Number, enum: [1, 2, 3], default: undefined },
     note: { type: String, default: '' },
     sourceSubmissionId: { type: mongoose.Schema.Types.ObjectId, ref: 'HomeworkSubmission', default: undefined },
     recordedAt: { type: Date, default: Date.now },

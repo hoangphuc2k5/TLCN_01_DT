@@ -140,14 +140,16 @@ test('teacher updates a grade for an assigned class using the UI', async ({ page
   await login(page, 'teacher0');
   await openPage(page, '/grades');
   await page.getByRole('button', { name: 'Nhập / cập nhật điểm', exact: true }).click();
-  for (const [label, option] of [['Năm học', '2026-2027'], ['Lớp', 'QA Class 0'], ['Học sinh', 'student 0'], ['Môn', 'QA Math']]) {
+  for (const [label, option] of [['Lớp', 'QA Class 0'], ['Môn', 'QA Math']]) {
     await page.getByLabel(label, { exact: true }).click();
     await page.getByTitle(option, { exact: true }).click();
   }
-  await page.getByLabel('Cuối kỳ', { exact: true }).fill('9');
+  await page.getByLabel('Cuối kỳ — student 0', { exact: true }).fill('9');
   const saved = page.waitForResponse(r => r.url().endsWith('/v1/api/grades') && r.request().method() === 'POST');
-  await page.getByRole('dialog').getByRole('button', { name: 'Đồng ý', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Lưu 1 học sinh', exact: true }).click();
   expect((await saved).status()).toBe(200);
+  await expect(page.getByRole('dialog').getByText('Đã lưu', { exact: true })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Đóng', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByRole('row').filter({ hasText: 'student 0' }).getByRole('cell', { name: '9', exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/teacher-grade-saved.png', fullPage: true });

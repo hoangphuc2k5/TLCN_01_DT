@@ -6,6 +6,16 @@ function createGradeService(dependencies) {
   const { ROLES } = require("../../config/constants/roles.config");
   const { buildExportScope } = dependencies.services["export-scope"];
   const { academicReferences, scopedDocument } = dependencies.services["write-scope"];
+  const validateOralLimit = scores => {
+    const oral = scores.filter(item => item.type === 'ORAL');
+    if (oral.length > 3) {
+      throw new ApiError(400, 'Mỗi học sinh chỉ được có tối đa 3 điểm miệng cho một môn trong một học kỳ');
+    }
+    const slots = oral.filter(item => item.oralSlot != null).map(item => item.oralSlot);
+    if (slots.some(slot => ![1, 2, 3].includes(slot)) || new Set(slots).size !== slots.length) {
+      throw new ApiError(400, 'Cột điểm miệng phải từ 1 đến 3 và không được trùng nhau');
+    }
+  };
   const withStudentLock = async (studentId, work) => {
     try {
       return await persistence.withStudentLockTransaction(async session => {
@@ -39,7 +49,7 @@ function createGradeService(dependencies) {
       strategy = 'weighted',
     } = data;
   
-    if (!academicYearId || !classId || !subjectId || !studentId || !Array.isArray(requestedScores) || !requestedScores.length || requestedScores.some(item => !item || typeof item !== 'object')) {
+    if (!academicYearId || !classId || !subjectId || !studentId || !Array.isArray(requestedScores) || requestedScores.some(item => !item || typeof item !== 'object')) {
       throw new ApiError(400, 'Thiếu thông tin điểm');
     }
   
@@ -56,13 +66,20 @@ function createGradeService(dependencies) {
     };
   
     const existing = await persistence.existingFindOne(filter, session);
+    if (Object.hasOwn(data, 'expectedUpdatedAt')) {
+      const expected = data.expectedUpdatedAt;
+      if ((existing && (!expected || !Number.isFinite(Date.parse(expected)) || existing.updatedAt.getTime() !== Date.parse(expected))) || (!existing && expected !== null)) {
+        throw new ApiError(409, 'Bảng điểm đã thay đổi. Tải lại bảng trước khi sửa để tránh ghi đè điểm mới.');
+      }
+    }
     const linkedScores = (existing?.scores || []).filter(item => item.sourceSubmissionId);
     // Manual grade entry replaces manual columns only; provenance is owned by the sync endpoint.
     const scores = syncSource ? requestedScores : [
       ...requestedScores.filter(item => !item.sourceSubmissionId && !linkedScores.some(linked => String(linked._id) === String(item._id))),
       ...linkedScores.map(item => item.toObject()),
     ];
-    if (!scores.length) throw new ApiError(400, 'Không có điểm nhập tay hợp lệ');
+    if (!scores.length && !existing) throw new ApiError(400, 'Không có điểm nhập tay hợp lệ');
+    validateOralLimit(scores);
     const average = calc.calculateAverage(scores);
     const classification = calc.classify(average);
     if (existing) {
@@ -111,6 +128,7 @@ function createGradeService(dependencies) {
     if (actor.role !== ROLES.SUPER_ADMIN && String(grade.schoolId) !== String(actor.schoolId)) {
       throw new ApiError(403, 'Ngoài phạm vi');
     }
+    validateOralLimit([...grade.scores, scoreItem]);
     grade.scores.push(scoreItem);
     const calc = getGradeStrategy('weighted');
     grade.average = calc.calculateAverage(grade.scores);

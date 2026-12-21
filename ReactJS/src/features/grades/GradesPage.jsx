@@ -22,7 +22,6 @@ const GradesPage = () => {
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [years, setYears] = useState([]);
-  const [students, setStudents] = useState([]);
   const [filterClass, setFilterClass] = useState(null);
   const [filterSubject, setFilterSubject] = useState(null);
   const [filterSemester, setFilterSemester] = useState(null);
@@ -202,8 +201,6 @@ const GradesPage = () => {
         form={form}
         years={years}
         classes={classes}
-        students={students}
-        setStudents={setStudents}
         subjects={subjects}
         load={load}
       />

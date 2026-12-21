@@ -80,11 +80,12 @@ test('teacher can save homework and grades for the assigned Literature class', a
   dialog = page.getByRole('dialog');
   await choose(page, dialog, 'Lớp', 'QA Class 0');
   await choose(page, dialog, 'Môn', 'QA Literature');
-  await choose(page, dialog, 'Học sinh', 'student 0');
-  await dialog.getByLabel('Miệng', { exact: true }).fill('8');
+  await dialog.getByLabel('Miệng 1 — student 0', { exact: true }).fill('8');
   saved = page.waitForResponse(r => r.url().endsWith('/v1/api/grades') && r.request().method() === 'POST');
-  await dialog.getByRole('button', { name: 'Đồng ý', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Lưu 1 học sinh', exact: true }).click();
   expect((await saved).status()).toBe(200);
+  await expect(dialog.getByText('Đã lưu', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
   await expect(dialog).toBeHidden();
 });
 
