@@ -1,7 +1,7 @@
-import { Button, Modal, Space, Table, Typography, Upload, message } from 'antd';
+import { Alert, Button, Form, Input, InputNumber, Modal, Select, Space, Table, Typography, Upload, message } from 'antd';
 import { DownloadOutlined, UploadOutlined } from '@ant-design/icons';
 import { useState } from 'react';
-import { downloadImportTemplateApi, importExcelApi } from '../services/api.service';
+import { downloadImportTemplateApi, importExcelApi, importExamFileApi } from '../services/api.service';
 
 const TYPE_LABELS = {
   users: 'người dùng',
@@ -13,12 +13,15 @@ const TYPE_LABELS = {
 
 /**
  * Nút tải mẫu + upload Excel import
- * @param {{ type: 'users'|'grades'|'fees'|'attendance'|'exams', onDone?: () => void, label?: string }} props
+ * @param {{ type: 'users'|'grades'|'fees'|'attendance'|'exams', onDone?: () => void, label?: string, examOptions?: object }} props
  */
-const ImportExcelButton = ({ type, onDone, label = 'Import Excel' }) => {
+const ImportExcelButton = ({ type, onDone, label = 'Import Excel', examOptions = {} }) => {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
+  const [examForm] = Form.useForm();
+  const { classes = [], subjects = [], requireClass = false, loading: optionsLoading = false, error: optionsError = '' } = examOptions;
+  const examImportBlocked = type === 'exams' && (optionsLoading || !!optionsError || (requireClass && !classes.length));
 
   const downloadTemplate = async () => {
     try {
@@ -35,10 +38,21 @@ const ImportExcelButton = ({ type, onDone, label = 'Import Excel' }) => {
   };
 
   const beforeUpload = async (file) => {
+    if (loading || examImportBlocked) return Upload.LIST_IGNORE;
+    let metadata;
+    if (type === 'exams') {
+      try {
+        metadata = await examForm.validateFields();
+      } catch {
+        return Upload.LIST_IGNORE;
+      }
+    }
     setLoading(true);
     setResult(null);
     try {
-      const res = await importExcelApi(type, file);
+      const res = type === 'exams'
+        ? await importExamFileApi(file, metadata)
+        : await importExcelApi(type, file);
       if (res?.EC === 0) {
         message.success(res.EM || 'Import xong');
         setResult(res.data);
@@ -60,9 +74,13 @@ const ImportExcelButton = ({ type, onDone, label = 'Import Excel' }) => {
         {label}
       </Button>
       <Modal
+        className={type === 'exams' ? 'exam-import-modal' : undefined}
         open={open}
         title={`Import Excel — ${TYPE_LABELS[type] || type}`}
-        onCancel={() => setOpen(false)}
+        onCancel={() => { if (!loading) setOpen(false); }}
+        closable={!loading}
+        maskClosable={!loading}
+        keyboard={!loading}
         footer={null}
         width={640}
       >
@@ -71,12 +89,63 @@ const ImportExcelButton = ({ type, onDone, label = 'Import Excel' }) => {
             Tải file mẫu, điền dữ liệu rồi tải lên (.xlsx). Hệ thống báo từng dòng lỗi nếu có.
             {type === 'users' && ' Nếu dùng đăng nhập mật khẩu, hãy điền mật khẩu riêng cho từng tài khoản trong cột password (ít nhất 15 ký tự).'}
           </Typography.Paragraph>
-          <Space>
+          {type === 'exams' && (
+            <Form
+              form={examForm}
+              name="exam-import"
+              layout="vertical"
+              initialValues={{ title: 'Đề thi import từ Excel', durationMinutes: 45 }}
+              disabled={loading}
+            >
+              <Form.Item name="title" label="Tên đề thi" rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên đề thi' }]}>
+                <Input placeholder="VD: Cuối học kì I - Toán 12" />
+              </Form.Item>
+              <Form.Item name="classId" label="Lớp học" rules={[{ required: requireClass, message: 'Vui lòng chọn lớp được phân công' }]}>
+                <Select
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  placeholder="Chọn lớp"
+                  loading={optionsLoading}
+                  disabled={loading || optionsLoading || !!optionsError}
+                  options={classes.map(item => ({ value: item._id, label: item.name }))}
+                  notFoundContent="Không có lớp học"
+                />
+              </Form.Item>
+              <Form.Item name="subjectId" label="Môn học">
+                <Select
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  placeholder="Chọn môn học"
+                  loading={optionsLoading}
+                  disabled={loading || optionsLoading || !!optionsError}
+                  options={subjects.map(item => ({ value: item._id, label: item.name }))}
+                  notFoundContent="Không có môn học"
+                />
+              </Form.Item>
+              <Form.Item
+                name="durationMinutes"
+                label="Thời gian (phút)"
+                rules={[
+                  { required: true, message: 'Vui lòng nhập thời gian làm bài' },
+                  { type: 'integer', min: 1, max: 1440, message: 'Thời gian phải là số nguyên từ 1 đến 1440 phút' },
+                ]}
+              >
+                <InputNumber min={1} max={1440} precision={0} style={{ width: '100%' }} />
+              </Form.Item>
+              {!!optionsError && <Alert type="error" showIcon message={optionsError} />}
+              {!optionsLoading && !optionsError && requireClass && !classes.length && (
+                <Alert type="warning" showIcon message="Bạn chưa có lớp được phân công. Liên hệ quản trị nhà trường để kiểm tra phân công trước khi import đề thi." />
+              )}
+            </Form>
+          )}
+          <Space wrap>
             <Button icon={<DownloadOutlined />} onClick={downloadTemplate}>
               Tải file mẫu
             </Button>
-            <Upload accept=".xlsx,.xls" showUploadList={false} beforeUpload={beforeUpload}>
-              <Button type="primary" loading={loading} icon={<UploadOutlined />}>
+            <Upload accept=".xlsx,.xls" showUploadList={false} beforeUpload={beforeUpload} disabled={loading || examImportBlocked}>
+              <Button type="primary" loading={loading} disabled={examImportBlocked} icon={<UploadOutlined />}>
                 Chọn file để import
               </Button>
             </Upload>

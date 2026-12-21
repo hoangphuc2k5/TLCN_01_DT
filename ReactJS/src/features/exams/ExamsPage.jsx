@@ -41,6 +41,8 @@ const ExamsPage = () => {
   const [savingExam, setSavingExam] = useState(false);
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
+  const [examOptionsLoading, setExamOptionsLoading] = useState(true);
+  const [examOptionsError, setExamOptionsError] = useState('');
   const [open, setOpen] = useState(false);
   const [taking, setTaking] = useState(null);
   const [attemptId, setAttemptId] = useState(null);
@@ -71,17 +73,26 @@ const ExamsPage = () => {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     load();
-    if (!canManage) return;
     (async () => {
-      const [classesResult, subjectsResult] = await Promise.allSettled([getClassesApi(), getSubjectsApi()]);
-      if (classesResult.status === 'fulfilled' && classesResult.value?.EC === 0) {
-        setClasses(classesResult.value.data || []);
-      }
-      if (subjectsResult.status === 'fulfilled' && subjectsResult.value?.EC === 0) {
-        setSubjects(subjectsResult.value.data || []);
+      if (canManage) {
+        setExamOptionsLoading(true);
+        setExamOptionsError('');
+        try {
+          const [c, s] = await Promise.all([getClassesApi(), getSubjectsApi()]);
+          if (cancelled) return;
+          if (c?.EC === 0) setClasses(c.data || []);
+          if (s?.EC === 0) setSubjects(s.data || []);
+          if (c?.EC !== 0 || s?.EC !== 0) setExamOptionsError('Không tải được danh sách lớp hoặc môn học. Vui lòng tải lại trang.');
+        } catch {
+          if (!cancelled) setExamOptionsError('Không tải được danh sách lớp hoặc môn học. Vui lòng tải lại trang.');
+        } finally {
+          if (!cancelled) setExamOptionsLoading(false);
+        }
       }
     })();
+    return () => { cancelled = true; };
   }, [canManage, load]);
 
   const openExamBuilder = () => {
@@ -226,7 +237,18 @@ const ExamsPage = () => {
       actions={canManage && (
         <Space wrap>
           <Button type="primary" onClick={openExamBuilder}>Tạo đề thi</Button>
-          <ImportExcelButton type="exams" onDone={load} label="Import đề thi (Excel)" />
+          <ImportExcelButton
+            type="exams"
+            onDone={load}
+            label="Import đề thi (Excel)"
+            examOptions={{
+              classes,
+              subjects,
+              requireClass: [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(user?.role),
+              loading: examOptionsLoading,
+              error: examOptionsError,
+            }}
+          />
         </Space>
       )}
     >
