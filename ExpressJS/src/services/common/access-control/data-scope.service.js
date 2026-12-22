@@ -46,7 +46,8 @@ function createDataScopeService(dependencies) {
     const rules = [
       ...assignments.map(a => resource === 'grades'
         ? { classId: a.classId, subjectId: a.subjectId, academicYearId: a.academicYearId }
-        : resource === 'exams' ? { classId: a.classId, subjectId: { $in: [a.subjectId, null] } }
+        : resource === 'exams' ? { classId: a.classId, subjectId: { $in: [a.subjectId, null] }, academicYearId: a.academicYearId }
+          : resource === 'attendance' ? { classId: a.classId, subjectId: a.subjectId }
           : { classId: a.classId }),
       // Exam access includes answer keys and grading; homeroom membership alone is insufficient.
       ...(resource === 'exams' ? [] : homeClasses).map(c => resource === 'grades'

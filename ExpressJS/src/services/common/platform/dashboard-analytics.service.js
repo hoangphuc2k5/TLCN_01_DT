@@ -64,7 +64,7 @@ function createDashboardAnalyticsService(dependencies) {
         studentIds: ids,
       };
     }
-    if (teacherRoles.has(actor.role)) return { homework: clauses(base, { teacherId: actor._id }), studentIds: null };
+    if (teacherRoles.has(actor.role)) return { homework: await dependencies.services.homework.assignmentScope(actor), studentIds: null };
     return { homework: base, studentIds: null };
   };
   

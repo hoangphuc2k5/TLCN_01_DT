@@ -168,7 +168,7 @@ function createHomeworkService(dependencies) {
     }
     return updated;
   };
-  return { listHomeworks, getHomework, createHomework, updateHomework, publishHomework, closeHomework, submitHomework, listSubmissions, gradeSubmission, assertSubmissionOpen };
+  return { assignmentScope, listHomeworks, getHomework, createHomework, updateHomework, publishHomework, closeHomework, submitHomework, listSubmissions, gradeSubmission, assertSubmissionOpen };
   
 }
 
