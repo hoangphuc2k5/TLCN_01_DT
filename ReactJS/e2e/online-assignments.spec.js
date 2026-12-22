@@ -47,9 +47,8 @@ test('student submits a homework file and sees retake requests on the assignment
   await expect(page.getByRole('row').filter({ hasText: 'Xin thi lại để cải thiện kết quả.' })).toBeVisible();
 });
 
-test('student sees the teacher score and feedback after grading', async ({ browser }) => {
+test('student sees the teacher score and feedback after grading', async ({ browser, baseURL }) => {
   test.setTimeout(120000);
-  const baseURL = 'http://127.0.0.1:5175';
   const studentContext = await browser.newContext({ baseURL });
   const teacherContext = await browser.newContext({ baseURL });
   const studentPage = await studentContext.newPage();
@@ -58,7 +57,13 @@ test('student sees the teacher score and feedback after grading', async ({ brows
 
   try {
     await login(studentPage, 'student1');
+    const homeworksLoaded = studentPage.waitForResponse(response =>
+      new URL(response.url()).pathname === '/v1/api/homeworks' && response.request().method() === 'GET'
+    );
     await studentPage.goto('/assignments');
+    const homeworkResponse = await homeworksLoaded;
+    expect(homeworkResponse.status()).toBe(200);
+    expect((await homeworkResponse.json()).data.map(row => row.title)).toContain('QA Homework 1');
     const studentRow = studentPage.getByRole('row').filter({ hasText: 'QA Homework 1' });
     await expect(studentRow).toBeVisible({ timeout: 15000 });
     await studentRow.getByRole('button', { name: 'Nộp bài', exact: true }).click();

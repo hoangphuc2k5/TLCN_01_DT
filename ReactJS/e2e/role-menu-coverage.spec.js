@@ -27,9 +27,19 @@ const roleMenus = {
 for (const [account, expectedRoutes] of Object.entries(roleMenus)) {
   test(`${account} sees its expected module menu`, async ({ page }) => {
     await login(page, account);
-    const visibleRoutes = new Set(await page.locator('a[href^="/"]').evaluateAll(links =>
-      links.map(link => new URL(link.getAttribute('href'), window.location.origin).pathname.replace(/^\//, ''))
-    ));
+    const menu = page.locator('.ant-layout-sider');
+    const visibleRoutes = new Set();
+    const collectRoutes = async () => {
+      for (const href of await menu.locator('a[href^="/"]:visible').evaluateAll(links => links.map(link => link.pathname))) {
+        visibleRoutes.add(href.slice(1));
+      }
+    };
+    await collectRoutes();
+    for (const group of await menu.locator('[role="menuitem"][aria-expanded]').all()) {
+      if (await group.getAttribute('aria-expanded') === 'false') await group.click();
+      await expect(group).toHaveAttribute('aria-expanded', 'true');
+      await collectRoutes();
+    }
     for (const route of expectedRoutes) expect(visibleRoutes, `${account} menu missing /${route}`).toContain(route);
   });
 }
