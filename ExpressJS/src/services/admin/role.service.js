@@ -223,10 +223,13 @@ function createRoleService(dependencies) {
   };
   
   const seedSystemRoles = async ({ force = false } = {}) => {
-    for (const code of Object.keys(ROLE_PERMISSIONS)) {
+    const codes = Object.keys(ROLE_PERMISSIONS);
+    const existingRoles = force ? [] : await persistence.findSystemRoleCandidates(codes);
+    const existingByCode = new Map(existingRoles.map(role => [role.code, role]));
+    for (const code of codes) {
       const permissions = defaultRolePermissions(code);
-      const existing = await persistence.existingFindOne({ code });
-      if (existing && !force) {
+      const existing = existingByCode.get(code);
+      if (existing) {
         const previous = mergePermissionEntries(existing.permissions);
         const level = existing.level ?? DEFAULT_ROLE_LEVELS[code];
         const changed = JSON.stringify(previous) !== JSON.stringify(permissions);
