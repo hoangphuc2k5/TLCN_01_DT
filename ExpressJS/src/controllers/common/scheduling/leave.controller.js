@@ -19,4 +19,8 @@ const cancelMakeup = asyncHandler(async (req, res) => {
   return success(res, responseDto.fromService(await leaveService.cancelMakeup(req.user, requestDto.params(req).id, requestDto.body(req))));
 });
 
-module.exports = { listLeaves, createLeave, reviewLeave, cancelMakeup };
+const makeupAvailability = asyncHandler(async (req, res) => {
+  return success(res, responseDto.fromService(await require('../../../config/container').services['teaching-schedule'].makeupAvailability(req.user, requestDto.body(req))));
+});
+
+module.exports = { listLeaves, createLeave, reviewLeave, cancelMakeup, makeupAvailability };

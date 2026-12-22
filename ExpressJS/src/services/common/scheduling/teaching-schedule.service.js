@@ -11,7 +11,9 @@ function createTeachingScheduleService(dependencies) {
   const roomKey = value => dates.room(value).toLocaleLowerCase('vi');
   const overlaps = (a, b) => same(a.classId, b.classId) || same(a.teacherId, b.teacherId) ||
     (!!roomKey(a.room) && roomKey(a.room) === roomKey(b.room));
-  const absenceFor = (leaves, teacherId, date) => leaves.find(l => same(l.requesterId, teacherId) && dates.inRange(date, l.fromDate, l.toDate));
+  const absenceFor = (leaves, teacherId, date, period) => leaves.find(l => same(l.requesterId, teacherId)
+    && dates.inRange(date, l.fromDate, l.toDate)
+    && (l.absenceScope !== 'PERIODS' || (l.absenceSlots || []).some(s => s.date === date && s.period === period)));
   
   const idOf = value => String(value?._id || value);
   const indexAbsences = (leaves) => {
@@ -24,10 +26,10 @@ function createTeachingScheduleService(dependencies) {
     }
     return byTeacher;
   };
-  const findAbsence = (byTeacher, teacherId, date) => {
+  const findAbsence = (byTeacher, teacherId, date, period) => {
     const list = byTeacher.get(idOf(teacherId));
     if (!list) return undefined;
-    return list.find(l => dates.inRange(date, l.fromDate, l.toDate));
+    return absenceFor(list, teacherId, date, period);
   };
   const groupSlotsByDay = (slots) => {
     const map = new Map();
@@ -56,7 +58,7 @@ function createTeachingScheduleService(dependencies) {
         const daySlots = slotsByDay.get(weekday);
         if (!daySlots) continue;
         for (const slot of daySlots) {
-          const absence = findAbsence(absByTeacher, slot.teacherId, date);
+          const absence = findAbsence(absByTeacher, slot.teacherId, date, slot.period);
           rows.push({ ...slot, date, classId: table.classId, academicYearId: table.academicYearId,
             timetableId: table._id, key: `${table._id}:${date}:${slot.period}`,
             kind: absence ? 'CANCELLED' : 'REGULAR', absenceId: absence?._id });
@@ -67,6 +69,38 @@ function createTeachingScheduleService(dependencies) {
       rows.push({ ...leave.makeup, key: String(leave._id), leaveId: leave._id, kind: 'MAKEUP' });
     }
     return rows.sort((a, b) => a.date.localeCompare(b.date) || a.period - b.period || a.key.localeCompare(b.key));
+  };
+
+  const prepareAbsence = async (actor, input, session = null) => {
+    dates.daysBetween(input.fromDate, input.toDate, 366);
+    const scope = input.absenceScope ?? 'DAY';
+    if (!['DAY', 'PERIODS'].includes(scope)) throw new ApiError(400, 'Phạm vi nghỉ không hợp lệ');
+    if (scope === 'DAY') {
+      if (input.absenceSlots?.length) throw new ApiError(400, 'Đơn nghỉ cả ngày không được chứa tiết riêng');
+      return { absenceScope: scope };
+    }
+    if (actor.role && ![ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(actor.role)) throw new ApiError(403, 'Chỉ giáo viên được xin nghỉ theo tiết');
+    if (!Array.isArray(input.absenceSlots) || !input.absenceSlots.length || input.absenceSlots.length > 100) throw new ApiError(400, 'Chọn từ 1 đến 100 tiết nghỉ');
+    const slots = [], seen = new Set();
+    for (const selection of input.absenceSlots) {
+      if (!selection || typeof selection !== 'object' || Array.isArray(selection)) throw new ApiError(400, 'Tiết nghỉ không hợp lệ');
+      const date = dates.parseDate(selection.date), period = dates.period(selection.period);
+      if (date < input.fromDate || date > input.toDate) throw new ApiError(400, 'Tiết nghỉ phải nằm trong khoảng ngày của đơn');
+      const table = await persistence.tableFindOne({ _id: objectId(selection.timetableId, 'timetableId'), schoolId: actor.schoolId, ...approved }, session);
+      const slot = table?.slots.find(s => s.dayOfWeek === dates.weekday(date) && s.period === period && same(s.teacherId, actor._id));
+      const year = table && await persistence.yearFindOne({ _id: table.academicYearId, schoolId: actor.schoolId }, session);
+      if (!slot || !year || !dates.inRange(date, year.startDate, year.endDate)
+        || (table.effectiveFrom && date < dates.dateKey(table.effectiveFrom)) || (table.effectiveTo && date > dates.dateKey(table.effectiveTo))) {
+        throw new ApiError(409, 'Tiết nghỉ không còn thuộc lịch dạy đã duyệt của bạn');
+      }
+      if (!await persistence.prepareMakeupExists({ schoolId: actor.schoolId, teacherId: actor._id, classId: table.classId, subjectId: slot.subjectId, academicYearId: table.academicYearId }, session)
+        || !await persistence.prepareMakeupExists2({ _id: actor._id, schoolId: actor.schoolId, status: 'ACTIVE', role: { $in: [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER] } }, session)) throw new ApiError(403, 'Bạn không còn được phân công tiết này');
+      const key = `${date}:${period}`;
+      if (seen.has(key)) throw new ApiError(400, 'Tiết nghỉ bị trùng');
+      seen.add(key);
+      slots.push({ timetableId: table._id, classId: table.classId, subjectId: slot.subjectId, academicYearId: table.academicYearId, date, period });
+    }
+    return { absenceScope: scope, absenceSlots: slots };
   };
   
   const schedule = async (actor, query) => {
@@ -99,10 +133,15 @@ function createTeachingScheduleService(dependencies) {
     if (date <= originalDate) throw new ApiError(400, 'Ngày dạy bù phải sau ngày nghỉ');
     const absence = await persistence.absenceFindOne({ _id: objectId(input.absenceId, 'absenceId'), schoolId: actor.schoolId,
       requesterId: actor._id, type: 'TEACHER_ABSENCE', ...approved }, session);
-    if (!absence || !dates.inRange(originalDate, absence.fromDate, absence.toDate)) throw new ApiError(409, 'Tiết gốc phải thuộc đơn nghỉ dạy đã duyệt của bạn');
+    if (!absence || !absenceFor([absence], actor._id, originalDate, originalPeriod)) throw new ApiError(409, 'Tiết gốc phải thuộc đơn nghỉ dạy đã duyệt của bạn');
     const table = await persistence.tableFindOne({ _id: objectId(input.timetableId, 'timetableId'), schoolId: actor.schoolId, ...approved }, session);
     const slot = table?.slots.find(s => s.dayOfWeek === dates.weekday(originalDate) && s.period === originalPeriod && same(s.teacherId, actor._id));
-    if (!slot) throw new ApiError(409, 'Không tìm thấy tiết dạy của bạn trong TKB đã duyệt');
+    if (!slot || (table.effectiveFrom && originalDate < dates.dateKey(table.effectiveFrom)) || (table.effectiveTo && originalDate > dates.dateKey(table.effectiveTo))) throw new ApiError(409, 'Không tìm thấy tiết dạy của bạn trong TKB đã duyệt');
+    if (absence.absenceScope === 'PERIODS') {
+      const source = absence.absenceSlots.find(s => s.date === originalDate && s.period === originalPeriod);
+      if (!same(source.timetableId, table._id) || !same(source.classId, table.classId)
+        || !same(source.subjectId, slot.subjectId) || !same(source.academicYearId, table.academicYearId)) throw new ApiError(409, 'Tiết nghỉ đã thay đổi; cần kiểm tra lại đơn gốc');
+    }
     const year = await persistence.yearFindOne({ _id: table.academicYearId, schoolId: actor.schoolId }, session);
     if (!year || !dates.inRange(originalDate, year.startDate, year.endDate) || !dates.inRange(date, year.startDate, year.endDate)) throw new ApiError(400, 'Tiết nghỉ và tiết bù phải trong cùng năm học');
     if (!await persistence.prepareMakeupExists({ schoolId: actor.schoolId, teacherId: actor._id, classId: table.classId,
@@ -112,31 +151,54 @@ function createTeachingScheduleService(dependencies) {
       subjectId: slot.subjectId, teacherId: actor._id, originalDate, originalPeriod, date, period, room: dates.room(input.room) };
   };
   
-  const validateMakeup = async (leave, session) => {
+  const makeupChoices = async (schoolId, m, session = null) => {
+    const previous = await persistence.previousExists({ schoolId, ...approved, type: 'MAKEUP_CLASS',
+      'makeup.timetableId': m.timetableId, 'makeup.originalDate': m.originalDate, 'makeup.originalPeriod': m.originalPeriod }, session);
+    const absences = await persistence.absencesFind2({ schoolId, ...approved, type: 'TEACHER_ABSENCE',
+      fromDate: { $lt: new Date(Date.parse(m.date) + dates.DAY) }, toDate: { $gte: new Date(m.date) } }, session);
+    const tables = await persistence.tablesFind2({ schoolId, ...approved }, session);
+    const makeups = await persistence.makeupsFind2({ schoolId, ...approved, type: 'MAKEUP_CLASS', 'makeup.date': m.date }, session);
+    const occupied = project(tables, absences, makeups, [m.date]);
+    return Array.from({ length: 10 }, (_, index) => {
+      const period = index + 1, reasons = new Set();
+      if (previous) reasons.add('Tiết nghỉ này đã có lịch dạy bù');
+      if (absenceFor(absences, m.teacherId, m.date, period)) reasons.add('Giáo viên đã xin nghỉ vào tiết này');
+      for (const row of occupied.filter(r => r.kind !== 'CANCELLED' && r.period === period)) {
+        if (same(row.teacherId, m.teacherId)) reasons.add('Giáo viên đã có lịch dạy');
+        if (same(row.classId, m.classId)) reasons.add('Lớp đã có lịch học');
+        if (roomKey(m.room) && roomKey(row.room) === roomKey(m.room)) reasons.add('Phòng đã được sử dụng');
+      }
+      return { period, available: reasons.size === 0, reasons: [...reasons] };
+    });
+  };
+  const makeupAvailability = async (actor, input) => {
+    if (![ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(actor.role)) throw new ApiError(403, 'Chỉ giáo viên được chọn lịch dạy bù');
+    const m = await prepareMakeup(actor, { ...input, period: 1 });
+    return makeupChoices(actor.schoolId, m);
+  };
+  const validateMakeup = async (leave, session = null) => {
     const m = await prepareMakeup({ _id: leave.requesterId, schoolId: leave.schoolId }, leave.makeup, session);
-    // Revalidate the snapshot at approval; changed assignments/weekly slots need a new request.
     for (const field of ['classId', 'academicYearId', 'subjectId', 'teacherId']) {
       if (!same(m[field], leave.makeup[field])) throw new ApiError(409, 'Tiết gốc đã thay đổi; vui lòng gửi lại đơn');
     }
-    const previous = await persistence.previousExists({ schoolId: leave.schoolId, ...approved, type: 'MAKEUP_CLASS',
-      'makeup.timetableId': m.timetableId, 'makeup.originalDate': m.originalDate, 'makeup.originalPeriod': m.originalPeriod }, session);
-    if (previous) throw new ApiError(409, 'Tiết nghỉ này đã có lịch dạy bù');
-    const absences = await persistence.absencesFind2({ schoolId: leave.schoolId, ...approved, type: 'TEACHER_ABSENCE',
-      fromDate: { $lt: new Date(Date.parse(m.date) + dates.DAY) }, toDate: { $gte: new Date(m.date) } }, session);
-    if (absenceFor(absences, m.teacherId, m.date)) throw new ApiError(409, 'Giáo viên đang nghỉ vào ngày dạy bù');
-    const tables = await persistence.tablesFind2({ schoolId: leave.schoolId, ...approved }, session);
-    const makeups = await persistence.makeupsFind2({ schoolId: leave.schoolId, ...approved, type: 'MAKEUP_CLASS', 'makeup.date': m.date }, session);
-    const occupied = project(tables, absences, makeups, [m.date]);
-    if (occupied.some(row => row.kind !== 'CANCELLED' && row.period === m.period && overlaps(row, m))) {
-      throw new ApiError(409, 'Trùng lịch giáo viên, lớp hoặc phòng vào tiết dạy bù');
-    }
+    const choice = (await makeupChoices(leave.schoolId, m, session)).find(c => c.period === m.period);
+    if (!choice.available) throw new ApiError(409, choice.reasons.join('; '));
     return m;
   };
   
   const validateAbsence = async (leave, session) => {
-    const conflict = await persistence.conflictExists({ schoolId: leave.schoolId, requesterId: leave.requesterId, ...approved, type: 'MAKEUP_CLASS',
-      'makeup.date': { $gte: dates.dateKey(leave.fromDate), $lte: dates.dateKey(leave.toDate) } }, session);
-    if (conflict) throw new ApiError(409, 'Khoảng nghỉ chứa lịch dạy bù đã duyệt; cần xử lý lịch bù trước');
+    const input = { fromDate: dates.dateKey(leave.fromDate), toDate: dates.dateKey(leave.toDate), absenceScope: leave.absenceScope, absenceSlots: leave.absenceSlots };
+    const checked = await prepareAbsence({ _id: leave.requesterId, schoolId: leave.schoolId }, input, session);
+    if (checked.absenceScope === 'PERIODS') {
+      for (let i = 0; i < checked.absenceSlots.length; i += 1) {
+        if (['classId', 'subjectId', 'academicYearId'].some(field => !same(checked.absenceSlots[i][field], leave.absenceSlots[i][field]))) throw new ApiError(409, 'Tiết nghỉ đã thay đổi; vui lòng gửi lại đơn');
+      }
+      const prior = await persistence.absencesFind2({ schoolId: leave.schoolId, requesterId: leave.requesterId, ...approved, type: 'TEACHER_ABSENCE', fromDate: { $lte: leave.toDate }, toDate: { $gte: leave.fromDate } }, session);
+      if (checked.absenceSlots.some(s => absenceFor(prior, leave.requesterId, s.date, s.period))) throw new ApiError(409, 'Tiết này đã có đơn nghỉ được duyệt');
+    }
+    const makeups = await persistence.makeupsFind2({ schoolId: leave.schoolId, requesterId: leave.requesterId, ...approved, type: 'MAKEUP_CLASS',
+      'makeup.date': { $gte: input.fromDate, $lte: input.toDate } }, session);
+    if (makeups.some(l => absenceFor([leave], leave.requesterId, l.makeup.date, l.makeup.period))) throw new ApiError(409, 'Khoảng nghỉ chứa lịch dạy bù đã duyệt; cần xử lý lịch bù trước');
   };
   
   const weeklyConflicts = async (table, session, includeDrafts = false) => {
@@ -170,7 +232,7 @@ function createTeachingScheduleService(dependencies) {
         if (room && room === other._roomKey) return 'Trùng phòng học';
       }
       const slotMakeups = makeupsBySlot.get(key) || [];
-      if (slotMakeups.some(({ makeup }) => !findAbsence(absByTeacher, current.teacherId, makeup.date) && overlaps(current, makeup))) {
+      if (slotMakeups.some(({ makeup }) => !findAbsence(absByTeacher, current.teacherId, makeup.date, current.period) && overlaps(current, makeup))) {
         return 'TKB trùng lịch dạy bù đã duyệt';
       }
       return null;
@@ -183,7 +245,7 @@ function createTeachingScheduleService(dependencies) {
       if (conflict) throw new ApiError(409, `${conflict} (ngày ${slot.dayOfWeek}, tiết ${slot.period})`);
     }
   };
-  return { schedule, prepareMakeup, validateMakeup, validateAbsence, validateWeekly, weeklyConflicts };
+  return { schedule, prepareAbsence, prepareMakeup, makeupAvailability, validateMakeup, validateAbsence, validateWeekly, weeklyConflicts };
   
 }
 

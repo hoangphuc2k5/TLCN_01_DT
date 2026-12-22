@@ -15,7 +15,7 @@ class TeachingScheduleRepository {
   }
 
   absencesFind(arg1) {
-    return this.models["leave-request"].find(arg1).select('requesterId fromDate toDate').lean();
+    return this.models["leave-request"].find(arg1).select('requesterId fromDate toDate absenceScope absenceSlots').lean();
   }
 
   absenceFindOne(arg1, arg2) {

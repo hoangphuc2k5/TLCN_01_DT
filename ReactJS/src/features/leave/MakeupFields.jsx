@@ -1,16 +1,44 @@
 import { useEffect, useState } from 'react';
-import { Alert, Form, Input, InputNumber, Select, message } from 'antd';
-import { getDatedScheduleApi } from '../../services/api.service';
+import { Alert, Button, Form, Input, Select, message } from 'antd';
+import dayjs from 'dayjs';
+import { getDatedScheduleApi, getMakeupAvailabilityApi } from '../../services/api.service';
 
-export default function MakeupFields({ form, teacherId }) {
+export default function MakeupFields({ form, teacherId, refresh = 0 }) {
   const originalDate = Form.useWatch(['makeup', 'originalDate'], form);
   const [options, setOptions] = useState([]);
   const [loading, setLoading] = useState(false);
+  const absenceId = Form.useWatch(['makeup', 'absenceId'], form);
+  const timetableId = Form.useWatch(['makeup', 'timetableId'], form);
+  const originalPeriod = Form.useWatch(['makeup', 'originalPeriod'], form);
+  const date = Form.useWatch(['makeup', 'date'], form);
+  const room = Form.useWatch(['makeup', 'room'], form) || '';
+  const [availability, setAvailability] = useState({ key: '', choices: [], loading: false, error: '' });
+  const [retry, setRetry] = useState(0);
+  const requestKey = JSON.stringify([absenceId, timetableId, originalDate, originalPeriod, date, room]);
+  const ready = Boolean(absenceId && timetableId && originalDate && originalPeriod && date);
+  const checking = ready && (availability.key !== requestKey || availability.loading);
+  const choices = availability.key === requestKey ? availability.choices : [];
+  useEffect(() => {
+    form.setFieldValue(['makeup', 'period'], undefined);
+    if (!ready) return undefined;
+    let active = true;
+    setAvailability({ key: requestKey, choices: [], loading: true, error: '' });
+    const timer = setTimeout(() => {
+      getMakeupAvailabilityApi({ absenceId, timetableId, originalDate, originalPeriod, date, room }).then(res => {
+        if (!active) return;
+        if (res?.EC !== 0) throw new Error(res?.EM || 'Không kiểm tra được lịch dạy bù');
+        setAvailability({ key: requestKey, choices: res.data || [], loading: false, error: '' });
+      }).catch(error => {
+        if (active) setAvailability({ key: requestKey, choices: [], loading: false, error: error.message || 'Không kiểm tra được lịch dạy bù' });
+      });
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [absenceId, timetableId, originalDate, originalPeriod, date, room, form, ready, requestKey, retry, refresh]);
   useEffect(() => {
     let active = true;
     setOptions([]);
     form.setFieldsValue({ makeupSource: undefined, makeup: { absenceId: undefined, timetableId: undefined, originalPeriod: undefined } });
-    if (!originalDate) return () => { active = false; };
+    if (!originalDate) { setLoading(false); return () => { active = false; }; }
     setLoading(true);
     getDatedScheduleApi({ fromDate: originalDate, toDate: originalDate }).then(res => {
       if (!active) return;
@@ -35,13 +63,26 @@ export default function MakeupFields({ form, teacherId }) {
         }} />
     </Form.Item>
     <Form.Item name={['makeup', 'date']} label="Ngày dạy bù" rules={[{ required: true }]}>
-      <Input type="date" min={originalDate || undefined} />
-    </Form.Item>
-    <Form.Item name={['makeup', 'period']} label="Tiết dạy bù" rules={[{ required: true }]}>
-      <InputNumber min={1} max={10} precision={0} />
+      <Input type="date" min={originalDate ? dayjs(originalDate).add(1, 'day').format('YYYY-MM-DD') : undefined} />
     </Form.Item>
     <Form.Item name={['makeup', 'room']} label="Phòng dạy bù">
       <Input maxLength={100} placeholder="Để trống nếu không sử dụng phòng cố định" />
     </Form.Item>
+    {ready && availability.key === requestKey && availability.error && <Alert type="error" showIcon message={availability.error} style={{ marginBottom: 12 }} action={<Button onClick={() => setRetry(v => v + 1)}>Thử lại</Button>} />}
+    <Form.Item name={['makeup', 'period']} label="Tiết dạy bù" rules={[{ required: true, message: 'Chọn tiết dạy bù còn trống' }, {
+      validator: async (_rule, value) => {
+        if (!value) return;
+        if (checking || !choices.some(c => c.period === value && c.available)) throw new Error('Tiết này chưa được xác nhận còn trống');
+      },
+    }]}>
+      <Select loading={checking} disabled={!ready || checking || !!availability.error} placeholder={checking ? 'Đang kiểm tra lịch…' : 'Chọn tiết còn trống'}
+        options={choices.map(c => ({ value: c.period, disabled: !c.available, label: `Tiết ${c.period} · ${c.available ? 'Trống' : c.reasons.join('; ')}` }))} />
+    </Form.Item>
+    {ready && !checking && choices.length > 0 && <Alert type={choices.some(c => c.available) ? 'info' : 'warning'} showIcon style={{ marginBottom: 16 }}
+      message={`${choices.filter(c => c.available).length}/10 tiết còn trống theo lịch đã duyệt`}
+      description={<div>
+        {choices.filter(c => !c.available).map(c => <div key={c.period}>Tiết {c.period}: {c.reasons.join('; ')}.</div>)}
+        <div>Lịch được kiểm tra lại khi gửi và duyệt đơn. Đơn đang chờ duyệt chưa giữ chỗ.</div>
+      </div>} />}
   </>;
 }
