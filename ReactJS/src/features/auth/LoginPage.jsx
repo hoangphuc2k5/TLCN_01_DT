@@ -2,24 +2,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { clearError, loginGoogleThunk, loginThunk } from '../../store/auth.slice';
-import { getAuthConfigApi } from '../../services/api.service';
 import LoginPanel from './LoginPanel';
 import { loadGoogleIdentity } from '../../services/google-identity';
 
 const LoginPage = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { loading, error, challenge } = useSelector((s) => s.auth);
+  const { loading, error, challenge, loginConfig: config } = useSelector((s) => s.auth);
   const phoneChallenge = useSelector((s) => s.auth.phoneChallenge);
   const [localError, setLocalError] = useState('');
   const [googleReady, setGoogleReady] = useState(false);
   const [googleRenderError, setGoogleRenderError] = useState('');
   const [phoneMode, setPhoneMode] = useState(false);
-  const [config, setConfig] = useState({
-    googleClientId: '',
-    allowPasswordLogin: true,
-    gmailOnly: true,
-  });
   const googleBtnRef = useRef(null);
 
   const onGoogleCredential = useCallback(
@@ -37,18 +31,6 @@ const LoginPage = () => {
     },
     [dispatch, navigate]
   );
-
-  useEffect(() => {
-    (async () => {
-      const res = await getAuthConfigApi();
-      if (res?.EC === 0) {
-        setConfig(res.data);
-        if (res.data?.appName) {
-          document.title = `${res.data.appName} — Quản lý trường học đa trường`;
-        }
-      }
-    })();
-  }, []);
 
   useEffect(() => {
     const clientId = config.googleClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID;
