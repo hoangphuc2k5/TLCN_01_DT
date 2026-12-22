@@ -3,12 +3,60 @@ const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const BaseRepository = require('../../repository/common/shared/base.repository');
+const SystemRepository = require('../../repository/common/platform/system.repository');
+const { syncAllIndexes } = require('../../../scripts/sync-indexes');
 const AuthThrottle = require('../../services/common/identity/auth-throttle.service');
 const JobService = require('../../services/admin/job.service');
 const authenticate = require('../../middleware/common/security/auth.middleware');
 const tenant = require('../../middleware/common/security/tenant.middleware');
 const bus = require('../../config/events/event-bus.config');
 const f = require('./fixtures/business-fixture')();
+
+test('startup enforces unique indexes when automatic indexing is disabled', async () => {
+  const schema = new mongoose.Schema({
+    code: { type: String, unique: true },
+    label: { type: String, index: true },
+  }, { autoIndex: false });
+  const model = mongoose.model('StartupIndexFixture', schema);
+  await model.init();
+  assert.deepEqual((await model.collection.indexes()).map(index => index.name), ['_id_']);
+  await new SystemRepository({ models: { fixture: model } }).initializeModels();
+  assert.deepEqual((await model.collection.indexes()).map(index => index.name), ['_id_', 'code_1']);
+  await model.create({ code: 'one' });
+  await assert.rejects(model.create({ code: 'one' }), { code: 11000 });
+});
+
+test('index migration keeps a legacy index until its replacement can be created', async () => {
+  const db = mongoose.connection.db;
+  const users = f.models.user.collection;
+  await users.createIndex({ googleId: 1 }, { name: 'googleId_1' });
+  const failure = new Error('index creation failed');
+  await assert.rejects(syncAllIndexes({
+    db,
+    models: { user: { createIndexes: async () => { throw failure; } } },
+    log: () => {},
+  }), failure);
+  assert.ok((await users.indexes()).some(index => index.name === 'googleId_1'));
+  const { dropped } = await syncAllIndexes({ db, models: { user: f.models.user }, log: () => {} });
+  assert.ok(dropped.includes('users.googleId_1'));
+  assert.ok((await users.indexes()).some(index => index.name === 'googleId_partial'));
+});
+
+test('tenant authorization observes a school moved to another cluster on the next request', async t => {
+  const originalDomain = process.env.TENANT_BASE_DOMAIN;
+  process.env.TENANT_BASE_DOMAIN = 'coverage.invalid';
+  t.after(() => {
+    if (originalDomain === undefined) delete process.env.TENANT_BASE_DOMAIN;
+    else process.env.TENANT_BASE_DOMAIN = originalDomain;
+  });
+  const authorize = () => new Promise(resolve => tenant({
+    hostname: 'cova.coverage.invalid',
+    user: { role: 'CLUSTER_ADMIN', clusterId: f.school.clusterId },
+  }, {}, resolve));
+  assert.equal(await authorize(), undefined);
+  await f.models.school.updateOne({ _id: f.school._id }, { clusterId: f.foreignSchool.clusterId });
+  assert.equal((await authorize()).statusCode, 403);
+});
 
 test('import lookup contracts honor the supplied school and academic-year ordering', async () => {
   const r = f.repositories.import;

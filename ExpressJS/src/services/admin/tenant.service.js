@@ -2,7 +2,6 @@ function createTenantService(dependencies) {
   const persistence = dependencies.persistence;
   const ApiError = require("../../utils/common/http/api-error.util");
   const { safeSearchRegex } = require("../../utils/common/http/regex.util");
-  const { invalidateSubdomainCache } = require("../../middleware/common/security/tenant.middleware");
   const { ROLES } = require("../../config/constants/roles.config");
   const { pick } = dependencies.services["write-scope"];
   const { objectId } = dependencies.services["data-scope"];
@@ -69,9 +68,7 @@ function createTenantService(dependencies) {
       clusterId = actor.clusterId;
     }
     if (clusterId && !(await persistence.createSchoolFindById(objectId(clusterId)))) throw new ApiError(400, 'Cụm không tồn tại');
-    const created = await persistence.createSchoolCreate({ ...pick(data, ['name', 'code', 'subdomain', 'address', 'phone', 'email', 'logo', 'schoolType', 'status']), clusterId });
-    invalidateSubdomainCache(created?.subdomain || data.subdomain);
-    return created;
+    return persistence.createSchoolCreate({ ...pick(data, ['name', 'code', 'subdomain', 'address', 'phone', 'email', 'logo', 'schoolType', 'status']), clusterId });
   };
   
     const updateSchool = async (actor, id, data) => {
@@ -114,14 +111,11 @@ function createTenantService(dependencies) {
     }
   
     const updated = await persistence.updatedUpdateById(id, allowed);
-    invalidateSubdomainCache(school.subdomain);
-    if (allowed.subdomain) invalidateSubdomainCache(allowed.subdomain);
     return persistence.updateSchoolFindById(updated._id);
   };
   
   const deleteSchool = async (id) => {
     await persistence.deleteSchoolDeleteById(id);
-    invalidateSubdomainCache();
     return true;
   };
   

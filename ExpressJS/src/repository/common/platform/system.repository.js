@@ -29,8 +29,18 @@ class SystemRepository {
     }
     return documents;
   }
-  async initializeModels(names) {
-    await Promise.all(names.map(name => this.models[name].init()));
+  async initializeModels(names = Object.keys(this.models)) {
+    await Promise.all(names.map(async name => {
+      const model = this.models[name];
+      await model.init();
+      const autoIndex = model.schema.options.autoIndex ?? model.db.config.autoIndex;
+      if (autoIndex !== false) return;
+
+      // Production can defer performance indexes, but must enforce uniqueness before accepting writes.
+      for (const [keys, options] of model.schema.indexes()) {
+        if (options.unique) await model.collection.createIndex(keys, options);
+      }
+    }));
   }
 }
 

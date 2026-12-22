@@ -52,10 +52,10 @@ Redis **không** giải quyết được các nút thắt chính đã phát hi�
 ## 3. Các bước bắt buộc khi triển khai bản tối ưu
 
 ### 3.1. Đồng bộ MongoDB Indexes (`sync-indexes.js`)
-Vì production đặt `MONGO_AUTO_INDEX=false` mặc định và 3 index (`users.googleId_1`, `users.ssoSubject_1`, `notifications.emailState_1_createdAt_1`) đã chuyển sang `partialFilterExpression`, **bắt buộc chạy script migration an toàn** trước/khi rollout:
+Production tạo các index unique trước khi nhận request, kể cả khi `MONGO_AUTO_INDEX=false`. Chạy migration trước rollout để tạo các index phục vụ truy vấn và thay thế ba index cũ bằng index partial có tên riêng.
 
 ```bash
-# Chế độ mặc định (an toàn): drop 3 legacy non-partial index cũ nếu tồn tại, rồi tạo toàn bộ index mới (KHÔNG tự drop custom index khác)
+# Tạo index mới trước, sau đó xóa ba index non-partial cũ nếu chúng tồn tại.
 cd ExpressJS
 npm run sync-indexes
 

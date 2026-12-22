@@ -2,13 +2,13 @@ require('dotenv').config();
 const database = require('../src/config/database/database.config');
 
 const LEGACY_NON_PARTIAL_INDEXES = [
-  { collection: 'users', names: ['googleId_1', 'ssoSubject_1'] },
-  { collection: 'notifications', names: ['emailState_1_createdAt_1'] },
+  { collection: 'users', replacements: { googleId_1: 'googleId_partial', ssoSubject_1: 'ssoSubject_partial' } },
+  { collection: 'notifications', replacements: { emailState_1_createdAt_1: 'emailState_pending_createdAt' } },
 ];
 
 async function dropLegacyNonPartial(db, targets = LEGACY_NON_PARTIAL_INDEXES, log = console.log) {
   const dropped = [];
-  for (const { collection, names } of targets) {
+  for (const { collection, replacements } of targets) {
     let indexes = [];
     try {
       indexes = await db.collection(collection).indexes();
@@ -17,9 +17,9 @@ async function dropLegacyNonPartial(db, targets = LEGACY_NON_PARTIAL_INDEXES, lo
       throw err;
     }
     const byName = new Map(indexes.map(idx => [idx.name, idx]));
-    for (const name of names) {
+    for (const [name, replacement] of Object.entries(replacements)) {
       const existing = byName.get(name);
-      if (!existing || existing.partialFilterExpression) continue;
+      if (!existing || existing.partialFilterExpression || !byName.get(replacement)?.partialFilterExpression) continue;
       try {
         await db.collection(collection).dropIndex(name);
         dropped.push(`${collection}.${name}`);
@@ -34,16 +34,17 @@ async function dropLegacyNonPartial(db, targets = LEGACY_NON_PARTIAL_INDEXES, lo
 }
 
 async function syncAllIndexes({ db, models, prune = false, log = console.log }) {
-  const dropped = await dropLegacyNonPartial(db, LEGACY_NON_PARTIAL_INDEXES, log);
   const synced = [];
   for (const [key, model] of Object.entries(models)) {
     if (typeof model?.createIndexes !== 'function') continue;
-    if (prune && typeof model.syncIndexes === 'function') {
-      await model.syncIndexes();
-    } else {
-      await model.createIndexes();
-    }
+    await model.createIndexes();
     synced.push(key);
+  }
+  const dropped = await dropLegacyNonPartial(db, LEGACY_NON_PARTIAL_INDEXES, log);
+  if (prune) {
+    for (const model of Object.values(models)) {
+      if (typeof model?.syncIndexes === 'function') await model.syncIndexes();
+    }
   }
   log(`Synced indexes for ${synced.length} models (prune=${prune}, dropped=${dropped.length}).`);
   return { dropped, synced };

@@ -108,12 +108,7 @@ git restore --worktree ExpressJS/src/models/
 *Quy trình rollback MongoDB nếu đã chạy `npm run sync-indexes` trên môi trường đích:*
 - Không có dữ liệu document nào bị xóa hay đổi cấu trúc schema trong đợt này.
 - Các index mới có thể giữ nguyên (an toàn cho code cũ) hoặc xóa chọn lọc bằng `db.<collection>.dropIndex('<name>')` nếu cần giảm chi phí ghi/RAM.
-- Nếu rollback code có `MONGO_AUTO_INDEX=true` về commit cũ trên DB đã tạo 3 partial index (`users.googleId_1`, `users.ssoSubject_1`, `notifications.emailState_1_createdAt_1`), cần drop 3 partial index đó trước để tránh `IndexOptionsConflict` (code 85):
-  ```js
-  db.users.dropIndex('googleId_1');
-  db.users.dropIndex('ssoSubject_1');
-  db.notifications.dropIndex('emailState_1_createdAt_1');
-  ```
+- Nếu rollback về bản trước đợt tối ưu, có thể tạo lại các index cũ `googleId_1`, `ssoSubject_1` và `emailState_1_createdAt_1` khi vẫn giữ các index partial mới. Các index mới dùng tên `googleId_partial`, `ssoSubject_partial` và `emailState_pending_createdAt`.
 
 ### Nhóm E — Frontend (`ReactJS/`)
 - Với các file **không** có staged edits: dùng `git restore --worktree ReactJS/vite.config.js ReactJS/src/Logo/icon.png ReactJS/src/main.jsx ReactJS/src/App.jsx ReactJS/src/config/http-client.js ReactJS/src/store/auth.slice.js ReactJS/src/components/ ReactJS/src/services/ ReactJS/src/features/`.
