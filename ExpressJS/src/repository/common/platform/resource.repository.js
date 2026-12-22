@@ -34,10 +34,6 @@ class ResourceRepository {
     return this.models["library-book"].findByIdAndUpdate(arg1, arg2, arg3);
   }
 
-  borrowBookSave(document) {
-    return document.save();
-  }
-
   reserveAvailableBook(bookId, schoolId) {
     return this.models["library-book"].findOneAndUpdate(
       { _id: bookId, schoolId, available: { $gte: 1 } },
