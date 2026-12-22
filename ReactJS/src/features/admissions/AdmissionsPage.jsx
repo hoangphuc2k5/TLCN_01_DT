@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Button, Form, Input, Modal, Select, Space, Table, Tag, Typography, message } from 'antd';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Form, Input, Modal, QRCode, Select, Space, Table, Tag, Typography, message } from 'antd';
 import dayjs from 'dayjs';
 import { enrollAdmissionApi, getAdmissionsApi, getClassesApi, reviewAdmissionApi } from '../../services/api.service';
 import PageShell from '../../components/layout/PageShell';
@@ -29,6 +29,9 @@ const AdmissionsPage = () => {
   const [enrollTarget, setEnrollTarget] = useState(null);
   const [enrolling, setEnrolling] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [publicPageOpen, setPublicPageOpen] = useState(false);
+  const qrContainer = useRef(null);
+  const publicUrl = new URL('/admissions/apply', window.location.origin).href;
   const [form] = Form.useForm();
   const [enrollForm] = Form.useForm();
 
@@ -120,10 +123,30 @@ const AdmissionsPage = () => {
     REJECTED: 'Từ chối hồ sơ',
   }[reviewStatus] || 'Xét duyệt';
 
+  const downloadQr = () => {
+    const canvas = qrContainer.current?.querySelector('canvas');
+    if (!canvas) return;
+    // Keep the white quiet zone in the exported image.
+    const padding = Math.ceil(canvas.width / 5);
+    const image = document.createElement('canvas');
+    image.width = canvas.width + padding * 2;
+    image.height = canvas.height + padding * 2;
+    const context = image.getContext('2d');
+    if (!context) return;
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, image.width, image.height);
+    context.drawImage(canvas, padding, padding);
+    const link = document.createElement('a');
+    link.download = 'edumoet-tuyen-sinh.png';
+    link.href = image.toDataURL('image/png');
+    link.click();
+  };
+
   return (
     <PageShell
       title="Tuyển sinh"
       description="Theo dõi hồ sơ, lọc theo trạng thái và xử lý kết quả tuyển sinh."
+      actions={<Button onClick={() => setPublicPageOpen(true)}>Trang đăng ký tuyển sinh</Button>}
     >
       <Space style={{ marginBottom: 16 }} wrap>
         <Select
@@ -210,6 +233,18 @@ const AdmissionsPage = () => {
         ]}
       />
       <AdmissionDialogs reviewTarget={reviewTarget} reviewModalTitle={reviewModalTitle} reviewStatus={reviewStatus} setReviewTarget={setReviewTarget} form={form} submitReview={submitReview} enrollTarget={enrollTarget} setEnrollTarget={setEnrollTarget} enrolling={enrolling} enrollForm={enrollForm} submitEnroll={submitEnroll} classes={receivingClasses(enrollTarget)} />
+      <Modal title="Trang đăng ký tuyển sinh" open={publicPageOpen} onCancel={() => setPublicPageOpen(false)} footer={null}>
+        <Space direction="vertical" size="middle">
+          <div ref={qrContainer}>
+            <QRCode value={publicUrl} size={224} bgColor="#fff" />
+          </div>
+          <Typography.Text copyable style={{ overflowWrap: 'anywhere' }}>{publicUrl}</Typography.Text>
+          <Space wrap>
+            <Button type="primary" href={publicUrl} target="_blank" rel="noopener noreferrer">Mở trang đăng ký</Button>
+            <Button onClick={downloadQr}>Tải mã QR (PNG)</Button>
+          </Space>
+        </Space>
+      </Modal>
     </PageShell>
   );
 };
