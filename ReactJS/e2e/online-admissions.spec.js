@@ -16,7 +16,9 @@ test('staff can open the public form and download its QR code', async ({ page })
     page.waitForEvent('popup'),
     dialog.getByRole('link', { name: 'Mở trang đăng ký' }).click(),
   ]);
-  await expect(publicPage).toHaveURL(/\/admissions\/apply$/);
+  await expect(publicPage).toHaveURL(/\/admissions\/apply\?schoolCode=QA0$/);
+  await expect(publicPage.getByLabel('Mã trường', { exact: true })).toHaveValue('QA0');
+  await expect(publicPage.getByLabel('Mã trường', { exact: true })).not.toBeEditable();
   await expect(publicPage.getByRole('button', { name: 'Nộp hồ sơ' })).toBeVisible();
   await publicPage.close();
 
@@ -30,7 +32,7 @@ test('staff can open the public form and download its QR code', async ({ page })
 
 test('public applicant can submit and track an admission application', async ({ page }) => {
   await page.goto('/admissions/apply');
-  await page.getByLabel('Mã trường hoặc tên miền phụ').fill('QA0');
+  await page.getByLabel('Mã trường', { exact: true }).fill('QA0');
   await page.getByLabel('Họ tên học sinh').fill('E2E Applicant');
   await page.getByLabel('Ngày sinh').fill('2012-05-10');
   await page.getByLabel('Họ tên phụ huynh').fill('E2E Guardian');

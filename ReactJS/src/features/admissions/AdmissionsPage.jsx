@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Form, Input, Modal, QRCode, Select, Space, Table, Tag, Typography, message } from 'antd';
 import dayjs from 'dayjs';
-import { enrollAdmissionApi, getAdmissionsApi, getClassesApi, reviewAdmissionApi } from '../../services/api.service';
+import { enrollAdmissionApi, getAdmissionsApi, getClassesApi, getSchoolsApi, reviewAdmissionApi } from '../../services/api.service';
 import PageShell from '../../components/layout/PageShell';
 import AdmissionDialogs from './AdmissionDialogs';
 
@@ -31,8 +31,13 @@ const AdmissionsPage = () => {
   const [enrolling, setEnrolling] = useState(false);
   const [loading, setLoading] = useState(false);
   const [publicPageOpen, setPublicPageOpen] = useState(false);
+  const [schools, setSchools] = useState([]);
+  const [loadingSchools, setLoadingSchools] = useState(false);
+  const [schoolCode, setSchoolCode] = useState();
   const qrContainer = useRef(null);
-  const publicUrl = new URL('/admissions/apply', window.location.origin).href;
+  const publicUrl = schoolCode
+    ? new URL(`/admissions/apply?${new URLSearchParams({ schoolCode })}`, window.location.origin).href
+    : '';
   const [form] = Form.useForm();
   const [enrollForm] = Form.useForm();
 
@@ -48,6 +53,27 @@ const AdmissionsPage = () => {
   };
 
   useEffect(() => { load(); }, []);
+
+  const openPublicPage = async () => {
+    setSchools([]);
+    setSchoolCode(undefined);
+    setLoadingSchools(true);
+    setPublicPageOpen(true);
+    try {
+      const response = await getSchoolsApi({ status: 'ACTIVE' });
+      if (response?.EC !== 0) {
+        message.error(response?.EM || 'Không tải được danh sách trường');
+        return;
+      }
+      const availableSchools = (response.data || []).filter(school => school.code);
+      setSchools(availableSchools);
+      if (availableSchools.length === 1) setSchoolCode(availableSchools[0].code);
+    } catch {
+      message.error('Không tải được danh sách trường');
+    } finally {
+      setLoadingSchools(false);
+    }
+  };
 
   const openReview = (row, status) => {
     form.resetFields();
@@ -156,7 +182,7 @@ const AdmissionsPage = () => {
     <PageShell
       title="Tuyển sinh"
       description="Theo dõi hồ sơ, lọc theo trạng thái và xử lý kết quả tuyển sinh."
-      actions={<Button onClick={() => setPublicPageOpen(true)}>Trang đăng ký tuyển sinh</Button>}
+      actions={<Button onClick={openPublicPage}>Trang đăng ký tuyển sinh</Button>}
     >
       <Space style={{ marginBottom: 16 }} wrap>
         <Select
@@ -235,15 +261,29 @@ const AdmissionsPage = () => {
       />
       <AdmissionDialogs reviewTarget={reviewTarget} reviewModalTitle={reviewModalTitle} reviewStatus={reviewStatus} setReviewTarget={setReviewTarget} form={form} submitReview={submitReview} enrollTarget={enrollTarget} setEnrollTarget={setEnrollTarget} enrolling={enrolling} enrollForm={enrollForm} submitEnroll={submitEnroll} classes={receivingClasses(enrollTarget)} />
       <Modal title="Trang đăng ký tuyển sinh" open={publicPageOpen} onCancel={() => setPublicPageOpen(false)} footer={null}>
-        <Space direction="vertical" size="middle">
-          <div ref={qrContainer}>
-            <QRCode value={publicUrl} size={224} bgColor="#fff" />
-          </div>
-          <Typography.Text copyable style={{ overflowWrap: 'anywhere' }}>{publicUrl}</Typography.Text>
-          <Space wrap>
-            <Button type="primary" href={publicUrl} target="_blank" rel="noopener noreferrer">Mở trang đăng ký</Button>
-            <Button onClick={downloadQr}>Tải mã QR (PNG)</Button>
-          </Space>
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Select
+            aria-label="Trường tuyển sinh"
+            placeholder="Chọn trường để tạo liên kết và mã QR"
+            value={schoolCode}
+            onChange={setSchoolCode}
+            loading={loadingSchools}
+            disabled={loadingSchools}
+            options={schools.map(school => ({ value: school.code, label: `${school.name} (${school.code})` }))}
+            style={{ width: '100%' }}
+            showSearch
+            optionFilterProp="label"
+          />
+          {publicUrl && <>
+            <div ref={qrContainer}>
+              <QRCode value={publicUrl} size={224} bgColor="#fff" />
+            </div>
+            <Typography.Text copyable style={{ overflowWrap: 'anywhere' }}>{publicUrl}</Typography.Text>
+            <Space wrap>
+              <Button type="primary" href={publicUrl} target="_blank" rel="noopener noreferrer">Mở trang đăng ký</Button>
+              <Button onClick={downloadQr}>Tải mã QR (PNG)</Button>
+            </Space>
+          </>}
         </Space>
       </Modal>
     </PageShell>
