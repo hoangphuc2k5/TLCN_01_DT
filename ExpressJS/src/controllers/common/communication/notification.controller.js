@@ -57,6 +57,9 @@ const ensureDispatcher = () => {
 
 exports.deliver = asyncHandler(async (req, res) => success(res, responseDto.fromService(await delivery.deliver(req.user, requestDto.params(req).id, requestDto.body(req)?.channels)), 'Notification delivery requested'));
 exports.stream = (req, res) => {
+  if (process.env.VERCEL === '1') {
+    return res.set('Cache-Control', 'no-store').status(204).end();
+  }
   const userId = String(req.user._id);
   const existing = streamsByUser.get(userId);
   if (existing && existing.size >= MAX_STREAMS_PER_USER) {
