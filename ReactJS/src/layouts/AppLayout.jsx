@@ -33,6 +33,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import PageHeader from '../components/layout/PageHeader';
 import NotificationBell from '../components/NotificationBell';
+import useNotifications from '../components/useNotifications';
 import { getPageMetadata } from '../constants/page-metadata';
 import { logout } from '../store/auth.slice';
 import { ROLES, ROLE_LABELS } from '../constants/roles';
@@ -386,6 +387,7 @@ const AppLayout = () => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
 
+  const notifications = useNotifications(user);
   const navigationMenu = (
     <Menu className="app-dashboard-menu" theme="dark" mode="inline" selectedKeys={[selected]} openKeys={openMenuGroups} onOpenChange={setOpenMenuGroups} items={items} onClick={() => setMobileMenuOpen(false)} />
   );
@@ -457,7 +459,7 @@ const AppLayout = () => {
                 </div>
               </div>
               <div className="dashboard-header-actions">
-                <NotificationBell user={user} />
+                <NotificationBell user={user} notifications={notifications} />
                 <Dropdown menu={accountMenu} trigger={['click']} placement="bottomRight">
                   <button className="dashboard-account-button" type="button" title="Mở menu tài khoản">
                     <span className="dashboard-account-avatar"><img src={accountAvatar} alt="" /><span aria-hidden="true">{getInitials(user?.name)}</span></span>
@@ -477,7 +479,7 @@ const AppLayout = () => {
               {pageMetadata && !isDashboard && <PageHeader title={pageMetadata.title} />}
               <div className="app-route-content">
                 <Suspense fallback={<div role="status" aria-live="polite" style={{ padding: 24 }}>Đang tải...</div>}>
-                  <Outlet />
+                  <Outlet context={notifications} />
                 </Suspense>
               </div>
             </div>
