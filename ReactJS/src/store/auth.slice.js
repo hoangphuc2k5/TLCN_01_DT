@@ -12,6 +12,11 @@ const initialState = {
   error: '',
   challenge: null,
   phoneChallenge: null,
+  loginConfig: {
+    googleClientId: '',
+    allowPasswordLogin: true,
+    gmailOnly: true,
+  },
   appName: localStorage.getItem('app_name') || 'EduMoet',
 };
 
@@ -71,10 +76,9 @@ export const loginGoogleThunk = createAsyncThunk(
 
 export const fetchAppConfigThunk = createAsyncThunk('auth/fetchAppConfig', async () => {
   const res = await getAuthConfigApi();
-  if (res?.EC === 0 && res.data?.appName) {
-    return applyAppName(res.data.appName);
-  }
-  return applyAppName(localStorage.getItem('app_name') || 'EduMoet');
+  const config = res?.EC === 0 ? res.data : undefined;
+  const appName = applyAppName(config?.appName || localStorage.getItem('app_name') || 'EduMoet');
+  return { config, appName };
 });
 
 export const verifyMfaThunk = createAsyncThunk('auth/verifyMfa', async (data, { rejectWithValue }) => {
@@ -142,7 +146,8 @@ const authSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(fetchAppConfigThunk.fulfilled, (state, action) => {
-        state.appName = action.payload;
+        state.appName = action.payload.appName;
+        if (action.payload.config) state.loginConfig = action.payload.config;
       })
       .addCase(loginThunk.pending, (state) => {
         state.loading = true;
