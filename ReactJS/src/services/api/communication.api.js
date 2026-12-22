@@ -19,6 +19,7 @@ export const openNotificationStream = async (onMessage, { signal, onOpen } = {})
     signal,
     headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
   });
+  if (response.status === 204) return false;
   if (!response.ok || !response.body) {
     const err = new Error('Notification stream unavailable');
     err.status = response.status;
