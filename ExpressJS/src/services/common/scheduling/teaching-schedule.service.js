@@ -13,17 +13,50 @@ function createTeachingScheduleService(dependencies) {
     (!!roomKey(a.room) && roomKey(a.room) === roomKey(b.room));
   const absenceFor = (leaves, teacherId, date) => leaves.find(l => same(l.requesterId, teacherId) && dates.inRange(date, l.fromDate, l.toDate));
   
+  const idOf = value => String(value?._id || value);
+  const indexAbsences = (leaves) => {
+    const byTeacher = new Map();
+    for (const leave of leaves) {
+      const key = idOf(leave.requesterId);
+      const list = byTeacher.get(key) || [];
+      list.push(leave);
+      byTeacher.set(key, list);
+    }
+    return byTeacher;
+  };
+  const findAbsence = (byTeacher, teacherId, date) => {
+    const list = byTeacher.get(idOf(teacherId));
+    if (!list) return undefined;
+    return list.find(l => dates.inRange(date, l.fromDate, l.toDate));
+  };
+  const groupSlotsByDay = (slots) => {
+    const map = new Map();
+    for (const slot of slots) {
+      const list = map.get(slot.dayOfWeek) || [];
+      list.push(slot);
+      map.set(slot.dayOfWeek, list);
+    }
+    return map;
+  };
+
   // Projection contains schedule details only: never expose the reason or review note.
   const project = (tables, leaves, makeups, days) => {
     const rows = [];
+    const absByTeacher = indexAbsences(leaves);
+    const dayMeta = days.map(date => ({ date, weekday: dates.weekday(date) }));
     for (const table of tables) {
       if (!table.academicYearId?.startDate) continue;
-      for (const date of days) {
+      const effFrom = table.effectiveFrom ? dates.dateKey(table.effectiveFrom) : null;
+      const effTo = table.effectiveTo ? dates.dateKey(table.effectiveTo) : null;
+      const slotsByDay = groupSlotsByDay(table.slots);
+      for (const { date, weekday } of dayMeta) {
         if (!dates.inRange(date, table.academicYearId.startDate, table.academicYearId.endDate)) continue;
-        if (table.effectiveFrom && date < dates.dateKey(table.effectiveFrom)) continue;
-        if (table.effectiveTo && date > dates.dateKey(table.effectiveTo)) continue;
-        for (const slot of table.slots.filter(s => s.dayOfWeek === dates.weekday(date))) {
-          const absence = absenceFor(leaves, slot.teacherId, date);
+        if (effFrom && date < effFrom) continue;
+        if (effTo && date > effTo) continue;
+        const daySlots = slotsByDay.get(weekday);
+        if (!daySlots) continue;
+        for (const slot of daySlots) {
+          const absence = findAbsence(absByTeacher, slot.teacherId, date);
           rows.push({ ...slot, date, classId: table.classId, academicYearId: table.academicYearId,
             timetableId: table._id, key: `${table._id}:${date}:${slot.period}`,
             kind: absence ? 'CANCELLED' : 'REGULAR', absenceId: absence?._id });
@@ -117,22 +150,27 @@ function createTeachingScheduleService(dependencies) {
     const relevant = peers.filter(peer => peer.academicYearId &&
       peer.academicYearId.startDate <= year.endDate && peer.academicYearId.endDate >= year.startDate);
     const peerSlots = Map.groupBy(relevant.flatMap(peer =>
-      peer.slots.map(slot => ({ ...slot, classId: peer.classId }))),
+      peer.slots.map(slot => ({ ...slot, classId: peer.classId, _roomKey: roomKey(slot.room), _teacherKey: idOf(slot.teacherId) }))),
     slot => `${slot.dayOfWeek}:${slot.period}`);
     const makeups = await persistence.makeupsFind3({ schoolId: table.schoolId, ...approved, type: 'MAKEUP_CLASS',
       'makeup.date': { $gte: dates.dateKey(year.startDate), $lte: dates.dateKey(year.endDate) } }, session);
     const absences = await persistence.absencesFind3({ schoolId: table.schoolId, ...approved, type: 'TEACHER_ABSENCE',
       fromDate: { $lte: year.endDate }, toDate: { $gte: year.startDate } }, session);
+    const absByTeacher = indexAbsences(absences);
+    const makeupsBySlot = Map.groupBy(makeups, ({ makeup }) => `${dates.weekday(makeup.date)}:${makeup.period}`);
     return slot => {
       const current = { ...(slot.toObject?.() || slot), classId: table.classId };
+      const key = `${current.dayOfWeek}:${current.period}`;
       const room = roomKey(current.room);
-      for (const other of peerSlots.get(`${current.dayOfWeek}:${current.period}`) || []) {
-        if (same(current.classId, other.classId)) return 'Trùng lớp với thời khóa biểu khác';
-        if (same(current.teacherId, other.teacherId)) return 'Trùng lịch giáo viên';
-        if (room && room === roomKey(other.room)) return 'Trùng phòng học';
+      const teacher = idOf(current.teacherId);
+      const tableClass = idOf(current.classId);
+      for (const other of peerSlots.get(key) || []) {
+        if (tableClass === idOf(other.classId)) return 'Trùng lớp với thời khóa biểu khác';
+        if (teacher === other._teacherKey) return 'Trùng lịch giáo viên';
+        if (room && room === other._roomKey) return 'Trùng phòng học';
       }
-      if (makeups.some(({ makeup }) => current.dayOfWeek === dates.weekday(makeup.date) &&
-        current.period === makeup.period && !absenceFor(absences, current.teacherId, makeup.date) && overlaps(current, makeup))) {
+      const slotMakeups = makeupsBySlot.get(key) || [];
+      if (slotMakeups.some(({ makeup }) => !findAbsence(absByTeacher, current.teacherId, makeup.date) && overlaps(current, makeup))) {
         return 'TKB trùng lịch dạy bù đã duyệt';
       }
       return null;

@@ -12,7 +12,7 @@ import { enumLabel } from '../../utils/enum-labels';
 const statusColor = { DRAFT: 'default', SUBMITTED: 'processing', APPROVED: 'success', REJECTED: 'error' };
 
 export default function LessonPlansPage() {
-  const { user } = useSelector(state => state.auth);
+  const user = useSelector(state => state.auth.user);
   const [rows, setRows] = useState([]);
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
@@ -37,11 +37,10 @@ export default function LessonPlansPage() {
 
   useEffect(() => {
     (async () => {
-      const [classResult, subjectResult, yearResult] = await Promise.all([getClassesApi(), getSubjectsApi(), getAcademicYearsApi()]);
+      const [classResult, subjectResult, yearResult] = await Promise.all([getClassesApi(), getSubjectsApi(), getAcademicYearsApi(), load()]);
       setClasses(classResult?.data || []);
       setSubjects(subjectResult?.data || []);
       setYears(yearResult?.data || []);
-      await load();
     })();
   }, []);
 

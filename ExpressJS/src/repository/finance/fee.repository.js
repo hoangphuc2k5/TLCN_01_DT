@@ -28,7 +28,7 @@ class FeeRepository {
   }
 
   recipientsFind(arg1) {
-    return this.models["user"].find(arg1).select('_id role');
+    return this.models["user"].find(arg1).select('_id role schoolId parentOf').lean();
   }
 
   async runDebtRemindersInsertMany(arg1) {

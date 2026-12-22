@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Button,
   Form,
   Input,
-  Modal,  Space,
+  Modal,
+  Space,
   Table,
   Tabs,
   message,
@@ -27,9 +28,10 @@ import ImportExcelButton from '../../components/ImportExcelButton';
 import { ROLE_LABELS, canManageLevel } from '../../constants/roles';
 import { can } from '../../utils/permissions';
 import UserDialogs from './UserDialogs';
-import RolesPage from '../roles/RolesPage';
-import SchoolTransfers from './SchoolTransfers';
 import { enumLabel } from '../../utils/enum-labels';
+
+const RolesPage = lazy(() => import('../roles/RolesPage'));
+const SchoolTransfers = lazy(() => import('./SchoolTransfers'));
 
 const USER_STATUSES = ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'PENDING'];
 
@@ -295,8 +297,8 @@ const UsersPage = () => {
       })}
       items={[
         { key: 'users', label: 'Người dùng', children: usersTab },
-        ...(['SUPER_ADMIN', 'CLUSTER_ADMIN', 'SCHOOL_ADMIN'].includes(me?.role) ? [{ key: 'school-transfers', label: 'Chuyển trường', children: <SchoolTransfers /> }] : []),
-        ...(canManageRoles ? [{ key: 'roles', label: 'Vai trò', children: <RolesPage /> }] : []),
+        ...(['SUPER_ADMIN', 'CLUSTER_ADMIN', 'SCHOOL_ADMIN'].includes(me?.role) ? [{ key: 'school-transfers', label: 'Chuyển trường', children: <Suspense fallback={null}><SchoolTransfers /></Suspense> }] : []),
+        ...(canManageRoles ? [{ key: 'roles', label: 'Vai trò', children: <Suspense fallback={null}><RolesPage /></Suspense> }] : []),
       ]}
     />
   );

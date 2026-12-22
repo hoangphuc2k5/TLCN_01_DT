@@ -1,7 +1,9 @@
-const XLSX = require('xlsx');
+let _XLSX = null;
+const getXLSX = () => (_XLSX ||= require('xlsx'));
 const ApiError = require('../../../../utils/common/http/api-error.util');
 const { ROLES } = require('../../../../config/constants/roles.config');
 const { GRADE_TYPES, ATTENDANCE_STATUS } = require('../../../../config/constants/status.config');
+const MAX_IMPORT_ROWS = Number(process.env.IMPORT_MAX_ROWS || 5000);
 
 class ImportContext {
   constructor(dependencies) {
@@ -140,12 +142,26 @@ class ImportContext {
       },
     };
 
+    const lowerKeyCache = new WeakMap();
+    const getLowerKeys = (row) => {
+      let map = lowerKeyCache.get(row);
+      if (!map) {
+        map = {};
+        for (const k of Object.keys(row)) {
+          const lk = k.toLowerCase();
+          if (!(lk in map)) map[lk] = k;
+        }
+        lowerKeyCache.set(row, map);
+      }
+      return map;
+    };
+
     const pick = (row, ...keys) => {
       for (const key of keys) {
         if (row[key] !== undefined && row[key] !== null && String(row[key]).trim() !== '') {
           return row[key];
         }
-        const found = Object.keys(row).find((k) => k.toLowerCase() === String(key).toLowerCase());
+        const found = getLowerKeys(row)[String(key).toLowerCase()];
         if (found && row[found] !== undefined && String(row[found]).trim() !== '') {
           return row[found];
         }
@@ -155,16 +171,28 @@ class ImportContext {
 
     const parseWorkbook = (buffer) => {
       if (!buffer?.length) throw new ApiError(400, 'File Excel trống');
-      const wb = XLSX.read(buffer, { type: 'buffer', cellDates: true });
+      const XLSX = getXLSX();
+      const wb = XLSX.read(buffer, { type: 'buffer', cellDates: true, sheetRows: MAX_IMPORT_ROWS + 2 });
       const sheet = wb.Sheets[wb.SheetNames[0]];
+      if (!sheet) throw new ApiError(400, 'Không có dòng dữ liệu trong file');
+      if (sheet['!ref']) {
+        const range = XLSX.utils.decode_range(sheet['!ref']);
+        if (range.e.r - range.s.r > MAX_IMPORT_ROWS) {
+          throw new ApiError(413, `File vượt quá giới hạn ${MAX_IMPORT_ROWS} dòng dữ liệu`);
+        }
+      }
       const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
       if (!rows.length) throw new ApiError(400, 'Không có dòng dữ liệu trong file');
+      if (rows.length > MAX_IMPORT_ROWS) {
+        throw new ApiError(413, `File vượt quá giới hạn ${MAX_IMPORT_ROWS} dòng dữ liệu`);
+      }
       return rows;
     };
 
     const buildTemplateBuffer = (type) => {
       const tpl = TEMPLATES[type];
       if (!tpl) throw new ApiError(400, 'Loại mẫu không hợp lệ');
+      const XLSX = getXLSX();
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.json_to_sheet(tpl.rows);
       XLSX.utils.book_append_sheet(wb, ws, tpl.sheet);
@@ -180,32 +208,56 @@ class ImportContext {
       }
     };
 
-    const findClassByName = async (schoolId, className) => {
-      if (!className) return null;
-      return persistence.findClassByNameFindOne({ schoolId, name: String(className).trim() });
+    const findClassByName = async (schoolId, className, cache = null) => {
+      const name = String(className || '').trim();
+      if (!name) return null;
+      if (cache) {
+        const key = `${schoolId}|${name}`;
+        if (cache.has(key)) return cache.get(key);
+        const doc = await persistence.findClassByNameFindOne({ schoolId, name });
+        cache.set(key, doc || null);
+        return doc;
+      }
+      return persistence.findClassByNameFindOne({ schoolId, name });
     };
 
-    const findStudentByCode = async (schoolId, code) => {
-      if (!code) return null;
+    const findStudentByCode = async (schoolId, code, cache = null) => {
+      const trimmed = String(code || '').trim();
+      if (!trimmed) return null;
+      if (cache) {
+        const key = `${schoolId}|${trimmed}`;
+        if (cache.has(key)) return cache.get(key);
+        const doc = await persistence.findStudentByCodeFindOne({
+          schoolId,
+          code: trimmed,
+          role: ROLES.STUDENT,
+        });
+        cache.set(key, doc || null);
+        return doc;
+      }
       return persistence.findStudentByCodeFindOne({
         schoolId,
-        code: String(code).trim(),
+        code: trimmed,
         role: ROLES.STUDENT,
       });
     };
 
-    const findYearByName = async (schoolId, name) => {
-      if (name) {
-        const byName = await persistence.byNameFindOne({ schoolId, name: String(name).trim() });
-        if (byName) return byName;
+    const findYearByName = async (schoolId, name, cache = null) => {
+      const trimmed = String(name || '').trim();
+      const key = `${schoolId}|${trimmed}`;
+      if (cache && cache.has(key)) return cache.get(key);
+      let doc = null;
+      if (trimmed) {
+        doc = await persistence.byNameFindOne({ schoolId, name: trimmed });
       }
-      const current = await persistence.currentFindOne({ schoolId, isCurrent: true });
-      if (current) return current;
-      return persistence.findYearByNameFindOne({ schoolId }, { createdAt: -1 });
+      if (!doc) doc = await persistence.currentFindOne({ schoolId, isCurrent: true });
+      if (!doc) doc = await persistence.findYearByNameFindOne({ schoolId }, { createdAt: -1 });
+      if (cache) cache.set(key, doc || null);
+      return doc;
     };
 
     Object.assign(this, {
-      persistence, XLSX, ApiError, userService, gradeService, feeService,
+      persistence, get XLSX() { return getXLSX(); }, ApiError, userService, gradeService, feeService,
       attendanceService, examService, ROLES, GRADE_TYPES, ATTENDANCE_STATUS,
       TEMPLATES, pick, parseWorkbook, buildTemplateBuffer, requireSchoolActor,
       findClassByName, findStudentByCode, findYearByName,

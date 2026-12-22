@@ -15,7 +15,7 @@ import { can } from '../../utils/permissions';
 import { enumLabel } from '../../utils/enum-labels';
 
 const LibraryPage = () => {
-  const { user } = useSelector((s) => s.auth);
+  const user = useSelector((s) => s.auth.user);
   const canManage = can(user, 'library', 'create');
   const [books, setBooks] = useState([]);
   const [loans, setLoans] = useState([]);
@@ -32,13 +32,15 @@ const LibraryPage = () => {
   }, []);
 
   useEffect(() => {
-    (async () => {
-      if (canManage) {
-        const u = await getUserDirectoryApi({ role: ROLES.STUDENT });
-        if (u?.EC === 0) setStudents(u.data || []);
-      }
-      load();
-    })();
+    const tasks = [load()];
+    if (canManage) {
+      tasks.push(
+        getUserDirectoryApi({ role: ROLES.STUDENT }).then(u => {
+          if (u?.EC === 0) setStudents(u.data || []);
+        }).catch(() => {})
+      );
+    }
+    void Promise.all(tasks);
   }, [canManage, load]);
 
   return (

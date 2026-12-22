@@ -36,8 +36,10 @@ function createAppointmentService(dependencies) {
     const teacherId = objectId(data.teacherId, 'teacherId');
     const ids = await personalStudentIds(actor);
     if (!ids.some(id => String(id) === String(studentId))) throw new ApiError(403, 'Học sinh không thuộc tài khoản phụ huynh');
-    const student = await persistence.studentFindOne({ _id: studentId, schoolId: actor.schoolId, role: ROLES.STUDENT });
-    const teacher = await persistence.teacherFindOne({ _id: teacherId, schoolId: actor.schoolId, role: { $in: TEACHERS } });
+    const [student, teacher] = await Promise.all([
+      persistence.studentFindOne({ _id: studentId, schoolId: actor.schoolId, role: ROLES.STUDENT }),
+      persistence.teacherFindOne({ _id: teacherId, schoolId: actor.schoolId, role: { $in: TEACHERS } }),
+    ]);
     if (!student || !teacher) throw new ApiError(404, 'Không tìm thấy học sinh hoặc giáo viên trong trường');
     const start = new Date(data.scheduledAt);
     if (Number.isNaN(start.getTime()) || start <= new Date()) throw new ApiError(400, 'Thời gian hẹn phải ở tương lai');
@@ -45,7 +47,7 @@ function createAppointmentService(dependencies) {
     if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 120) throw new ApiError(400, 'Thời lượng phải từ 15 đến 120 phút');
     const end = new Date(start.getTime() + durationMinutes * 60000);
     const overlapStart = new Date(start.getTime() - 120 * 60000);
-    const busy = await persistence.busyFind({ teacherId, status: activeStatuses, scheduledAt: { $gte: overlapStart, $lt: end } });
+    const busy = await persistence.busyFind({ schoolId: student.schoolId, teacherId, status: activeStatuses, scheduledAt: { $gte: overlapStart, $lt: end } });
     if (busy.some(row => new Date(row.scheduledAt).getTime() < end.getTime() && new Date(row.scheduledAt).getTime() + Number(row.durationMinutes) * 60000 > start.getTime())) {
       throw new ApiError(409, 'Giáo viên đã có lịch trong khoảng thời gian này');
     }

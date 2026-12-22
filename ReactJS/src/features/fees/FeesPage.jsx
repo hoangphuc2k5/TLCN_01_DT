@@ -22,7 +22,7 @@ import VnpaySchoolSettings from './VnpaySchoolSettings';
 const money = value => Number(value || 0).toLocaleString('vi-VN');
 
 const FeesPage = () => {
-  const { user } = useSelector((s) => s.auth);
+  const user = useSelector((s) => s.auth.user);
   const canManage = can(user, 'fees', 'create');
   const canOnline = can(user, 'online_payments', 'create');
   const canRemind = can(user, 'fees', 'execute');
@@ -45,19 +45,21 @@ const FeesPage = () => {
   }, []);
 
   useEffect(() => {
-    (async () => {
-      if (canManage) {
-        const [u, y, c] = await Promise.all([
+    const tasks = [load()];
+    if (canManage) {
+      tasks.push(
+        Promise.all([
           getUserDirectoryApi({ role: ROLES.STUDENT }),
           getAcademicYearsApi(),
           getClassesApi(),
-        ]);
-        if (u?.EC === 0) setStudents(u.data || []);
-        if (y?.EC === 0) setYears(y.data || []);
-        if (c?.EC === 0) setClasses(c.data || []);
-      }
-      load();
-    })();
+        ]).then(([u, y, c]) => {
+          if (u?.EC === 0) setStudents(u.data || []);
+          if (y?.EC === 0) setYears(y.data || []);
+          if (c?.EC === 0) setClasses(c.data || []);
+        }).catch(() => {})
+      );
+    }
+    void Promise.all(tasks);
   }, [canManage, load]);
 
   return (

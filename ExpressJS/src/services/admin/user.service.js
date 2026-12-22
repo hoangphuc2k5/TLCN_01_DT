@@ -1,6 +1,7 @@
 function createUserService(dependencies) {
   const persistence = dependencies.persistence;
   const ApiError = require("../../utils/common/http/api-error.util");
+  const { safeSearchRegex } = require("../../utils/common/http/regex.util");
   const { hash: hashPassword } = dependencies.services["password-policy"];
   const { isGmailAddress } = require("../../utils/common/communication/gmail.util");
   const { toSafeObject } = require("../../utils/common/identity/user-sanitizer.util");
@@ -32,9 +33,19 @@ function createUserService(dependencies) {
     if (!visibleRole(target, role)) throw new ApiError(403, 'Vai trò không thuộc phạm vi tài khoản');
     if (target.classId) await reference(Class, target.classId, target.schoolId);
     if (!Array.isArray(target.parentOf || [])) throw new ApiError(400, 'parentOf phải là danh sách');
-    for (const studentId of target.parentOf || []) {
+    if (target.parentOf?.length) {
       if (target.role !== ROLES.PARENT) throw new ApiError(400, 'Chỉ phụ huynh được liên kết con');
-      await reference(User, studentId, target.schoolId, { role: ROLES.STUDENT });
+      const uniqueIds = [...new Set(target.parentOf.map(id => String(objectId(id, 'studentId'))))];
+      const validCount = await persistence.countValidStudents({
+        _id: { $in: uniqueIds },
+        schoolId: target.schoolId,
+        role: ROLES.STUDENT,
+      });
+      if (validCount !== uniqueIds.length) {
+        for (const studentId of target.parentOf) {
+          await reference(User, studentId, target.schoolId, { role: ROLES.STUDENT });
+        }
+      }
     }
   };
   
@@ -83,11 +94,14 @@ function createUserService(dependencies) {
     if (query.role) filter.role = query.role;
     if (query.schoolId && actor.role === ROLES.SUPER_ADMIN) filter.schoolId = query.schoolId;
     if (query.q) {
-      filter.$or = [
-        { name: new RegExp(query.q, 'i') },
-        { email: new RegExp(query.q, 'i') },
-        { code: new RegExp(query.q, 'i') },
-      ];
+      const pattern = safeSearchRegex(query.q);
+      if (pattern) {
+        filter.$or = [
+          { name: pattern },
+          { email: pattern },
+          { code: pattern },
+        ];
+      }
     }
   
     // Quản lý user: cấp thấp hơn; admin peer (Super/Cluster/School) thêm cùng cấp
@@ -106,10 +120,13 @@ function createUserService(dependencies) {
       }
     }
   
+    const maxLimit = query.scope === 'directory' ? 500 : query.role === ROLES.STUDENT ? 1000 : 200;
+    const requestedLimit = Number.parseInt(query.limit, 10);
+    const limit = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, maxLimit) : 100;
     const users = await persistence.usersFind(filter, {
       select: query.scope === 'directory' ? 'name email code role schoolId classId status' : '-password',
       populate: [{ path: 'schoolId', select: 'name code' }, { path: 'classId', select: 'name gradeLevel' }],
-      limit: Number(query.limit) || 100,
+      limit,
     });
   
     await roleCache.ensureLoaded();

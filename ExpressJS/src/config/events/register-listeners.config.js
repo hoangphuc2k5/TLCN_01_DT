@@ -6,6 +6,10 @@ const { ROLES } = require("../constants/roles.config");
 const { ATTENDANCE_STATUS } = require("../constants/status.config");
 
 const registerEventListeners = () => {
+  if (eventBus.listenerCount('attendance.recorded') > 0 && eventBus.listenerCount('announcement.created') > 0 && eventBus.listenerCount('leave.reviewed') > 0) {
+    return;
+  }
+
   eventBus.on('attendance.recorded', async ({ schoolId, classId, records, date }) => {
     try {
       const absent = (records || []).filter(
@@ -13,28 +17,50 @@ const registerEventListeners = () => {
           r.status === ATTENDANCE_STATUS.ABSENT_UNEXCUSED ||
           r.status === ATTENDANCE_STATUS.LATE
       );
-      for (const item of absent) {
-        const parents = await systemRepository.findUsers({
+      if (!absent.length) return;
+      const studentIds = [...new Set(absent.map((item) => String(item.studentId)))];
+      const [parents, students] = await Promise.all([
+        systemRepository.findUsers({
           role: ROLES.PARENT,
-          parentOf: item.studentId,
+          parentOf: { $in: studentIds },
           schoolId,
-        });
-        const student = await systemRepository.findUserById(item.studentId, 'name');
-        const title = 'Cảnh báo chuyên cần';
-        const message = `${student?.name || 'Học sinh'} bị ghi nhận ${item.status} ngày ${new Date(date).toLocaleDateString('vi-VN')}`;
-        await Promise.all(
-          parents.map(async (parent) => {
-            await systemRepository.createNotification({
-              userId: parent._id,
-              schoolId,
-              title,
-              message,
-              type: 'ATTENDANCE',
-              emailState: 'PENDING',
-              meta: { classId, studentId: item.studentId, status: item.status },
-            });
-          })
-        );
+        }).select('_id parentOf').lean(),
+        systemRepository.findUsers({
+          _id: { $in: studentIds },
+          schoolId,
+        }).select('name').lean(),
+      ]);
+      if (!parents.length) return;
+      const studentNameById = new Map(students.map((s) => [String(s._id), s.name]));
+      const parentsByStudent = new Map();
+      for (const parent of parents) {
+        for (const childId of parent.parentOf || []) {
+          const key = String(childId);
+          const list = parentsByStudent.get(key) || [];
+          list.push(parent._id);
+          parentsByStudent.set(key, list);
+        }
+      }
+      const dateText = new Date(date).toLocaleDateString('vi-VN');
+      const notifications = [];
+      for (const item of absent) {
+        const parentIds = parentsByStudent.get(String(item.studentId));
+        if (!parentIds?.length) continue;
+        const message = `${studentNameById.get(String(item.studentId)) || 'Học sinh'} bị ghi nhận ${item.status} ngày ${dateText}`;
+        for (const parentId of parentIds) {
+          notifications.push({
+            userId: parentId,
+            schoolId,
+            title: 'Cảnh báo chuyên cần',
+            message,
+            type: 'ATTENDANCE',
+            emailState: 'PENDING',
+            meta: { classId, studentId: item.studentId, status: item.status },
+          });
+        }
+      }
+      if (notifications.length) {
+        await systemRepository.insertNotifications(notifications);
       }
     } catch (err) {
       logger.error('[eventBus] attendance.recorded', err.message);

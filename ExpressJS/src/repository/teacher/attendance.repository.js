@@ -6,7 +6,7 @@ class AttendanceRepository {
     this.database = database;
   }
 
-  documentsFind(arg1, arg2) {
+  documentsFind(arg1, arg2 = {}) {
     return this.shared.attendanceRepo.find(arg1, arg2);
   }
 
@@ -20,6 +20,10 @@ class AttendanceRepository {
 
   recordAttendanceCreate(arg1) {
     return this.shared.attendanceRepo.create(arg1);
+  }
+
+  countValidStudents(filter) {
+    return this.models["user"].countDocuments(filter);
   }
 }
 

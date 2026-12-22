@@ -18,6 +18,8 @@ const schema = new mongoose.Schema({
 }, { timestamps: true });
 
 schema.index({ schoolId: 1, studentId: 1, academicYearId: 1, awardedAt: -1 });
+schema.index({ schoolId: 1, studentId: 1, status: 1, awardedAt: -1 });
+schema.index({ schoolId: 1, awardedAt: -1 });
 schema.index({ schoolId: 1, status: 1, type: 1 });
 
 module.exports = mongoose.model('RewardDisciplineRecord', schema);

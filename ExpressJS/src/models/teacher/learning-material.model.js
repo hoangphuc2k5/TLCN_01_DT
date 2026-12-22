@@ -18,5 +18,8 @@ const learningMaterialSchema = new mongoose.Schema(
 );
 
 learningMaterialSchema.index({ schoolId: 1, subjectId: 1 });
+learningMaterialSchema.index({ schoolId: 1, fileAssetId: 1 }, { partialFilterExpression: { fileAssetId: { $type: 'objectId' } } });
+learningMaterialSchema.index({ schoolId: 1, createdAt: -1 });
+learningMaterialSchema.index({ schoolId: 1, classId: 1, isShared: 1, createdAt: -1 });
 
 module.exports = mongoose.model('LearningMaterial', learningMaterialSchema);

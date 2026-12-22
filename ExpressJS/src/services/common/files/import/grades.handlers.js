@@ -7,6 +7,10 @@ class ImportGradeHandlers {
       const rows = parseWorkbook(buffer);
       const groups = new Map();
       const result = { success: 0, failed: 0, errors: [] };
+      const studentCache = new Map();
+      const classCache = new Map();
+      const subjectCache = new Map();
+      const yearCache = new Map();
 
       for (let i = 0; i < rows.length; i += 1) {
         const row = rows[i];
@@ -30,15 +34,20 @@ class ImportGradeHandlers {
             throw new Error(`Loại điểm không hợp lệ: ${type}`);
           }
 
-          const student = await findStudentByCode(actor.schoolId, studentCode);
+          const student = await findStudentByCode(actor.schoolId, studentCode, studentCache);
           if (!student) throw new Error(`Không tìm thấy HS mã ${studentCode}`);
-          const cls = await findClassByName(actor.schoolId, className);
+          const cls = await findClassByName(actor.schoolId, className, classCache);
           if (!cls) throw new Error(`Không tìm thấy lớp ${className}`);
-          const subject =
-            (await persistence.subjectFindOne({ schoolId: actor.schoolId, code: subjectCode })) ||
-            (await persistence.subjectFindOne2({ schoolId: actor.schoolId, name: subjectCode }));
+          let subject = subjectCache.get(subjectCode);
+          if (subject === undefined) {
+            subject =
+              (await persistence.subjectFindOne({ schoolId: actor.schoolId, code: subjectCode })) ||
+              (await persistence.subjectFindOne2({ schoolId: actor.schoolId, name: subjectCode })) ||
+              null;
+            subjectCache.set(subjectCode, subject);
+          }
           if (!subject) throw new Error(`Không tìm thấy môn ${subjectCode}`);
-          const year = await findYearByName(actor.schoolId, yearName);
+          const year = await findYearByName(actor.schoolId, yearName, yearCache);
           if (!year) throw new Error('Không tìm thấy năm học');
 
           const key = `${student._id}|${cls._id}|${subject._id}|${year._id}|${semester}`;

@@ -25,5 +25,9 @@ const supportTicketSchema = new mongoose.Schema(
 );
 
 supportTicketSchema.index({ status: 1, createdAt: -1 });
+supportTicketSchema.index({ schoolId: 1, status: 1, createdAt: -1 });
+supportTicketSchema.index({ schoolId: 1, createdAt: -1 });
+supportTicketSchema.index({ clusterId: 1, status: 1, createdAt: -1 });
+supportTicketSchema.index({ clusterId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('SupportTicket', supportTicketSchema);

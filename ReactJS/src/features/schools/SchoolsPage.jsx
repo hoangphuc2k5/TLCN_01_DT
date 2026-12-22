@@ -11,7 +11,7 @@ import {
 import { ROLES } from '../../constants/roles';
 
 const SchoolsPage = () => {
-  const { user } = useSelector((s) => s.auth);
+  const user = useSelector((s) => s.auth.user);
   const [rows, setRows] = useState([]);
   const [clusters, setClusters] = useState([]);
   const [open, setOpen] = useState(false);
@@ -22,13 +22,12 @@ const SchoolsPage = () => {
   const canDelete = user?.role === ROLES.SUPER_ADMIN;
 
   const load = useCallback(async () => {
-    const res = await getSchoolsApi();
+    const tasks = [getSchoolsApi()];
+    if (user?.role === ROLES.SUPER_ADMIN) tasks.push(getClustersApi());
+    const [res, c] = await Promise.all(tasks);
     if (res?.EC === 0) setRows(res.data || []);
     else message.error(res?.EM);
-    if (user?.role === ROLES.SUPER_ADMIN) {
-      const c = await getClustersApi();
-      if (c?.EC === 0) setClusters(c.data || []);
-    }
+    if (c?.EC === 0) setClusters(c.data || []);
   }, [user?.role]);
 
   useEffect(() => {

@@ -19,6 +19,8 @@ const initialState = {
     gmailOnly: true,
   },
   appName: localStorage.getItem('app_name') || 'EduMoet',
+  authConfig: null,
+  authConfigLoaded: false,
 };
 
 const applyLoginSuccess = (state, action) => {
@@ -160,7 +162,11 @@ const authSlice = createSlice({
       .addCase(fetchAppConfigThunk.fulfilled, (state, action) => {
         state.appName = action.payload.appName;
         state.appConfigStatus = action.payload.config ? 'loaded' : 'idle';
-        if (action.payload.config) state.loginConfig = action.payload.config;
+        if (action.payload.config) {
+          state.loginConfig = action.payload.config;
+          state.authConfig = action.payload.config;
+          state.authConfigLoaded = true;
+        }
       })
       .addCase(loginThunk.pending, (state) => {
         state.loading = true;

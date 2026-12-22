@@ -116,8 +116,19 @@ jobs:
       - name: Install backend fixture dependencies
         working-directory: ExpressJS
         run: npm ci
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('ReactJS/package-lock.json') }}
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install-deps chromium
+          fi
       - name: Build production frontend for E2E
         run: npm run build
       - name: Run E2E suite with MongoDB fixture
@@ -237,8 +248,7 @@ jobs:
           fi
           for image in api web; do
             target="ghcr.io/$repository-$image"
-            docker pull "$target:sha-$GITHUB_SHA"
-            docker tag "$target:sha-$GITHUB_SHA" "$target:latest"
+            docker tag "local/$image:$GITHUB_SHA" "$target:latest"
             docker push "$target:latest"
           done
       - name: Logout of GHCR

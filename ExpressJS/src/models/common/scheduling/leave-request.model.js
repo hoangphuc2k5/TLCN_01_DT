@@ -37,8 +37,10 @@ const leaveRequestSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-leaveRequestSchema.index({ schoolId: 1, status: 1 });
+leaveRequestSchema.index({ schoolId: 1, status: 1, createdAt: -1 });
+leaveRequestSchema.index({ schoolId: 1, createdAt: -1 });
+leaveRequestSchema.index({ schoolId: 1, requesterId: 1, createdAt: -1 });
 leaveRequestSchema.index({ schoolId: 1, type: 1, status: 1, fromDate: 1, toDate: 1 });
-leaveRequestSchema.index({ schoolId: 1, 'makeup.date': 1, status: 1 });
+leaveRequestSchema.index({ schoolId: 1, type: 1, status: 1, 'makeup.date': 1 });
 
 module.exports = mongoose.model('LeaveRequest', leaveRequestSchema);

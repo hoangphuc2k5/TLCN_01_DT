@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Form, Space, Typography, message } from 'antd';
 import { useSelector } from 'react-redux';
 import {
@@ -19,7 +19,6 @@ import ImportExcelButton from '../../components/ImportExcelButton';
 import PageShell from '../../components/layout/PageShell';
 import { createExamApi } from '../../services/api/learning.api';
 import ExamAttemptModal from './ExamAttemptModal';
-import ExamBuilderModal from './ExamBuilderModal';
 import ExamAttemptsTable from './ExamAttemptsTable';
 import ExamListTable from './ExamListTable';
 import EssayGradingModal from './EssayGradingModal';
@@ -27,9 +26,13 @@ import useExamQuestionDrafts from './useExamQuestionDrafts';
 import { buildAttemptAnswers } from './exam-question.utils';
 import './exams.css';
 
+const ExamBuilderModal = lazy(() => import('./ExamBuilderModal'));
+const scoreTenFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
+
 const ExamsPage = () => {
-  const { user } = useSelector((s) => s.auth);
+  const user = useSelector((s) => s.auth.user);
   const canManage = can(user, 'exams', 'create');
+  const canPublish = can(user, 'exams', 'update');
   const isStudent = user?.role === ROLES.STUDENT && can(user, 'exams', 'execute');
 
   const [exams, setExams] = useState([]);
@@ -42,7 +45,6 @@ const ExamsPage = () => {
   const [taking, setTaking] = useState(null);
   const [attemptId, setAttemptId] = useState(null);
   const [deadlineAt, setDeadlineAt] = useState(null);
-  const [remainingSeconds, setRemainingSeconds] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [answers, setAnswers] = useState({});
   const [gradingAttempt, setGradingAttempt] = useState(null);
@@ -120,7 +122,7 @@ const ExamsPage = () => {
     }
   };
 
-  const publishExam = async exam => {
+  const publishExam = useCallback(async exam => {
     try {
       const response = await updateExamApi(exam._id, { status: 'PUBLISHED' });
       if (response?.EC === 0) {
@@ -130,9 +132,9 @@ const ExamsPage = () => {
     } catch {
       message.error('Không mở được đề thi');
     }
-  };
+  }, [load]);
 
-  const startExam = async (examId) => {
+  const startExam = useCallback(async (examId) => {
     const start = await startAttemptApi(examId);
     if (start?.EC !== 0) return message.error(start?.EM);
     setAttemptId(start.data._id);
@@ -140,8 +142,9 @@ const ExamsPage = () => {
     const detail = await getExamApi(examId);
     if (detail?.EC === 0) {
       const order = (start.data.questionOrder || []).map(String);
+      const orderIndex = new Map(order.map((id, idx) => [id, idx]));
       const questionsSorted = order.length
-        ? [...(detail.data.questions || [])].sort((a, b) => order.indexOf(String(a._id)) - order.indexOf(String(b._id)))
+        ? [...(detail.data.questions || [])].sort((a, b) => (orderIndex.get(String(a._id)) ?? -1) - (orderIndex.get(String(b._id)) ?? -1))
         : detail.data.questions;
       setTaking({ ...detail.data, questions: questionsSorted });
       setAnswers(
@@ -153,7 +156,7 @@ const ExamsPage = () => {
         )
       );
     }
-  };
+  }, []);
 
   const submit = async () => {
     if (submitting || !attemptId || !taking) return;
@@ -166,29 +169,18 @@ const ExamsPage = () => {
           ? 'Đã nộp bài — bài tự luận đang chờ giáo viên chấm'
           : res.data.score == null
             ? 'Nộp bài thành công — điểm chưa công bố'
-            : `Nộp bài thành công — ${res.data.score}/${res.data.maxScore}${res.data.scoreOutOfTen != null ? ` (${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(res.data.scoreOutOfTen)}/10)` : ''}`
+            : `Nộp bài thành công — ${res.data.score}/${res.data.maxScore}${res.data.scoreOutOfTen != null ? ` (${scoreTenFormatter.format(res.data.scoreOutOfTen)}/10)` : ''}`
       );
       setTaking(null);
       setAttemptId(null);
       setDeadlineAt(null);
-      setRemainingSeconds(null);
       load();
     } else message.error(res?.EM);
     setSubmitting(false);
   };
 
   submitRef.current = submit;
-  useEffect(() => {
-    if (!taking || !deadlineAt) return undefined;
-    const tick = () => {
-      const seconds = Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000));
-      setRemainingSeconds(seconds);
-      if (seconds === 0) submitRef.current?.();
-    };
-    tick();
-    const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
-  }, [taking, deadlineAt]);
+  const handleExpire = useCallback(() => submitRef.current?.(), []);
 
   useEffect(() => {
     if (!taking || !attemptId || !Object.keys(answers).length) return undefined;
@@ -202,21 +194,14 @@ const ExamsPage = () => {
     return () => window.clearTimeout(timer);
   }, [answers, attemptId, taking]);
 
-  const formatRemaining = (seconds) => {
-    if (seconds == null) return '--:--';
-    const minutes = Math.floor(seconds / 60);
-    const remainder = seconds % 60;
-    return `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
-  };
-
-  const openEssayGrading = async attempt => {
+  const openEssayGrading = useCallback(async attempt => {
     const examId = attempt.examId?._id || attempt.examId;
     const response = await getExamApi(examId);
     if (response?.EC !== 0) return message.error(response?.EM || 'Không tải được đề thi');
     setGradingAttempt(attempt);
     setGradingExam(response.data);
     setEssayGrades(Object.fromEntries((attempt.answers || []).map(answer => [String(answer.questionId), answer.pointsAwarded || 0])));
-  };
+  }, []);
 
   const saveEssayGrades = async () => {
     if (!gradingAttempt || !gradingExam || gradingBusy) return;
@@ -251,7 +236,7 @@ const ExamsPage = () => {
           exams={exams}
           loading={loading}
           isStudent={isStudent}
-          canPublish={can(user, 'exams', 'update')}
+          canPublish={canPublish}
           onStartExam={startExam}
           onPublishExam={publishExam}
         />
@@ -262,14 +247,29 @@ const ExamsPage = () => {
         <ExamAttemptsTable
           attempts={attempts}
           loading={loading}
-          canGrade={can(user, 'exams', 'update')}
+          canGrade={canPublish}
           onGradeAttempt={openEssayGrading}
         />
       </section>
 
-      <ExamAttemptModal taking={taking} setTaking={setTaking} setAttemptId={setAttemptId} setDeadlineAt={setDeadlineAt} submit={submit} submitting={submitting} remainingSeconds={remainingSeconds} formatRemaining={formatRemaining} answers={answers} setAnswers={setAnswers} />
+      <ExamAttemptModal
+        taking={taking}
+        setTaking={setTaking}
+        setAttemptId={setAttemptId}
+        setDeadlineAt={setDeadlineAt}
+        deadlineAt={deadlineAt}
+        submit={submit}
+        submitting={submitting}
+        onExpire={handleExpire}
+        answers={answers}
+        setAnswers={setAnswers}
+      />
       <EssayGradingModal open={Boolean(gradingAttempt)} attempt={gradingAttempt} exam={gradingExam} grades={essayGrades} setGrades={setEssayGrades} saving={gradingBusy} onCancel={() => { setGradingAttempt(null); setGradingExam(null); }} onSubmit={saveEssayGrades} />
-      <ExamBuilderModal open={open} setOpen={setOpen} form={form} draft={draft} classes={classes} subjects={subjects} onSubmit={createExam} saving={savingExam} />
+      {canManage && open && (
+        <Suspense fallback={null}>
+          <ExamBuilderModal open={open} setOpen={setOpen} form={form} draft={draft} classes={classes} subjects={subjects} onSubmit={createExam} saving={savingExam} />
+        </Suspense>
+      )}
     </PageShell>
   );
 };

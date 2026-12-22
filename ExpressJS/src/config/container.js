@@ -9,11 +9,17 @@ const filesIn = root => fs.readdirSync(root, { withFileTypes: true }).flatMap(en
   return entry.isDirectory() ? filesIn(target) : [target];
 });
 
-const loadFeatureModules = (root, suffix) => Object.fromEntries(
-  filesIn(root)
-    .filter(file => file.endsWith(`.${suffix}.js`))
-    .map(file => [path.basename(file, `.${suffix}.js`), require(file)])
-);
+const loadFeatureModules = (root, suffix) => {
+  const entries = {};
+  for (const file of filesIn(root).filter(f => f.endsWith(`.${suffix}.js`))) {
+    const key = path.basename(file, `.${suffix}.js`);
+    if (entries[key]) {
+      throw new Error(`Duplicate ${suffix} module key "${key}": ${entries[key].file} and ${file}`);
+    }
+    entries[key] = { file, mod: require(file) };
+  }
+  return Object.fromEntries(Object.entries(entries).map(([k, v]) => [k, v.mod]));
+};
 
 const models = loadFeatureModules(path.join(__dirname, '../models'), 'model');
 const repositoryClasses = {};
@@ -37,11 +43,17 @@ const repositories = new Proxy(repositoryCache, {
       database: mongoose,
       eventBus,
     }));
+    const boundMethods = new Map();
     cache[feature] = new Proxy({}, {
       get(_target, property) {
+        if (boundMethods.has(property)) return boundMethods.get(property);
         for (const instance of instances) {
           const value = instance[property];
-          if (typeof value === 'function') return value.bind(instance);
+          if (typeof value === 'function') {
+            const bound = value.bind(instance);
+            boundMethods.set(property, bound);
+            return bound;
+          }
           if (value !== undefined) return value;
         }
         return undefined;

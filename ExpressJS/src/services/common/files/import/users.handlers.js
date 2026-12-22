@@ -6,6 +6,7 @@ class ImportUserHandlers {
       requireSchoolActor(actor);
       const rows = parseWorkbook(buffer);
       const result = { success: 0, failed: 0, errors: [] };
+      const classCache = new Map();
 
       for (let i = 0; i < rows.length; i += 1) {
         const row = rows[i];
@@ -31,7 +32,7 @@ class ImportUserHandlers {
 
           let classId;
           if (className) {
-            const cls = await findClassByName(actor.schoolId, className);
+            const cls = await findClassByName(actor.schoolId, className, classCache);
             if (!cls) throw new Error(`Không tìm thấy lớp ${className}`);
             classId = cls._id;
           }

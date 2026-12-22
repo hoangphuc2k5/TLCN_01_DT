@@ -1,4 +1,5 @@
 const systemRepository = require("../../../config/container").repositories.system;
+const logger = require("../../../config/logger/logger.config");
 
 const audit = (action, resource) => async (req, res, next) => {
   res.on('finish', () => {
@@ -17,7 +18,9 @@ const audit = (action, resource) => async (req, res, next) => {
         ...(res.locals?.transcriptVersion ? { transcriptVersion: res.locals.transcriptVersion } : {}),
       },
       ip: req.ip,
-    }).catch(() => {});
+    }).catch((err) => {
+      logger.warn('[audit] write failed:', err?.message || err);
+    });
   });
   next();
 };

@@ -126,9 +126,15 @@ class AcademicAffairsDashboard extends SchoolAdminDashboard {
 
 class TeacherDashboard extends BaseDashboard {
   async build(user) {
-    const scope = await this.dataScope.schoolScope(user);
-    const attendanceCount = await this.persistence.count('attendance', { $and: [scope, await this.dataScope.teacherClassScope(user, 'attendance'), { teacherId: user._id }] });
-    const gradeCount = await this.persistence.count('grade', { $and: [scope, await this.dataScope.teacherClassScope(user, 'grades'), { teacherId: user._id }] });
+    const [scope, attScope, gradeScope] = await Promise.all([
+      this.dataScope.schoolScope(user),
+      this.dataScope.teacherClassScope(user, 'attendance'),
+      this.dataScope.teacherClassScope(user, 'grades'),
+    ]);
+    const [attendanceCount, gradeCount] = await Promise.all([
+      this.persistence.count('attendance', { $and: [scope, attScope, { teacherId: user._id }] }),
+      this.persistence.count('grade', { $and: [scope, gradeScope, { teacherId: user._id }] }),
+    ]);
     return {
       title: 'Bảng điều khiển Giáo viên',
       stats: [
@@ -164,19 +170,25 @@ class AccountantDashboard extends BaseDashboard {
 
 class StudentDashboard extends BaseDashboard {
   async build(user) {
-    const scope = await this.dataScope.schoolScope(user);
-    const studentIds = await this.dataScope.personalStudentIds(user);
-    const [grades, attendance, invoices] = await Promise.all([
-      this.persistence.findGrades({ ...scope, studentId: { $in: studentIds } }, [['subjectId', 'name code']]),
+    const [scope, studentIds] = await Promise.all([
+      this.dataScope.schoolScope(user),
+      this.dataScope.personalStudentIds(user),
+    ]);
+    const gradeFilter = { ...scope, studentId: { $in: studentIds } };
+    const invoiceFilter = { ...scope, studentId: { $in: studentIds } };
+    const [grades, gradeCount, attendance, invoices, invoiceCount] = await Promise.all([
+      this.persistence.findGrades(gradeFilter, [['subjectId', 'name code']], { sort: { updatedAt: -1 }, limit: 5 }),
+      this.persistence.count('grade', gradeFilter),
       this.persistence.count('attendance', { ...scope, 'records.studentId': { $in: studentIds } }),
-      this.persistence.findInvoices({ ...scope, studentId: { $in: studentIds } }, { sort: { dueDate: 1 }, limit: 5 }),
+      this.persistence.findInvoices(invoiceFilter, { sort: { dueDate: 1 }, limit: 5 }),
+      this.persistence.count('fee-invoice', invoiceFilter),
     ]);
     return {
       title: 'Bảng điều khiển Học sinh',
       stats: [
-        { key: 'subjects', label: 'Môn có điểm', value: grades.length },
+        { key: 'subjects', label: 'Môn có điểm', value: gradeCount },
         { key: 'attendanceSessions', label: 'Buổi điểm danh', value: attendance },
-        { key: 'invoices', label: 'Hóa đơn', value: invoices.length },
+        { key: 'invoices', label: 'Hóa đơn', value: invoiceCount },
       ],
       grades,
       invoices,
@@ -186,19 +198,25 @@ class StudentDashboard extends BaseDashboard {
 
 class ParentDashboard extends BaseDashboard {
   async build(user) {
-    const scope = await this.dataScope.schoolScope(user);
-    const childrenIds = await this.dataScope.personalStudentIds(user);
-    const [grades, invoices, leave] = await Promise.all([
-      this.persistence.findGrades({ ...scope, studentId: { $in: childrenIds } }, [['subjectId', 'name'], ['studentId', 'name']]),
-      this.persistence.findInvoices({ ...scope, studentId: { $in: childrenIds } }),
+    const [scope, childrenIds] = await Promise.all([
+      this.dataScope.schoolScope(user),
+      this.dataScope.personalStudentIds(user),
+    ]);
+    const gradeFilter = { ...scope, studentId: { $in: childrenIds } };
+    const invoiceFilter = { ...scope, studentId: { $in: childrenIds } };
+    const [grades, gradeCount, invoices, invoiceCount, leave] = await Promise.all([
+      this.persistence.findGrades(gradeFilter, [['subjectId', 'name'], ['studentId', 'name']], { sort: { updatedAt: -1 }, limit: 5 }),
+      this.persistence.count('grade', gradeFilter),
+      this.persistence.findInvoices(invoiceFilter, { sort: { dueDate: 1 }, limit: 5 }),
+      this.persistence.count('fee-invoice', invoiceFilter),
       this.persistence.count('leave-request', { ...scope, requesterId: user._id }),
     ]);
     return {
       title: 'Bảng điều khiển Phụ huynh',
       stats: [
         { key: 'children', label: 'Con em', value: childrenIds.length },
-        { key: 'grades', label: 'Bảng điểm', value: grades.length },
-        { key: 'invoices', label: 'Hóa đơn', value: invoices.length },
+        { key: 'grades', label: 'Bảng điểm', value: gradeCount },
+        { key: 'invoices', label: 'Hóa đơn', value: invoiceCount },
         { key: 'leaveRequests', label: 'Đơn đã gửi', value: leave },
       ],
       grades,

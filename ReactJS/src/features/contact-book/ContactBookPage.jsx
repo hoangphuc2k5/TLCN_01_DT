@@ -19,7 +19,7 @@ const PERIOD_TYPE_LABELS = {
 };
 
 export default function ContactBookPage() {
-  const { user } = useSelector((s) => s.auth);
+  const user = useSelector((s) => s.auth.user);
   const canCreate = can(user, 'contact_books', 'create');
   const canPublish = can(user, 'contact_books', 'execute');
   const parent = user?.role === 'PARENT';
@@ -40,14 +40,16 @@ export default function ContactBookPage() {
   }, []);
 
   useEffect(() => {
-    (async () => {
-      if (canCreate) {
-        const [c, y] = await Promise.all([getClassesApi(), getAcademicYearsApi()]);
-        setClasses(c?.data || []);
-        setYears(y?.data || []);
-      }
-      await load();
-    })();
+    const tasks = [load()];
+    if (canCreate) {
+      tasks.push(
+        Promise.all([getClassesApi(), getAcademicYearsApi()]).then(([c, y]) => {
+          setClasses(c?.data || []);
+          setYears(y?.data || []);
+        }).catch(() => {})
+      );
+    }
+    void Promise.all(tasks);
   }, [load, canCreate]);
 
   const handleClassChange = async (classId) => {

@@ -18,7 +18,7 @@ const ratingLabel = {
 };
 
 const ConductPage = () => {
-  const { user } = useSelector((s) => s.auth);
+  const user = useSelector((s) => s.auth.user);
   const canManage = can(user, 'conduct', 'create') && can(user, 'conduct', 'update');
   const [rows, setRows] = useState([]);
   const [classes, setClasses] = useState([]);
@@ -33,14 +33,16 @@ const ConductPage = () => {
   }, []);
 
   useEffect(() => {
-    (async () => {
-      if (canManage) {
-        const [c, y] = await Promise.all([getClassesApi(), getAcademicYearsApi()]);
-        if (c?.EC === 0) setClasses(c.data || []);
-        if (y?.EC === 0) setYears(y.data || []);
-      }
-      load();
-    })();
+    const tasks = [load()];
+    if (canManage) {
+      tasks.push(
+        Promise.all([getClassesApi(), getAcademicYearsApi()]).then(([c, y]) => {
+          if (c?.EC === 0) setClasses(c.data || []);
+          if (y?.EC === 0) setYears(y.data || []);
+        }).catch(() => {})
+      );
+    }
+    void Promise.all(tasks);
   }, [canManage, load]);
 
   return (

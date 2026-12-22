@@ -5,7 +5,7 @@ const systemRepository = require("../../../config/container").repositories.syste
 const { STATUS } = require("../../../config/constants/status.config");
 const roleCache = require("../../../config/container").services["role-permission-cache"];
 
-const PUBLIC_PATHS = [
+const PUBLIC_PATHS = new Set([
   '/v1/api/auth/login',
   '/v1/api/auth/google',
   '/v1/api/auth/phone/request',
@@ -16,12 +16,15 @@ const PUBLIC_PATHS = [
   '/v1/api/health',
   '/v1/api/online-payments/vnpay/ipn',
   '/v1/api/online-payments/vnpay/return',
-];
+]);
+const MUST_CHANGE_ALLOWED = new Set(['/v1/api/auth/me', '/v1/api/auth/security', '/v1/api/auth/password']);
+let cachedRoleService = null;
+const getRoleService = () => (cachedRoleService ||= require("../../../config/container").services["role"]);
 
 const authenticate = async (req, res, next) => {
   try {
     const path = req.originalUrl.split('?')[0].replace(/\/$/, '').toLowerCase();
-    if (PUBLIC_PATHS.includes(path) || path.startsWith('/v1/api/online-payments/webhook/') || path === '/v1/api/admissions/public' || path.startsWith('/v1/api/admissions/public/') || req.method === 'OPTIONS') {
+    if (PUBLIC_PATHS.has(path) || path.startsWith('/v1/api/online-payments/webhook/') || path === '/v1/api/admissions/public' || path.startsWith('/v1/api/admissions/public/') || req.method === 'OPTIONS') {
       return next();
     }
 
@@ -39,16 +42,17 @@ const authenticate = async (req, res, next) => {
     }
 
     if ((decoded.sessionVersion || 0) !== (user.security?.sessionVersion || 0)) throw new ApiError(401, 'Phiên đã bị thu hồi. Hãy đăng nhập lại.');
-    if (user.security?.mustChangePassword && !['/v1/api/auth/me', '/v1/api/auth/security', '/v1/api/auth/password'].includes(path)) {
+    if (user.security?.mustChangePassword && !MUST_CHANGE_ALLOWED.has(path)) {
       throw new ApiError(403, 'Bạn phải đổi mật khẩu tạm trước khi tiếp tục.');
     }
 
     const role = await roleCache.getRole(user.role);
-    if (!role || !(require("../../../config/container").services["role"].visibleRole(user, role))) {
+    if (!role || !(getRoleService().visibleRole(user, role))) {
       throw new ApiError(403, 'Vai trò không tồn tại hoặc đã bị vô hiệu hóa', 403);
     }
     // Keep security material out of downstream controllers and serializers.
-    user.set('security', undefined);
+    if (typeof user.set === 'function') user.set('security', undefined);
+    else delete user.security;
     req.user = user;
     next();
   } catch (error) {

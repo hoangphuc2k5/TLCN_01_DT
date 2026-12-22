@@ -13,7 +13,7 @@ WORKDIR /app
 COPY --from=dependencies --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node package.json package-lock.json ./
 COPY --chown=node:node src ./src
-COPY --chown=node:node scripts ./scripts
+COPY --chown=node:node scripts/job-worker.js scripts/backup.js scripts/recover-file-storage.js scripts/sync-indexes.js ./scripts/
 RUN mkdir -p /app/storage/private && chown -R node:node /app/storage
 USER node
 EXPOSE 8080

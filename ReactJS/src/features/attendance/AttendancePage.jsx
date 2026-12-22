@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Form, Select, Space, Table, Tag, message, DatePicker, InputNumber } from 'antd';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
@@ -31,7 +31,7 @@ const ATTENDANCE_STATUS_TAGS = {
 };
 
 const AttendancePage = () => {
-  const { user } = useSelector((s) => s.auth);
+  const user = useSelector((s) => s.auth.user);
   const canTake = can(user, 'attendance', 'create') && can(user, 'attendance', 'update');
 
   const [rows, setRows] = useState([]);
@@ -64,6 +64,7 @@ const AttendancePage = () => {
         getSubjectsApi(),
         getTimetablesApi(),
         getLeavesApi({ status: 'APPROVED' }).catch(() => ({ EC: -1 })),
+        loadHistory(),
       ]);
       if (c?.EC === 0) setClasses(c.data || []);
       if (s?.EC === 0) setSubjects(s.data || []);
@@ -88,21 +89,34 @@ const AttendancePage = () => {
         });
         setMyTodaySlots(slots);
       }
-      loadHistory();
     })();
   }, [loadHistory, user?._id]);
 
+  const leaveByStudentId = useMemo(() => {
+    const map = new Map();
+    if (!selectedDate || !leaves.length) return map;
+    const target = dayjs(selectedDate).startOf('day').valueOf();
+    for (const l of leaves) {
+      if (l.status !== 'APPROVED' || l.type !== 'STUDENT_ABSENCE') continue;
+      const sid = String(l.studentId?._id || l.studentId || '');
+      if (!sid || map.has(sid)) continue;
+      const from = dayjs(l.fromDate).startOf('day').valueOf();
+      const to = dayjs(l.toDate).endOf('day').valueOf();
+      if (target >= from && target <= to) map.set(sid, l);
+    }
+    return map;
+  }, [leaves, selectedDate]);
+
   const getLeaveForStudent = (studentId, date = selectedDate) => {
     if (!date) return null;
-    const target = dayjs(date).startOf('day');
+    if (date === selectedDate) return leaveByStudentId.get(String(studentId)) || null;
+    const target = dayjs(date).startOf('day').valueOf();
     return leaves.find((l) => {
       if (l.status !== 'APPROVED' || l.type !== 'STUDENT_ABSENCE') return false;
       const sid = l.studentId?._id || l.studentId;
       if (String(sid) !== String(studentId)) return false;
-      const from = dayjs(l.fromDate).startOf('day');
-      const to = dayjs(l.toDate).endOf('day');
-      return (target.isAfter(from) || target.isSame(from)) && (target.isBefore(to) || target.isSame(to));
-    });
+      return target >= dayjs(l.fromDate).startOf('day').valueOf() && target <= dayjs(l.toDate).endOf('day').valueOf();
+    }) || null;
   };
 
   const onClassChange = async (classId, date = selectedDate) => {

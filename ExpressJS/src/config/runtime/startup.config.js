@@ -11,10 +11,7 @@ async function startRuntime() {
 
   await connection();
   // Requests relying on uniqueness must not race the initial index build.
-  await container.repositories.system.initializeModels([
-    'user', 'role', 'exam-attempt', 'online-payment', 'contact-book-entry',
-    'admission-application', 'file-asset', 'job', 'auth-attempt',
-  ]);
+  await container.repositories.system.initializeModels();
   registerEventListeners();
 
   const roleCache = container.services['role-permission-cache'];

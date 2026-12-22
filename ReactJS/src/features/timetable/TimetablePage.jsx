@@ -16,7 +16,7 @@ import './timetable.css';
 const options = entries => [...entries].map(([value, label]) => ({ value, label }));
 
 export default function TimetablePage() {
-  const { user } = useSelector(state => state.auth);
+  const user = useSelector((s) => s.auth.user);
   const canEdit = can(user, 'timetable', 'create') && can(user, 'timetable', 'update');
   const canApprove = user?.role === ROLES.SCHOOL_ADMIN && can(user, 'timetable', 'execute');
   const personalScheduleRoles = [ROLES.STUDENT, ROLES.PARENT, ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER];

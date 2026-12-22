@@ -46,6 +46,10 @@ class UserRepository {
   deleteUserDeleteById(arg1) {
     return this.shared.userRepo.deleteById(arg1);
   }
+
+  countValidStudents(filter) {
+    return this.models["user"].countDocuments(filter);
+  }
 }
 
 module.exports = UserRepository;

@@ -21,5 +21,7 @@ schema.index({ schoolId: 1, kind: 1, resourceId: 1 }, { unique: true });
 schema.index({ status: 1, runAt: 1 });
 schema.index({ status: 1, lockedUntil: 1 });
 schema.index({ schoolId: 1, createdAt: -1 });
+schema.index({ schoolId: 1, status: 1, createdAt: -1 });
+schema.index({ createdAt: -1 });
 module.exports = mongoose.model('Job', schema);
 module.exports.STATUSES = STATUSES;

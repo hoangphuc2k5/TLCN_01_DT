@@ -11,7 +11,9 @@ function createAdminExtraService(dependencies) {
     const filter = { $and: [await schoolScope(actor), query.schoolId ? { schoolId: objectId(query.schoolId) } : {}] };
     if (query.action) filter.action = query.action;
     if (query.resource) filter.resource = query.resource;
-    return persistence.listAuditLogsFind(filter, { createdAt: -1 }, Number(query.limit) || 100);
+    const requestedLimit = Number.parseInt(query.limit, 10);
+    const limit = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 200) : 100;
+    return persistence.listAuditLogsFind(filter, { createdAt: -1 }, limit);
   };
   
   // Support

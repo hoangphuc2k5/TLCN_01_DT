@@ -1,7 +1,8 @@
+import { memo, useMemo } from 'react';
 import { Button, Space, Table, Tag } from 'antd';
 
 const ExamListTable = ({ exams, loading, isStudent, canPublish, onStartExam, onPublishExam }) => {
-  const columns = [
+  const columns = useMemo(() => [
     { title: 'Đề thi', dataIndex: 'title' },
     { title: 'Môn', render: (_, exam) => exam.subjectId?.name || '—' },
     { title: 'Lớp', render: (_, exam) => exam.classId?.name || '—' },
@@ -29,7 +30,7 @@ const ExamListTable = ({ exams, loading, isStudent, canPublish, onStartExam, onP
         </Space>
       ),
     },
-  ];
+  ], [isStudent, canPublish, onStartExam, onPublishExam]);
 
   return (
     <Table
@@ -44,4 +45,4 @@ const ExamListTable = ({ exams, loading, isStudent, canPublish, onStartExam, onP
   );
 };
 
-export default ExamListTable;
+export default memo(ExamListTable);

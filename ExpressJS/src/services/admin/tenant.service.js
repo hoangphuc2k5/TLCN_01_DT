@@ -1,6 +1,7 @@
 function createTenantService(dependencies) {
   const persistence = dependencies.persistence;
   const ApiError = require("../../utils/common/http/api-error.util");
+  const { safeSearchRegex } = require("../../utils/common/http/regex.util");
   const { ROLES } = require("../../config/constants/roles.config");
   const { pick } = dependencies.services["write-scope"];
   const { objectId } = dependencies.services["data-scope"];
@@ -10,7 +11,10 @@ function createTenantService(dependencies) {
     if (actor.role !== ROLES.SUPER_ADMIN) {
       filter._id = actor.clusterId;
     }
-    if (query.q) filter.name = new RegExp(query.q, 'i');
+    if (query.q) {
+      const pattern = safeSearchRegex(query.q);
+      if (pattern) filter.name = pattern;
+    }
     return persistence.listClustersFind(filter);
   };
   
@@ -47,7 +51,10 @@ function createTenantService(dependencies) {
     } else {
       filter._id = actor.schoolId;
     }
-    if (query.q) filter.name = new RegExp(query.q, 'i');
+    if (query.q) {
+      const pattern = safeSearchRegex(query.q);
+      if (pattern) filter.name = pattern;
+    }
     if (query.status) filter.status = query.status;
     return persistence.listSchoolsFind(filter, { populate: 'clusterId', limit: 100 });
   };

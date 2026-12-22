@@ -32,7 +32,9 @@ const SchoolTransfers = () => {
       setRows(result.data || []);
     } catch (error) { message.error(error.message); }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    if (!transferId) load();
+  }, [transferId]);
   useEffect(() => {
     if (!transferId) return undefined;
     let active = true;
@@ -44,10 +46,8 @@ const SchoolTransfers = () => {
           axios.get('/v1/api/school-transfers'),
         ]);
         if (!active) return;
-        if (result?.EC === 0) {
-          setDetail(result.data);
-          if (listResult?.EC === 0) setRows(listResult.data || []);
-        }
+        if (listResult?.EC === 0) setRows(listResult.data || []);
+        if (result?.EC === 0) setDetail(result.data);
         else message.error(result?.EM || 'Không tải được hồ sơ chuyển trường');
       } catch (error) { if (active) message.error(error.message); }
     };

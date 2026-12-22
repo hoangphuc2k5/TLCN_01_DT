@@ -17,5 +17,6 @@ const notificationSchema = new mongoose.Schema(
 );
 
 notificationSchema.index({ userId: 1, isRead: 1, createdAt: -1 });
-notificationSchema.index({ emailState: 1, createdAt: 1 });
+notificationSchema.index({ userId: 1, createdAt: -1 });
+notificationSchema.index({ emailState: 1, createdAt: 1 }, { name: 'emailState_pending_createdAt', partialFilterExpression: { emailState: 'PENDING' } });
 module.exports = mongoose.model('Notification', notificationSchema);

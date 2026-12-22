@@ -5,6 +5,11 @@ import { useNavigate } from 'react-router-dom';
 import { getNotificationsApi, markNotificationReadApi, openNotificationStream } from '../services/api.service';
 import { canVisit } from '../utils/permissions';
 
+const POLL_FALLBACK_MS = 30000;
+const BASE_RETRY_MS = 2000;
+const MAX_RETRY_MS = 60000;
+const FOCUS_COOLDOWN_MS = 15000;
+
 const NotificationBell = ({ user }) => {
   const [rows, setRows] = useState([]);
   const [open, setOpen] = useState(false);
@@ -15,34 +20,92 @@ const NotificationBell = ({ user }) => {
     if (!userId) return undefined;
     let active = true;
     let retryTimer;
+    let fallbackTimer;
+    let sseConnected = false;
+    let retryMs = BASE_RETRY_MS;
+    let lastLoadAt = 0;
     const controller = new AbortController();
     setRows([]);
-    const load = async () => {
+
+    const load = async (force = false) => {
+      if (!active || (!force && document.visibilityState === 'hidden')) return;
+      const now = Date.now();
+      if (!force && now - lastLoadAt < FOCUS_COOLDOWN_MS) return;
+      lastLoadAt = now;
       try {
-        const result = await getNotificationsApi();
+        const result = await getNotificationsApi({ signal: controller.signal });
         if (!active) return;
         if (result?.EC !== 0) { setError(result?.EM || 'Không tải được thông báo'); return; }
-        setRows(result.data || []); setError('');
-      } catch { if (active) setError('Không tải được thông báo'); }
+        setRows(result.data || []);
+        setError('');
+      } catch (err) {
+        if (active && err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {
+          setError('Không tải được thông báo');
+        }
+      }
     };
+
+    const startFallbackPolling = () => {
+      if (fallbackTimer) return;
+      fallbackTimer = window.setInterval(() => {
+        if (!sseConnected && document.visibilityState === 'visible') load(false);
+      }, POLL_FALLBACK_MS);
+    };
+
+    const stopFallbackPolling = () => {
+      if (fallbackTimer) {
+        window.clearInterval(fallbackTimer);
+        fallbackTimer = undefined;
+      }
+    };
+
     const connect = async () => {
+      if (!active) return;
       try {
         await openNotificationStream(notification => {
           if (!active || String(notification.userId) !== String(userId)) return;
           setRows(current => [notification, ...current.filter(row => row._id !== notification._id)]
             .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 50));
-        }, { signal: controller.signal });
-      } catch { /* Reload on focus and periodically if the stream is unavailable. */ }
-      if (active) retryTimer = window.setTimeout(connect, 5000);
+        }, {
+          signal: controller.signal,
+          onOpen: () => {
+            sseConnected = true;
+            retryMs = BASE_RETRY_MS;
+            stopFallbackPolling();
+          },
+        });
+      } catch (err) {
+        if (err?.status === 401 || err?.status === 403) {
+          sseConnected = false;
+          stopFallbackPolling();
+          return;
+        }
+      }
+      sseConnected = false;
+      if (!active) return;
+      startFallbackPolling();
+      const jitter = Math.floor(Math.random() * Math.min(2000, retryMs));
+      retryTimer = window.setTimeout(connect, retryMs + jitter);
+      retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
     };
-    load(); connect();
-    const interval = window.setInterval(load, 30000);
-    window.addEventListener('focus', load);
+
+    const onFocus = () => {
+      if (!sseConnected) load(false);
+    };
+
+    load(true);
+    connect();
+    startFallbackPolling();
+    window.addEventListener('focus', onFocus);
     return () => {
-      active = false; controller.abort(); window.clearTimeout(retryTimer); window.clearInterval(interval);
-      window.removeEventListener('focus', load);
+      active = false;
+      controller.abort();
+      window.clearTimeout(retryTimer);
+      stopFallbackPolling();
+      window.removeEventListener('focus', onFocus);
     };
   }, [userId]);
+
   const select = async row => {
     if (!row.isRead) {
       try {

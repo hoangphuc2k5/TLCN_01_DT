@@ -14,5 +14,8 @@ const auditLogSchema = new mongoose.Schema(
 );
 
 auditLogSchema.index({ schoolId: 1, createdAt: -1 });
+auditLogSchema.index({ schoolId: 1, action: 1, createdAt: -1 });
+auditLogSchema.index({ schoolId: 1, resource: 1, createdAt: -1 });
+auditLogSchema.index({ createdAt: -1 });
 
 module.exports = mongoose.model('AuditLog', auditLogSchema);

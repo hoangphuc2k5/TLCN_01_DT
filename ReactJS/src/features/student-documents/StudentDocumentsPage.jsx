@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Card, Form, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { EyeOutlined, DownloadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -27,7 +27,7 @@ const TYPE_LABELS = {
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 const StudentDocumentsPage = () => {
-  const { user } = useSelector((s) => s.auth);
+  const user = useSelector((s) => s.auth.user);
   const canManage = can(user, 'student_documents', 'create');
   const [rows, setRows] = useState([]);
   const [students, setStudents] = useState([]);
@@ -48,9 +48,23 @@ const StudentDocumentsPage = () => {
     onDownload: null,
   });
   const [form] = Form.useForm();
+  const previewUrlRef = useRef('');
+  const previewRequestRef = useRef(0);
+
+  const revokeActivePreview = useCallback(() => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = '';
+    }
+  }, []);
+
+  useEffect(() => () => revokeActivePreview(), [revokeActivePreview]);
 
   const handlePreviewDocument = async (row) => {
     const docName = row.fileAssetId?.originalName || row.title || 'Hồ sơ học sinh';
+    const requestId = previewRequestRef.current + 1;
+    previewRequestRef.current = requestId;
+    revokeActivePreview();
     setPreview({
       open: true,
       loading: true,
@@ -64,6 +78,11 @@ const StudentDocumentsPage = () => {
     });
     try {
       const res = await fetchStudentDocumentBlobApi(row._id, docName);
+      if (previewRequestRef.current !== requestId) {
+        URL.revokeObjectURL(res.url);
+        return;
+      }
+      previewUrlRef.current = res.url;
       setPreview((prev) => ({
         ...prev,
         loading: false,
@@ -73,6 +92,7 @@ const StudentDocumentsPage = () => {
         sizeBytes: res.sizeBytes,
       }));
     } catch (err) {
+      if (previewRequestRef.current !== requestId) return;
       setPreview((prev) => ({
         ...prev,
         loading: false,
@@ -82,9 +102,8 @@ const StudentDocumentsPage = () => {
   };
 
   const closePreview = () => {
-    if (preview.fileUrl) {
-      URL.revokeObjectURL(preview.fileUrl);
-    }
+    previewRequestRef.current += 1;
+    revokeActivePreview();
     setPreview({
       open: false,
       loading: false,

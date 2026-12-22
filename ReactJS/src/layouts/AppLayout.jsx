@@ -1,5 +1,5 @@
 import { useAccessibleAntRegions } from '../hooks/useAccessibleAntRegions';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Layout, Menu, Button, Drawer, Grid, Dropdown } from 'antd';
 import {
   AppstoreOutlined,
@@ -358,7 +358,7 @@ const AppLayout = () => {
   useAccessibleAntRegions();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const contentRef = useRef(null);
-  const { user } = useSelector((s) => s.auth);
+  const user = useSelector((s) => s.auth.user);
   const appName = useSelector((s) => s.auth.appName) || 'EduMoet';
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -368,7 +368,7 @@ const AppLayout = () => {
 
   const isDashboard = location.pathname === '/dashboard';
   const items = useMemo(() => dashboardMenuByRole(user?.role, user), [user]);
-  const selectableItems = items.flatMap((item) => item.children || [item]);
+  const selectableItems = useMemo(() => items.flatMap((item) => item.children || [item]), [items]);
   const selectedItem = selectableItems.find((item) => location.pathname.startsWith(item.key));
   const selected = selectedItem?.key || '/dashboard';
   const selectedGroup = items.find((item) => item.children?.some((child) => child.key === selected));
@@ -380,14 +380,14 @@ const AppLayout = () => {
     if (defaultOpenGroup) setOpenMenuGroups([defaultOpenGroup]);
   }, [defaultOpenGroup, location.pathname]);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     contentRef.current?.scrollTo({ top: 0, left: 0 });
     window.scrollTo({ top: 0, left: 0 });
     setMobileMenuOpen(false);
-  }, [location.pathname, location.search, location.hash]);
+  }, [location.pathname]);
 
   const navigationMenu = (
-    <Menu className="app-dashboard-menu" theme="dark" mode="inline" selectedKeys={[selected]} openKeys={openMenuGroups} onOpenChange={setOpenMenuGroups} items={items} forceSubMenuRender onClick={() => setMobileMenuOpen(false)} />
+    <Menu className="app-dashboard-menu" theme="dark" mode="inline" selectedKeys={[selected]} openKeys={openMenuGroups} onOpenChange={setOpenMenuGroups} items={items} onClick={() => setMobileMenuOpen(false)} />
   );
 
   const dashboardScope = user?.role === ROLES.SUPER_ADMIN
@@ -395,7 +395,7 @@ const AppLayout = () => {
     : user?.role === ROLES.CLUSTER_ADMIN
       ? user?.clusterId?.name || 'Cụm trường'
       : user?.schoolId?.name || 'Nhà trường';
-  const accountMenu = {
+  const accountMenu = useMemo(() => ({
     items: [
       { key: 'profile', label: 'Thông tin cá nhân', icon: <UserOutlined /> },
       { key: 'logout', label: 'Đăng xuất', icon: <LogoutOutlined /> },
@@ -407,7 +407,7 @@ const AppLayout = () => {
         navigate('/login');
       }
     },
-  };
+  }), [dispatch, navigate]);
 
   return (
     <Layout className={`app-shell app-shell-figma${isDashboard ? ' app-shell-dashboard' : ''}`}>
@@ -476,7 +476,9 @@ const AppLayout = () => {
             <div className="app-route-frame">
               {pageMetadata && !isDashboard && <PageHeader title={pageMetadata.title} />}
               <div className="app-route-content">
-                <Outlet />
+                <Suspense fallback={<div role="status" aria-live="polite" style={{ padding: 24 }}>Đang tải...</div>}>
+                  <Outlet />
+                </Suspense>
               </div>
             </div>
           </div>

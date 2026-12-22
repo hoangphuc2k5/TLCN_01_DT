@@ -24,6 +24,7 @@ const FeeInvoice = require("../../../models/finance/fee-invoice.model");
 const Payment = require("../../../models/finance/payment.model");
 const { canonical } = require("../../../config/container").services["payment-gateway"];
 const OnlinePayment = require("../../../models/common/payments/online-payment.model");
+const SchoolPaymentSettings = require("../../../models/common/payments/school-payment-settings.model");
 const TEST_VNPAY_SECRET = 'isolated-vnpay-secret';
 
 // Independently encode callbacks instead of reusing the adapter under test.
@@ -58,6 +59,7 @@ const request = async (method, path, actor, body, extraHeaders = {}) => {
 before(async () => {
   mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(mongo.getUri());
+  await SchoolPaymentSettings.init();
   await Role.create(Object.entries(ROLE_PERMISSIONS).map(([code, keys]) => ({
     code, name: code, level: DEFAULT_ROLE_LEVELS[code], permissions: legacyPermissionsToEntries(keys),
   })));

@@ -39,9 +39,14 @@ function createJobWorkerService(dependencies) {
 
   const run = async ({ signal } = {}) => {
     const settings = config();
+    let nextDispatchAt = 0;
     while (!signal?.aborted) {
       try {
-        await jobs.dispatch();
+        const now = Date.now();
+        if (now >= nextDispatchAt) {
+          await jobs.dispatch();
+          nextDispatchAt = Date.now() + settings.pollMs;
+        }
         if (signal?.aborted) break;
         if (await runOnce()) continue;
       } catch {

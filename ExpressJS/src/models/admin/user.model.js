@@ -21,9 +21,9 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, default: null, select: false },
     security: { type: securitySchema, default: () => ({}), select: false },
-    googleId: { type: String, default: null, index: true },
+    googleId: { type: String, default: null },
     authProvider: { type: String, enum: ['password', 'google', 'sso', 'both'], default: 'password' },
-    ssoSubject: { type: String, default: '', index: true },
+    ssoSubject: { type: String, default: '' },
     role: { type: String, required: true, uppercase: true, trim: true },
     schoolId: { type: mongoose.Schema.Types.ObjectId, ref: 'School', default: null },
     clusterId: { type: mongoose.Schema.Types.ObjectId, ref: 'Cluster', default: null },
@@ -56,7 +56,14 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.index({ schoolId: 1, role: 1 });
+userSchema.index({ schoolId: 1, status: 1, role: 1 });
+userSchema.index({ schoolId: 1, role: 1, parentOf: 1 });
+userSchema.index({ schoolId: 1, classId: 1, role: 1, status: 1, name: 1 });
+userSchema.index({ schoolId: 1, code: 1, role: 1 });
 userSchema.index({ clusterId: 1 });
+userSchema.index({ googleId: 1 }, { name: 'googleId_partial', partialFilterExpression: { googleId: { $type: 'string' } } });
+userSchema.index({ ssoSubject: 1 }, { name: 'ssoSubject_partial', partialFilterExpression: { ssoSubject: { $gt: '' } } });
+userSchema.index({ phone: 1, status: 1 }, { partialFilterExpression: { phone: { $gt: '' } } });
 userSchema.index({ 'security.challenge.hash': 1 }, { sparse: true });
 userSchema.index({ admissionApplicationId: 1 }, { unique: true, sparse: true });
 

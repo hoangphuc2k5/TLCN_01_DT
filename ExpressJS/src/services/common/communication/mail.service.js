@@ -12,6 +12,9 @@ function createMailService(_dependencies) {
     if (!user || !pass) return null;
     transporter = nodemailer.createTransport({
       service: 'gmail',
+      pool: true,
+      maxConnections: Number(process.env.SMTP_MAX_CONNECTIONS || 3),
+      maxMessages: Number(process.env.SMTP_MAX_MESSAGES || 100),
       connectionTimeout: 15000,
       greetingTimeout: 15000,
       socketTimeout: 30000,

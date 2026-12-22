@@ -21,6 +21,8 @@ const submissionSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 submissionSchema.index({ homeworkId: 1, studentId: 1 }, { unique: true });
+submissionSchema.index({ homeworkId: 1, status: 1, submittedAt: 1 });
 submissionSchema.index({ schoolId: 1, studentId: 1, submittedAt: -1 });
+submissionSchema.index({ schoolId: 1, attachmentIds: 1 });
 
 module.exports = mongoose.model('HomeworkSubmission', submissionSchema);

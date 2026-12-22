@@ -15,7 +15,8 @@ const schema = new mongoose.Schema({
   respondedAt: { type: Date, default: null },
 }, { timestamps: true });
 
-schema.index({ schoolId: 1, teacherId: 1, scheduledAt: 1, status: 1 });
+schema.index({ schoolId: 1, teacherId: 1, status: 1, scheduledAt: 1 });
 schema.index({ schoolId: 1, parentId: 1, scheduledAt: -1 });
+schema.index({ schoolId: 1, scheduledAt: 1 });
 
 module.exports = mongoose.model('TeacherAppointment', schema);

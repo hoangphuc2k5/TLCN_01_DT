@@ -26,6 +26,10 @@ class DashboardAnalyticsRepository {
     return this.models["grade"].find(arg1).select('average scores').lean();
   }
 
+  rowsAggregateGrades(arg1) {
+    return this.models["grade"].aggregate(arg1);
+  }
+
   assignmentsFind(arg1) {
     return this.models["homework"].find(arg1).select('_id').lean();
   }

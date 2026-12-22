@@ -64,6 +64,7 @@ const examSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-examSchema.index({ schoolId: 1, classId: 1, status: 1 });
+examSchema.index({ schoolId: 1, classId: 1, status: 1, createdAt: -1 });
+examSchema.index({ schoolId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Exam', examSchema);

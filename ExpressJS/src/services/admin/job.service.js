@@ -38,10 +38,22 @@ function createJobService(dependencies) {
   };
   const claim = async (now = new Date()) => {
     await persistence.claimUpdateMany({ status: 'RUNNING', lockedUntil: { $lte: now }, $expr: { $gte: ['$attempts', '$maxAttempts'] } }, { status: 'FAILED', finishedAt: now, lastError: 'LEASE_EXPIRED', lockToken: null, lockedUntil: null });
-    return persistence.claimFindOneAndUpdate({ $expr: { $lt: ['$attempts', '$maxAttempts'] }, $or: [
-      { status: 'QUEUED', runAt: { $lte: now } }, { status: 'RUNNING', lockedUntil: { $lte: now } },
-    ] }, { $set: { status: 'RUNNING', lockToken: randomUUID(), lockedUntil: new Date(now.getTime() + config().leaseMs), startedAt: now },
-      $inc: { attempts: 1, totalAttempts: 1 } }, { new: true, sort: { runAt: 1, _id: 1 } });
+    const leaseUpdate = {
+      $set: { status: 'RUNNING', lockToken: randomUUID(), lockedUntil: new Date(now.getTime() + config().leaseMs), startedAt: now },
+      $inc: { attempts: 1, totalAttempts: 1 },
+    };
+    // Split QUEUED and expired RUNNING claims so each hits its own compound index.
+    const queued = await persistence.claimFindOneAndUpdate(
+      { status: 'QUEUED', runAt: { $lte: now }, $expr: { $lt: ['$attempts', '$maxAttempts'] } },
+      leaseUpdate,
+      { new: true, sort: { runAt: 1, _id: 1 } }
+    );
+    if (queued) return queued;
+    return persistence.claimFindOneAndUpdate(
+      { status: 'RUNNING', lockedUntil: { $lte: now }, $expr: { $lt: ['$attempts', '$maxAttempts'] } },
+      leaseUpdate,
+      { new: true, sort: { lockedUntil: 1, _id: 1 } }
+    );
   };
   const ownership = (job, now) => ({ _id: job._id, status: 'RUNNING', lockToken: job.lockToken, lockedUntil: { $gt: now } });
   const heartbeat = async (job, now = new Date()) => (await persistence.heartbeatUpdateOne(ownership(job, now), { lockedUntil: new Date(now.getTime() + config().leaseMs) })).matchedCount === 1;
