@@ -56,7 +56,7 @@ export default function useNotifications(user) {
     const connect = async () => {
       if (!active) return;
       try {
-        await openNotificationStream(notification => {
+        const streamAvailable = await openNotificationStream(notification => {
           if (!active || String(notification.userId) !== String(userId)) return;
           setRows(current => [notification, ...current.filter(row => row._id !== notification._id)]
             .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 50));
@@ -68,6 +68,10 @@ export default function useNotifications(user) {
             stopFallbackPolling();
           },
         });
+        if (streamAvailable === false) {
+          startFallbackPolling();
+          return;
+        }
       } catch (err) {
         if (err?.status === 401 || err?.status === 403) {
           sseConnected = false;
