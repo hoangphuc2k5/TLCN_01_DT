@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Form, Input, List, Modal, Popconfirm, Space, Table, Tag, message } from 'antd';
+import { Alert, Button, Form, Input, List, Modal, Popconfirm, Space, Table, Tabs, Tag, message } from 'antd';
 import { useOutletContext } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
@@ -26,8 +26,8 @@ const AnnouncementsPage = () => {
 
   return (
     <div>
-      <section aria-label="Thông báo cá nhân" style={{ marginBottom: 24 }}>
-        <h2>Thông báo cá nhân</h2>
+      <Tabs defaultActiveKey="personal" items={[
+        { key: 'personal', label: 'Cá nhân', children: <section aria-label="Thông báo cá nhân">
         {notifications.error && <Alert type="error" message={notifications.error} />}
         <List
           dataSource={notifications.rows}
@@ -43,8 +43,8 @@ const AnnouncementsPage = () => {
             </List.Item>
           )}
         />
-      </section>
-      <h2>Thông báo chung</h2>
+      </section> },
+      { key: 'system', label: 'Hệ thống', children: <section aria-label="Thông báo hệ thống">
       {canCreate && (
         <Button type="primary" style={{ marginBottom: 16 }} onClick={() => setOpen(true)}>
           Soạn thông báo
@@ -95,6 +95,8 @@ const AnnouncementsPage = () => {
           expandedRowRender: (r) => <div style={{ whiteSpace: 'pre-wrap' }}>{r.content}</div>,
         }}
       />
+      </section> },
+      ]} />
       <Modal open={open} title="Thông báo mới" onCancel={() => setOpen(false)} onOk={() => form.submit()}>
         <Form
           form={form}
