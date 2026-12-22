@@ -19,8 +19,10 @@ test('recipient inbox updates through the authenticated realtime channel', async
 
     await teacher.getByRole('button', { name: 'Soạn tin nhắn', exact: true }).click();
     const dialog = teacher.getByRole('dialog');
-    await dialog.getByLabel('Người nhận', { exact: true }).click();
-    await teacher.getByText('student 0 (student0@test.invalid)', { exact: true }).last().click();
+    // Other scenarios add accounts, so the recipient may be outside the
+    // virtualized dropdown's initial viewport. Search as a user would.
+    await dialog.getByLabel('Người nhận', { exact: true }).fill('student0@test.invalid');
+    await teacher.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'student 0 (student0@test.invalid)' }).click();
     await dialog.getByLabel('Tiêu đề', { exact: true }).fill('Tin realtime Phase 3');
     await dialog.getByLabel('Nội dung', { exact: true }).fill('Nội dung phải xuất hiện mà không tải lại trang.');
     const sent = teacher.waitForResponse(response => response.url().endsWith('/v1/api/messages') && response.request().method() === 'POST');

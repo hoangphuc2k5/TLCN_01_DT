@@ -101,6 +101,7 @@ test('payment history does not disclose global recorder or student private profi
     const list = await call(actor, 'GET', '/payments'); assert.equal(list.status, 200, list.EM);
     const row = list.data.find(row => row.invoiceId._id === invoice._id); assert.ok(row);
     assertDisplay(row.recordedBy, f.superAdmin); assertDisplay(row.studentId, f.student); assert.equal(row.amount, 50);
+    assert.deepEqual(Object.keys(row.invoiceId).sort(), ['_id', 'amount', 'dueDate', 'paidAmount', 'status', 'title']);
   }
   assert.equal((await call(f.student, 'GET', '/payments')).status, 403);
 });

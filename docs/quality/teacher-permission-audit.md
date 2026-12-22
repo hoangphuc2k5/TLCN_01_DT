@@ -1,5 +1,10 @@
 # Rà soát quyền giáo viên theo lớp và môn
 
+> Đây là biên bản lịch sử của nhánh nguồn. Khi tích hợp vào
+> `refactor/consolidate-pending-branches`, các bản sửa phân công, phạm vi đọc và
+> thu hồi phiên đã được đưa vào cùng nhánh. Các phát hiện dưới đây mô tả thời
+> điểm rà soát; xem `pending-branches-integration.md` để đối chiếu bản tích hợp.
+
 Ngày rà soát: 22/12/2026. Phạm vi: các vai trò mặc định `SUBJECT_TEACHER` và `HOMEROOM_TEACHER`, giao diện React, middleware RBAC và các thao tác API liên quan lớp/môn/năm học. Vai trò dùng đúng `defaultRolePermissions`, cùng cách khởi tạo tài khoản demo hiện tại.
 
 Mã backend được đối chiếu với bản local `0bbba06`. Nhánh `test/teacher-permission-audit` được tạo từ `origin/Develop` mới nhất (`e030315`) và mang theo các sửa đổi local trước đó. So với bản local, phần khác biệt ứng dụng chỉ ở hai file giao diện đăng nhập; nguồn backend đang được đánh giá giống nhau. Bản local và dữ liệu demo không bị thay đổi trong lượt rà soát.

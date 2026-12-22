@@ -3,9 +3,13 @@ import axe from 'axe-core';
 
 test.use({ timezoneId: 'Asia/Ho_Chi_Minh' });
 const password = 'PartialDemo@Test123456!';
-let headers, teacherHeaders, tableA;
+let headers, teacherHeaders, tableA, teacherAccount, classA, classB;
 
-test.beforeAll(async ({ request }) => {
+test.beforeAll(async ({ request }, testInfo) => {
+  const suffix = testInfo.workerIndex;
+  teacherAccount = `partial-teacher-${suffix}`;
+  classA = `QA Partial A ${suffix}`;
+  classB = `QA Partial B ${suffix}`;
   const login = await request.post('/v1/api/auth/login', { data: { email: 'admin0@test.invalid', password: 'Phase0@Test123' } });
   headers = { Authorization: `Bearer ${(await login.json()).data.access_token}` };
   const call = async (path, data, status = 201) => {
@@ -18,10 +22,10 @@ test.beforeAll(async ({ request }) => {
   const year = classes.find(c => c.name === 'QA Class 0').academicYearId._id;
   const directory = (await (await request.get('/v1/api/users/directory?role=SUBJECT_TEACHER', { headers })).json()).data;
   const other = directory.find(u => u.email === 'security0@test.invalid');
-  const teacher = await call('/users', { name: 'GV nghỉ theo tiết DEMO', email: 'partialgv@test.invalid', password, role: 'SUBJECT_TEACHER' });
-  const subject = await call('/subjects', { name: 'QA Partial Subject', code: 'PARTIAL_QA', gradeLevels: [10] });
-  const a = await call('/classes', { name: 'QA Partial A', gradeLevel: 10, academicYearId: year });
-  const b = await call('/classes', { name: 'QA Partial B', gradeLevel: 10, academicYearId: year });
+  const teacher = await call('/users', { name: 'GV nghỉ theo tiết DEMO', email: `${teacherAccount}@test.invalid`, password, role: 'SUBJECT_TEACHER' });
+  const subject = await call('/subjects', { name: 'QA Partial Subject', code: `PARTIAL_QA_${suffix}`, gradeLevels: [10] });
+  const a = await call('/classes', { name: classA, gradeLevel: 10, academicYearId: year });
+  const b = await call('/classes', { name: classB, gradeLevel: 10, academicYearId: year });
   for (const cls of [a, b]) for (const teacherId of [teacher._id, other._id]) {
     await call('/assignments', { teacherId, classId: cls._id, subjectId: subject._id, academicYearId: year });
   }
@@ -32,14 +36,14 @@ test.beforeAll(async ({ request }) => {
     expect((await request.patch(`/v1/api/timetables/${table._id}/approve`, { headers, data: {} })).status()).toBe(200);
     if (cls === a) tableA = table._id;
   }
-  const teacherLogin = await request.post('/v1/api/auth/login', { data: { email: 'partialgv@test.invalid', password } });
+  const teacherLogin = await request.post('/v1/api/auth/login', { data: { email: `${teacherAccount}@test.invalid`, password } });
   teacherHeaders = { Authorization: `Bearer ${(await teacherLogin.json()).data.access_token}` };
 });
 
 async function login(page, date) {
   await page.clock.setFixedTime(new Date(`${date}T01:00:00Z`));
   await page.goto('/login');
-  await page.getByLabel('Email', { exact: true }).fill('partialgv@test.invalid');
+  await page.getByLabel('Email', { exact: true }).fill(`${teacherAccount}@test.invalid`);
   await page.getByLabel('Mật khẩu', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -47,18 +51,29 @@ async function login(page, date) {
 }
 async function choose(page, label, text) {
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
-  await page.getByRole('dialog').getByLabel(label, { exact: true }).locator('xpath=ancestor::div[contains(@class,"ant-select-selector")]').click();
+  const control = page.getByRole('dialog').getByLabel(label, { exact: true });
+  await expect(control).toBeEnabled();
+  await control.locator('xpath=ancestor::div[contains(@class,"ant-select-selector")]').click();
+  await expect(page.locator('.ant-select-dropdown:visible')).toBeVisible();
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: text }).click();
   await page.getByRole('dialog').getByLabel('Lý do', { exact: true }).click();
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+}
+async function scheduleDate(page, label, date) {
+  const loaded = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/v1/api/timetables/schedule' && url.searchParams.get('fromDate') === date;
+  });
+  await page.getByRole('dialog').getByLabel(label, { exact: true }).fill(date);
+  expect((await loaded).status()).toBe(200);
 }
 async function openMakeup(page, source, date) {
   await page.getByRole('button', { name: 'Gửi đơn', exact: true }).click();
   await choose(page, 'Loại đơn', 'Đề xuất dạy bù');
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Lý do', { exact: true }).fill('Bù tiết đã nghỉ DEMO');
-  await dialog.getByLabel('Ngày nghỉ cần dạy bù', { exact: true }).fill(source);
-  await choose(page, 'Tiết nghỉ', 'QA Partial A · Tiết 2 · QA Partial Subject');
+  await scheduleDate(page, 'Ngày nghỉ cần dạy bù', source);
+  await choose(page, 'Tiết nghỉ', `${classA} · Tiết 2 · QA Partial Subject`);
   await dialog.getByLabel('Ngày dạy bù', { exact: true }).fill(date);
   await dialog.getByLabel('Phòng dạy bù', { exact: true }).fill('Busy Room');
   return dialog;
@@ -75,9 +90,9 @@ for (const [index, width] of [360, 768, 1280].entries()) {
     await choose(page, 'Phạm vi nghỉ', 'Theo tiết dạy');
     let dialog = page.getByRole('dialog');
     await dialog.getByLabel('Lý do', { exact: true }).fill(`Nghỉ hai tiết DEMO ${width}`);
-    await dialog.getByLabel('Ngày nghỉ', { exact: true }).fill(source);
-    await choose(page, 'Tiết muốn nghỉ', 'Tiết 2 · QA Partial A · QA Partial Subject');
-    await choose(page, 'Tiết muốn nghỉ', 'Tiết 3 · QA Partial B · QA Partial Subject');
+    await scheduleDate(page, 'Ngày nghỉ', source);
+    await choose(page, 'Tiết muốn nghỉ', `Tiết 2 · ${classA} · QA Partial Subject`);
+    await choose(page, 'Tiết muốn nghỉ', `Tiết 3 · ${classB} · QA Partial Subject`);
     await page.addScriptTag({ content: axe.source });
     const absenceViolations = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] } })).violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) })));
     expect(absenceViolations).toEqual([]);
@@ -122,7 +137,7 @@ for (const [index, width] of [360, 768, 1280].entries()) {
     await page.goto('/attendance');
     await page.getByLabel('Ngày', { exact: true }).fill(`${destination.slice(8)}/10/2026`);
     await page.getByLabel('Ngày', { exact: true }).press('Enter');
-    await expect(page.getByRole('button', { name: 'Tiết 7: QA Partial Subject (QA Partial A) · Dạy bù', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: `Tiết 7: QA Partial Subject (${classA}) · Dạy bù`, exact: true })).toBeVisible();
   });
 }
 

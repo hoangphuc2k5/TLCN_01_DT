@@ -138,7 +138,8 @@ test('admin generates and edits a shared class and teacher timetable', async ({ 
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: /^QA Class 0$/ }).click();
   await page.getByRole('button', { name: 'Lập / chỉnh lịch' }).click();
   const editor = page.getByRole('dialog');
-  await editor.getByRole('spinbutton', { name: 'Số tiết mỗi tuần' }).fill('2');
+  const mathRequirement = editor.getByRole('row').filter({ hasText: 'QA Math' }).filter({ hasText: 'teacher 0' });
+  await mathRequirement.getByRole('spinbutton', { name: 'Số tiết mỗi tuần' }).fill('2');
   await editor.getByRole('button', { name: 'Khóa', exact: true }).click();
   await editor.getByRole('button', { name: 'Tạo lại phương án' }).click();
   await expect(editor.getByText('2/2 tiết')).toBeVisible();

@@ -30,7 +30,8 @@ test('teacher sees only attendance and timetables from assigned school years aft
   const record = (date, note) => post('/attendance', { classId: cls._id, subjectId: math._id, date, period: 1, records: [{ studentId: student._id, status: 'PRESENT', note }] }, 200);
   const old = await record('2026-12-21', 'YEAR_SCOPE_OLD_NOTE');
   expect((await get('/attendance', teacher)).some(row => row._id === old._id)).toBe(true);
-  const next = await post('/academic-years', { name: '2027-2028', startDate: '2027-08-01', endDate: '2028-07-01' });
+  const next = (await get('/academic-years')).find(year => year.name === '2027-2028')
+    || await post('/academic-years', { name: '2027-2028', startDate: '2027-08-01', endDate: '2028-07-01' });
   expect((await request.put(`/v1/api/classes/${cls._id}`, { headers: admin, data: { academicYearId: next._id } })).status()).toBe(200);
   for (const row of (await get('/assignments')).filter(row => (row.teacherId?._id || row.teacherId) === me._id)) {
     expect((await request.delete(`/v1/api/assignments/${row._id}`, { headers: admin })).status()).toBe(200);

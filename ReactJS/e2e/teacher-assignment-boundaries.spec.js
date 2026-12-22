@@ -1,14 +1,14 @@
 import { test, expect } from '@playwright/test';
+const scenarioPassword = 'Integration@Test123456!';
 
 test('current teaching scope filters retakes and rejects homework and lesson actions from a stale page', async ({ page, request }) => {
   test.setTimeout(60000);
-  const signIn = async account => {
-    const response = await request.post('/v1/api/auth/login', { data: { email: `${account}@test.invalid`, password: 'Phase0@Test123' } });
+  const signIn = async (account, password = 'Phase0@Test123') => {
+    const response = await request.post('/v1/api/auth/login', { data: { email: `${account}@test.invalid`, password } });
     expect(response.status()).toBe(200);
     return { Authorization: `Bearer ${(await response.json()).data.access_token}` };
   };
-  const admin = await signIn('admin0'), teacher = await signIn('teacher0');
-  const pupil = await signIn('student0'), outsidePupil = await signIn('transfer0');
+  const admin = await signIn('admin0');
   const get = async (path, headers = admin) => {
     const response = await request.get(`/v1/api${path}`, { headers });
     expect(response.status()).toBe(200);
@@ -20,16 +20,25 @@ test('current teaching scope filters retakes and rejects homework and lesson act
     expect(response.status(), result.EM).toBe(201);
     return result.data;
   };
-  const classes = await get('/classes'), subjects = await get('/subjects');
-  const cls = classes.find(c => c.name === 'QA Class 0'), subject = subjects.find(s => s.code === 'MATH');
+  const classes = await get('/classes');
+  const cls = classes.find(c => c.name === 'QA Class 0');
+  const account = `boundary-teacher-${test.info().workerIndex}`;
+  const owner = await create('/users', admin, { name: 'QA Boundary Teacher', email: `${account}@test.invalid`, password: scenarioPassword, role: 'SUBJECT_TEACHER' });
+  const subject = await create('/subjects', admin, { name: 'QA Boundary Subject', code: `BOUNDARY_${test.info().workerIndex}`, gradeLevels: [10] });
+  const teacher = await signIn(account, scenarioPassword);
+  const pupilAccount = `boundary-pupil-${test.info().workerIndex}`, outsideAccount = `boundary-outside-${test.info().workerIndex}`;
+  await create('/users', admin, { name: 'QA Boundary Pupil', email: `${pupilAccount}@test.invalid`, password: scenarioPassword, role: 'STUDENT', classId: cls._id });
+  await create('/users', admin, { name: 'QA Boundary Outside', email: `${outsideAccount}@test.invalid`, password: scenarioPassword, role: 'STUDENT', classId: classes.find(c => c.name === 'QA Transfer Class 0')._id });
+  const pupil = await signIn(pupilAccount, scenarioPassword), outsidePupil = await signIn(outsideAccount, scenarioPassword);
   const refs = { classId: cls._id, subjectId: subject._id, academicYearId: cls.academicYearId._id || cls.academicYearId };
+  await create('/assignments', admin, { ...refs, teacherId: owner._id });
   const homework = await create('/homeworks', teacher, { ...refs, title: 'Scope stale homework', availableFrom: '2026-09-01', dueAt: '2027-05-31' });
   const lesson = await create('/lesson-plans', teacher, { ...refs, title: 'Scope stale lesson', objectives: 'Objectives', content: 'Content', activities: [{ title: 'Activity', durationMinutes: 10 }] });
   await create('/retake-requests', pupil, { subjectId: subject._id, reason: 'Scope own retake' });
   await create('/retake-requests', outsidePupil, { subjectId: subject._id, reason: 'Scope outside retake' });
   await page.goto('/login');
-  await page.getByLabel('Email', { exact: true }).fill('teacher0@test.invalid');
-  await page.getByLabel('Mật khẩu', { exact: true }).fill('Phase0@Test123');
+  await page.getByLabel('Email', { exact: true }).fill(`${account}@test.invalid`);
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(scenarioPassword);
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   const loaded = page.waitForResponse(r => r.url().endsWith('/retake-requests') && r.request().method() === 'GET');

@@ -60,6 +60,25 @@ const send = async (receiver, marker, sender = f.otherTeacher) => {
   const result = await call(sender, 'POST', '/messages', { receiverId: String(receiver._id), body: marker }); assert.equal(result.status, 201, result.EM);
 };
 
+test('Vercel notification streams finish without attaching a dispatcher and still require authentication', async () => {
+  const previous = process.env.VERCEL;
+  const baseline = eventBus.listenerCount('notification.created');
+  process.env.VERCEL = '1';
+  try {
+    const response = await fetch(origin + '/notifications/stream', { headers: headers(f.teacher) });
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(await response.text(), '');
+    assert.equal(eventBus.listenerCount('notification.created'), baseline);
+    const anonymous = await fetch(origin + '/notifications/stream');
+    assert.equal(anonymous.status, 401);
+    await anonymous.text();
+  } finally {
+    if (previous === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = previous;
+  }
+});
+
 test('healthy nonzero-version SSE sessions retain ordered own events across heartbeats and clean up their shared dispatcher', async () => {
   await f.models.user.updateOne({ _id: f.teacher._id }, { 'security.sessionVersion': 7 });
   const baseline = eventBus.listenerCount('notification.created');

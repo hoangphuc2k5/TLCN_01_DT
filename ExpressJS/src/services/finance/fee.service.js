@@ -179,7 +179,8 @@ function createFeeService(dependencies) {
     if (query.invoiceId) filter.invoiceId = objectId(query.invoiceId, 'invoiceId');
     return persistence.listPaymentsFind(filter, {
       populate: [
-        { path: 'invoiceId' }, { path: 'studentId', select: USER_DISPLAY_FIELDS },
+        { path: 'invoiceId', select: 'title amount paidAmount status dueDate' },
+        { path: 'studentId', select: USER_DISPLAY_FIELDS },
         { path: 'recordedBy', select: USER_DISPLAY_FIELDS },
       ],
       limit: 200,

@@ -54,6 +54,14 @@ const Assignment = require("../src/models/admin/teacher-assignment.model");
 const { ROLE_PERMISSIONS } = require('../src/config/constants/permissions.config');
 const { legacyPermissionsToEntries, DEFAULT_ROLE_LEVELS } = require('../src/config/constants/permission-catalog.config');
 const cache = require("../src/config/container").services["role-permission-cache"];
+const authThrottle = require('../src/config/container').services['auth-throttle'];
+const consumeAuthAttempt = authThrottle.consume;
+// The isolated suite compresses hundreds of legitimate logins from one
+// loopback IP into ten minutes. Preserve account/MFA limits and production
+// routing; give only this fixture's shared IP bucket a suite-sized budget.
+authThrottle.consume = (channel, identity, limit, now) => consumeAuthAttempt(
+  channel, identity, channel === 'ip' ? 1000 : limit, now
+);
 
 let mongo, server, messageGateway, storageRoot;
 async function start() {

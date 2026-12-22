@@ -1,12 +1,13 @@
 import { test, expect } from '@playwright/test';
+const scenarioPassword = 'Integration@Test123456!';
 
 test('teacher history, Excel, dashboard and exams respect subject scope, revocation and academic year', async ({ page, request }) => {
   test.setTimeout(60000);
-  const signIn = async account => {
-    const r = await request.post('/v1/api/auth/login', { data: { email: `${account}@test.invalid`, password: 'Phase0@Test123' } });
+  const signIn = async (account, password = 'Phase0@Test123') => {
+    const r = await request.post('/v1/api/auth/login', { data: { email: `${account}@test.invalid`, password } });
     expect(r.status()).toBe(200); return { Authorization: `Bearer ${(await r.json()).data.access_token}` };
   };
-  const admin = await signIn('admin0'), teacher = await signIn('teacher0'), student = await signIn('student0');
+  const admin = await signIn('admin0');
   const get = async (path, headers = admin) => {
     const r = await request.get(`/v1/api${path}`, { headers }); expect(r.status()).toBe(200);
     return (await r.json()).data;
@@ -16,16 +17,24 @@ test('teacher history, Excel, dashboard and exams respect subject scope, revocat
     expect(r.status(), body.EM).toBe(status); return body.data;
   };
   const classes = await get('/classes'), subjects = await get('/subjects');
-  const cls = classes.find(row => row.name === 'QA Class 0'), math = subjects.find(row => row.code === 'MATH');
+  const year = classes.find(row => row.name === 'QA Class 0').academicYearId._id;
+  const math = subjects.find(row => row.code === 'MATH');
+  const suffix = test.info().workerIndex;
+  const account = `read-scope-teacher-${suffix}`, pupilAccount = `read-scope-student-${suffix}`;
+  const cls = await post('/classes', { name: `QA Read Scope Class ${suffix}`, gradeLevel: 10, academicYearId: year });
+  const owner = await post('/users', { name: 'QA Read Scope Teacher', email: `${account}@test.invalid`, password: scenarioPassword, role: 'SUBJECT_TEACHER' });
+  await post('/users', { name: 'QA Read Scope Student', email: `${pupilAccount}@test.invalid`, password: scenarioPassword, role: 'STUDENT', classId: cls._id });
+  await post('/assignments', { teacherId: owner._id, classId: cls._id, subjectId: math._id, academicYearId: year });
+  const teacher = await signIn(account, scenarioPassword), student = await signIn(pupilAccount, scenarioPassword);
   const pupil = await get('/auth/me', student), me = await get('/auth/me', teacher);
-  const refs = { classId: cls._id, subjectId: math._id, academicYearId: cls.academicYearId._id || cls.academicYearId };
+  const refs = { classId: cls._id, subjectId: math._id, academicYearId: year };
   const lit = await post('/subjects', { name: 'QA Literature Read Scope', code: 'LIT_READ_SCOPE', gradeLevels: [10] });
   for (const [subjectId, period, note] of [[math._id, 1, 'READ_SCOPE_MATH'], [lit._id, 2, 'READ_SCOPE_FORBIDDEN_LIT']]) {
     await post('/attendance', { classId: cls._id, subjectId, date: '2026-12-21', period, records: [{ studentId: pupil._id, status: 'PRESENT', note }] }, admin, 200);
   }
   await page.goto('/login');
-  await page.getByLabel('Email', { exact: true }).fill('teacher0@test.invalid');
-  await page.getByLabel('Mật khẩu', { exact: true }).fill('Phase0@Test123');
+  await page.getByLabel('Email', { exact: true }).fill(`${account}@test.invalid`);
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(scenarioPassword);
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   const historyLoaded = page.waitForResponse(r => r.url().endsWith('/v1/api/attendance') && r.request().method() === 'GET');

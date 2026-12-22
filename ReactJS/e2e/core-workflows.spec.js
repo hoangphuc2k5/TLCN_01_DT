@@ -78,7 +78,8 @@ test('parent sees only own child in grades, fees and nested attendance', async (
     await expect(page.getByRole('cell', { name: 'student 1', exact: true })).toHaveCount(0);
   }
   await openPage(page, '/attendance');
-  await page.getByRole('button', { name: 'Mở rộng dòng', exact: true }).click();
+  const originalSession = page.getByRole('row').filter({ has: page.getByRole('cell', { name: '01/09/2026', exact: true }) });
+  await originalSession.getByRole('button', { name: 'Mở rộng dòng', exact: true }).click();
   await expect(page.getByRole('cell', { name: 'student 0', exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'peer 0', exact: true })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/parent-attendance.png', fullPage: true });

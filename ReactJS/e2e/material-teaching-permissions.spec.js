@@ -2,8 +2,11 @@ import { test, expect } from '@playwright/test';
 import axe from 'axe-core';
 
 const password = 'MaterialsDemo@Test123456!';
-let headers, peerHeaders, assignedLiterature;
-test.beforeAll(async ({ request }) => {
+let headers, peerHeaders, assignedLiterature, materialsAccount, unassignedAccount;
+test.beforeAll(async ({ request }, testInfo) => {
+  const suffix = testInfo.workerIndex;
+  materialsAccount = `materials-scope-${suffix}`;
+  unassignedAccount = `materials-unassigned-${suffix}`;
   const admin = await request.post('/v1/api/auth/login', { data: { email: 'admin0@test.invalid', password: 'Phase0@Test123' } });
   headers = { Authorization: `Bearer ${(await admin.json()).data.access_token}` };
   const peer = await request.post('/v1/api/auth/login', { data: { email: 'teacher0@test.invalid', password: 'Phase0@Test123' } });
@@ -14,11 +17,12 @@ test.beforeAll(async ({ request }) => {
     expect(response.status(), result.EM).toBe(201);
     return result.data;
   };
-  const teacher = await post('/users', { name: 'GV học liệu DEMO', email: 'materials-scope@test.invalid', password, role: 'SUBJECT_TEACHER' });
+  const teacher = await post('/users', { name: 'GV học liệu DEMO', email: `${materialsAccount}@test.invalid`, password, role: 'SUBJECT_TEACHER' });
+  await post('/users', { name: 'GV học liệu chưa phân công', email: `${unassignedAccount}@test.invalid`, password, role: 'SUBJECT_TEACHER' });
   const classes = (await (await request.get('/v1/api/classes', { headers })).json()).data;
   const subjects = (await (await request.get('/v1/api/subjects', { headers })).json()).data;
-  const literature = await post('/subjects', { name: 'QA Literature Materials', code: 'LIT_MATERIAL_SCOPE', gradeLevels: [10] });
-  await post('/subjects', { name: 'QA Unassigned Biology', code: 'BIO_MATERIAL_SCOPE', gradeLevels: [10] });
+  const literature = await post('/subjects', { name: 'QA Literature Materials', code: `LIT_MATERIAL_SCOPE_${suffix}`, gradeLevels: [10] });
+  await post('/subjects', { name: 'QA Unassigned Biology', code: `BIO_MATERIAL_SCOPE_${suffix}`, gradeLevels: [10] });
   for (const [name, subjectId] of [['QA Class 0', literature._id], ['QA Transfer Class 0', subjects.find(s => s.code === 'MATH')._id]]) {
     const cls = classes.find(c => c.name === name);
     const assignment = await post('/assignments', { teacherId: teacher._id, classId: cls._id, subjectId, academicYearId: cls.academicYearId._id || cls.academicYearId });
@@ -26,10 +30,10 @@ test.beforeAll(async ({ request }) => {
   }
 });
 
-async function login(page, account = 'materials-scope') {
+async function login(page, account = materialsAccount) {
   await page.goto('/login');
   await page.getByLabel('Email', { exact: true }).fill(`${account}@test.invalid`);
-  await page.getByLabel('Mật khẩu', { exact: true }).fill(account === 'materials-scope' ? password : 'Phase0@Test123');
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto('/materials');
@@ -131,7 +135,7 @@ test('failed assignment lookup blocks save and does not offer broad subject choi
 });
 
 test('teacher without assignments has no class or subject options', async ({ page }) => {
-  await login(page, 'security0');
+  await login(page, unassignedAccount);
   const dialog = await openDialog(page);
   await expect(dialog.getByText('Bạn chưa có phân công giảng dạy. Liên hệ nhà trường để kiểm tra lớp, môn và năm học.', { exact: true })).toBeVisible();
   await expect(await options(page, dialog, 'Môn')).toHaveCount(0);

@@ -61,8 +61,9 @@ const attachMessageGateway = (server, { heartbeatIntervalMs = 25000 } = {}) => {
         void (async () => {
           const through = await realtime.latestMessageId(user._id);
           let replayCursor = cursor; let replayed = 0;
-          while (through && replayed < 1000) {
+          while (through && replayed < 1000 && client.readyState === WebSocket.OPEN) {
             const missed = await realtime.replayAfter(user._id, replayCursor, through, Math.min(100, 1000 - replayed));
+            if (client.readyState !== WebSocket.OPEN) return;
             for (const message of missed) {
               if (!await send(client, realtime.serializeEvent(message, true))) return;
             }
@@ -70,11 +71,14 @@ const attachMessageGateway = (server, { heartbeatIntervalMs = 25000 } = {}) => {
             if (missed.length) replayCursor = String(missed.at(-1)._id);
             if (missed.length < 100) break;
           }
+          if (client.readyState !== WebSocket.OPEN) return;
           if (replayed === 1000 && replayCursor !== String(through)) {
             if (!await send(client, { type: 'resync.required' })) return;
           }
           await send(client, { type: 'ready', cursor: through ? String(through) : cursor || null });
-        })().catch(() => client.close(1011, 'Replay unavailable'));
+        })().catch(() => {
+          if (client.readyState === WebSocket.OPEN) client.close(1011, 'Replay unavailable');
+        });
       });
     } catch (error) {
       rejectUpgrade(socket, error.statusCode === 403 ? 403 : 401);

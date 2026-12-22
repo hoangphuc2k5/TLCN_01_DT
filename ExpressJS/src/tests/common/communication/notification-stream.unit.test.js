@@ -71,12 +71,23 @@ test('slow heartbeat lookups do not accumulate checks and pending events do not 
   let checks = 0, release, entered;
   const gate = new Promise(resolve => { release = resolve; }), started = new Promise(resolve => { entered = resolve; });
   const context = setup(async () => { if (++checks >= 3) { entered(); await gate; } }, { heartbeatIntervalMs: 10 });
-  await context.handler(context.req, context.res); await started; await pause(40);
-  assert.equal(checks, 3);
-  context.notify(); context.req.emit('close');
-  assert.equal(context.eventBus.listenerCount('notification.created'), 0);
-  release(); await pause(0);
-  assert.deepEqual(context.res.chunks, ['retry: 5000\n\n']);
+  const watchdog = new AbortController();
+  try {
+    await context.handler(context.req, context.res);
+    // These fake sockets do not keep Node 22 alive, while the production
+    // heartbeat is intentionally unref'd. A bounded wait supplies that handle.
+    await Promise.race([started, pause(1000, undefined, { signal: watchdog.signal }).then(() => {
+      throw new Error('Notification heartbeat did not start');
+    })]);
+    await pause(40);
+    assert.equal(checks, 3);
+    context.notify(); context.req.emit('close');
+    assert.equal(context.eventBus.listenerCount('notification.created'), 0);
+    release(); await pause(0);
+    assert.deepEqual(context.res.chunks, ['retry: 5000\n\n']);
+  } finally {
+    watchdog.abort(); context.req.emit('close'); release();
+  }
 });
 
 test('unknown recipients are ignored and repeated close notifications are harmless', async () => {
