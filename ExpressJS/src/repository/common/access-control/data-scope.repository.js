@@ -21,6 +21,10 @@ class DataScopeRepository {
   homeClassesFind(arg1) {
     return this.models["class"].find(arg1).lean();
   }
+
+  academicYearsFind(filter) {
+    return this.models['academic-year'].find(filter).select('startDate endDate').lean();
+  }
 }
 
 module.exports = DataScopeRepository;

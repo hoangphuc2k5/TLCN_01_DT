@@ -43,16 +43,32 @@ function createDataScopeService(dependencies) {
         ? persistence.homeClassesFind({ schoolId: actor.schoolId, homeroomTeacherId: actor._id })
         : Promise.resolve([]),
     ]);
+    const years = resource === 'attendance' ? await persistence.academicYearsFind({
+      schoolId: actor.schoolId, _id: { $in: [...assignments, ...homeClasses].map(row => row.academicYearId).filter(Boolean) },
+    }) : [];
+    const attendanceRule = (classId, academicYearId, subjectId) => {
+      const year = years.find(row => String(row._id) === String(academicYearId));
+      if (!year?.startDate || !year?.endDate) return null;
+      const start = new Date(year?.startDate), end = new Date(year?.endDate);
+      if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start > end) return null;
+      // Match both canonical UTC date-only records and legacy instants on the
+      // same Vietnam calendar days, including the final day of the school year.
+      const from = start.setUTCHours(0, 0, 0, 0) - 7 * 3600000;
+      const until = end.setUTCHours(0, 0, 0, 0) + 17 * 3600000;
+      return { classId, ...(subjectId ? { subjectId } : {}), date: { $gte: new Date(from), $lt: new Date(until) } };
+    };
     const rules = [
       ...assignments.map(a => resource === 'grades'
         ? { classId: a.classId, subjectId: a.subjectId, academicYearId: a.academicYearId }
         : resource === 'exams' ? { classId: a.classId, subjectId: { $in: [a.subjectId, null] }, academicYearId: a.academicYearId }
-          : resource === 'attendance' ? { classId: a.classId, subjectId: a.subjectId }
+          : resource === 'attendance' ? (a.subjectId ? attendanceRule(a.classId, a.academicYearId, a.subjectId) : null)
+            : resource === 'timetable' ? { classId: a.classId, academicYearId: a.academicYearId }
           : { classId: a.classId }),
       // Exam access includes answer keys and grading; homeroom membership alone is insufficient.
-      ...(resource === 'exams' ? [] : homeClasses).map(c => resource === 'grades'
-        ? { classId: c._id, academicYearId: c.academicYearId } : { classId: c._id }),
-    ];
+      ...(resource === 'exams' ? [] : homeClasses).map(c => ['grades', 'timetable'].includes(resource)
+        ? { classId: c._id, academicYearId: c.academicYearId }
+        : resource === 'attendance' ? attendanceRule(c._id, c.academicYearId) : { classId: c._id }),
+    ].filter(Boolean);
     return rules.length ? { $or: rules } : { _id: { $in: [] } };
   };
   

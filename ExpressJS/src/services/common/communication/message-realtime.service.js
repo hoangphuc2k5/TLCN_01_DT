@@ -10,6 +10,24 @@ function createMessageRealtimeService(dependencies) {
   const TICKET_AUDIENCE = 'message-realtime';
   const TICKET_ISSUER = 'school-management-api';
   const TICKET_TTL_SECONDS = 60;
+
+  const sessionFor = user => Object.freeze({
+    userId: String(user._id), sessionVersion: user.security?.sessionVersion || 0,
+    role: user.role, schoolId: String(user.schoolId || ''), clusterId: String(user.clusterId || ''),
+  });
+  const authenticateSession = async session => {
+    const user = await persistence.userFindById2(session.userId);
+    if (!user || user.status !== STATUS.ACTIVE || user.security?.mustChangePassword
+      || session.sessionVersion !== (user.security?.sessionVersion || 0)
+      || (session.role !== undefined && session.role !== user.role)
+      || (session.schoolId !== undefined && session.schoolId !== String(user.schoolId || ''))
+      || (session.clusterId !== undefined && session.clusterId !== String(user.clusterId || ''))) {
+      throw new ApiError(401, 'Phiên realtime đã bị thu hồi');
+    }
+    const role = await roleCache.getRole(user.role);
+    if (!role || !visibleRole(user, role)) throw new ApiError(403, 'Vai trò không tồn tại hoặc đã bị vô hiệu hóa');
+    return user;
+  };
   
   const issueTicket = async actor => {
     const user = await persistence.userFindById(actor._id);
@@ -34,13 +52,7 @@ function createMessageRealtimeService(dependencies) {
       throw new ApiError(401, 'Ticket realtime hết hạn hoặc không hợp lệ');
     }
     if (decoded.purpose !== TICKET_AUDIENCE || !decoded.sub) throw new ApiError(401, 'Ticket realtime không hợp lệ');
-    const user = await persistence.userFindById2(decoded.sub);
-    if (!user || user.status !== STATUS.ACTIVE || (decoded.sessionVersion || 0) !== (user.security?.sessionVersion || 0)) {
-      throw new ApiError(401, 'Phiên realtime đã bị thu hồi');
-    }
-    const role = await roleCache.getRole(user.role);
-    if (!role || !visibleRole(user, role)) throw new ApiError(403, 'Vai trò không tồn tại hoặc đã bị vô hiệu hóa');
-    return user;
+    return authenticateSession({ userId: decoded.sub, sessionVersion: decoded.sessionVersion || 0 });
   };
   
   const serializeEvent = (message, replay = false) => ({
@@ -62,7 +74,7 @@ function createMessageRealtimeService(dependencies) {
     return persistence.replayAfterFind(filter, { _id: 1 }, limit);
   };
   
-  return { issueTicket, authenticateTicket, serializeEvent, latestMessageId, replayAfter };
+  return { issueTicket, authenticateTicket, authenticateSession, sessionFor, serializeEvent, latestMessageId, replayAfter };
   
 }
 
