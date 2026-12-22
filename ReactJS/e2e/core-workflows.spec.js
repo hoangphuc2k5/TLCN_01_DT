@@ -33,6 +33,7 @@ for (const [path, endpoint, forbidden] of [
   test(`reader has no write controls on ${path}`, async ({ page }) => {
     await login(page, 'reader0');
     await openPage(page, path, endpoint);
+    if (path === '/announcements') await page.getByRole('tab', { name: 'Hệ thống', exact: true }).click();
     for (const name of forbidden) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
     if (path === '/library') {
       await page.getByRole('tab', { name: 'Mượn / Trả' }).click();
@@ -93,6 +94,7 @@ test('parent dashboard excludes stale foreign child and receives class notice', 
   await expect(page.getByRole('cell', { name: 'student 0', exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'peer 0', exact: true })).toHaveCount(0);
   await openPage(page, '/announcements');
+  await page.getByRole('tab', { name: 'Hệ thống', exact: true }).click();
   await expect(page.getByRole('cell', { name: 'QA Parent Notice 0', exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'QA Parent Notice 1', exact: true })).toHaveCount(0);
 });
@@ -160,6 +162,7 @@ test('school admin sees edit only for owned roles after reloading account data',
   await expect(shared.getByRole('button', { name: 'Sửa', exact: true })).toHaveCount(0);
   await expect(page.getByRole('row').filter({ hasText: 'QA_LOCAL_1' })).toHaveCount(0);
   await openPage(page, '/announcements');
+  await page.getByRole('tab', { name: 'Hệ thống', exact: true }).click();
   await expect(page.getByRole('row').filter({ hasText: 'QA Notice 0' }).getByRole('button', { name: 'Xóa', exact: true })).toBeVisible();
 });
 
