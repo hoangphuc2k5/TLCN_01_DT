@@ -34,6 +34,12 @@ function createWriteScopeService(dependencies) {
       teacherId: actor._id, ...(subjectId ? { subjectId } : {}),
     }))) throw new ApiError(403, 'Không được phân công lớp/môn này');
   };
+  const teachingSubject = async (actor, schoolId, subjectId) => {
+    if (![ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(actor.role)) return;
+    if (!await persistence.teachingExists({ schoolId, teacherId: actor._id, subjectId: objectId(subjectId, 'subjectId') })) {
+      throw new ApiError(403, 'Không được phân công giảng dạy môn này');
+    }
+  };
   const academicReferences = async (actor, data, { homeroomAllowed = false, expectedSchoolId, historicalStudent = false } = {}) => {
     const cls = await scopedDocument(Class, actor, data.classId);
     if (expectedSchoolId && String(cls.schoolId) !== String(expectedSchoolId)) throw new ApiError(403, 'Lớp không thuộc trường được chọn');
@@ -47,7 +53,7 @@ function createWriteScopeService(dependencies) {
     await teaching(actor, cls, data.subjectId, homeroomAllowed);
     return cls;
   };
-  return { pick, scopedDocument, reference, targetSchool, academicReferences, teaching };
+  return { pick, scopedDocument, reference, targetSchool, academicReferences, teaching, teachingSubject };
   
 }
 

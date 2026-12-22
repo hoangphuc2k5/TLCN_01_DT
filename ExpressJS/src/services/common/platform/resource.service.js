@@ -8,7 +8,7 @@ function createResourceService(dependencies) {
   const FacilityRequest = "facility-request";
   const { ROLES } = require("../../../config/constants/roles.config");
   const { schoolScope, personalStudentIds } = dependencies.services["data-scope"];
-  const { scopedDocument, reference, targetSchool, pick, academicReferences } = dependencies.services["write-scope"];
+  const { scopedDocument, reference, targetSchool, pick, academicReferences, teachingSubject } = dependencies.services["write-scope"];
   const User = "user";
   const Subject = "subject";
   
@@ -32,9 +32,13 @@ function createResourceService(dependencies) {
   
   const materialPayload = async (actor, data) => {
     if (!data.title) throw new ApiError(400, 'Thiếu tiêu đề');
+    if (data.isShared !== undefined && ![true, false, 'true', 'false'].includes(data.isShared)) throw new ApiError(400, 'isShared phải là true hoặc false');
     const schoolId = await targetSchool(actor, data.schoolId);
     if (data.classId) await academicReferences(actor, data, { expectedSchoolId: schoolId });
-    if (data.subjectId) await reference(Subject, data.subjectId, schoolId);
+    if (data.subjectId) {
+      await reference(Subject, data.subjectId, schoolId);
+      if (!data.classId) await teachingSubject(actor, schoolId, data.subjectId);
+    }
     return {
       schoolId,
       title: data.title,
@@ -45,7 +49,7 @@ function createResourceService(dependencies) {
       fileType: data.fileType || 'LINK',
       topic: data.topic || '',
       description: data.description || '',
-      isShared: data.isShared !== false,
+      isShared: data.isShared === undefined || data.isShared === true || data.isShared === 'true',
     };
   };
   const createMaterial = async (actor, data) => persistence.createMaterialCreate(await materialPayload(actor, data));

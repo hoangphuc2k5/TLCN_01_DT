@@ -145,6 +145,7 @@ const MaterialsPage = () => {
       {usage && <Typography.Paragraph type="secondary">Dung lượng trường: {(usage.usedBytes / 1024 ** 2).toFixed(2)} / {(usage.quotaBytes / 1024 ** 2).toFixed(2)} MB · Tối đa {(usage.maxFileBytes / 1024 ** 2).toFixed(0)} MB/file</Typography.Paragraph>}
       <Table
         rowKey="_id"
+        scroll={{ x: 'max-content' }}
         dataSource={rows}
         columns={[
           { title: 'Tiêu đề', dataIndex: 'title' },
