@@ -4,6 +4,7 @@ function createTimetableService(dependencies) {
   const persistence = dependencies.persistence;
   const ApiError = require("../../utils/common/http/api-error.util");
   const { ROLES } = require("../../config/constants/roles.config");
+  const { USER_DISPLAY_FIELDS } = require('../../config/constants/user-reference.config');
   const { schoolScope, personalStudentIds, objectId } = dependencies.services["data-scope"];
   const scopeFor = dependencies.services["timetable-scope"];
   const transaction = dependencies.services["schedule-transaction"];
@@ -14,7 +15,13 @@ function createTimetableService(dependencies) {
     const scope = await scopeFor(actor, query);
     if (await personalStudentIds(actor) !== null) scope.$and.push({ status: 'APPROVED' });
     if (query.teacherId) scope.$and.push({ 'slots.teacherId': objectId(query.teacherId, 'teacherId') });
-    return persistence.listTimetablesFind(scope, { populate: 'classId slots.subjectId slots.teacherId academicYearId', limit: 0 });
+    return persistence.listTimetablesFind(scope, {
+      populate: [
+        { path: 'classId' }, { path: 'slots.subjectId' },
+        { path: 'slots.teacherId', select: USER_DISPLAY_FIELDS }, { path: 'academicYearId' },
+      ],
+      limit: 0,
+    });
   };
   
   const validateReferences = async (schoolId, academicYearId, classId, slots, session = null) => {

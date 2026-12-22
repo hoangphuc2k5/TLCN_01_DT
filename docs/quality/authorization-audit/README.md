@@ -1,5 +1,7 @@
 # Rà soát tổng thể phân quyền EduMoet
 
+**Cập nhật sau sửa:** nhóm F1 đã được sửa trên nhánh local `fix/user-reference-privacy`; xem [phạm vi sửa và kiểm thử hồi quy](../user-reference-privacy.md). Các phát hiện và số liệu bên dưới ghi nhận snapshot trước sửa. Script kiểm tra hồ sơ hiện đã chuyển từ xác nhận rò rỉ sang yêu cầu chỉ trả trường hiển thị.
+
 Kết quả: còn **một nhóm lỗi kỹ thuật đã tái hiện: trả thừa dữ liệu hồ sơ qua tham chiếu User (F1)**. Nhóm này ảnh hưởng nhiều API, gồm cả trường hợp đọc hồ sơ tác giả thông báo SYSTEM từ trường khác. Hai hành vi B1/B2 dưới đây cần chốt quy tắc nghiệp vụ trước khi đổi quyền. Chưa phát hiện thêm thao tác ghi trái quyền trong các ca đã chạy; kết quả này không chứng minh mọi tổ hợp dữ liệu đều an toàn.
 
 Đây là báo cáo kiểm tra, chưa sửa mã ứng dụng. Không push, tạo PR hay merge. Dữ liệu kiểm tra nằm trong MongoDB replica set tạm do fixture tạo; không dùng hoặc reset CSDL demo đang chạy.
@@ -110,6 +112,6 @@ npm test
 npm run lint
 ```
 
-Sau đó trong `ReactJS`: `npm test`, `npm run lint`, `npm run build`. Ma trận cập nhật CSV/JSON khi chạy thành công. Script profile là công cụ tái hiện snapshot trước sửa, nằm ngoài bộ `npm test`; khi F1 được sửa, assertion xác nhận rò rỉ sẽ không còn đúng và cần thay bằng kiểm thử hồi quy an toàn.
+Sau đó trong `ReactJS`: `npm test`, `npm run lint`, `npm run build`. Ma trận cập nhật CSV/JSON khi chạy thành công. Tại thời điểm rà soát ban đầu, script profile tái hiện rò rỉ của snapshot trước sửa. Trong bản sửa F1, script đã chuyển sang assertion reference tối thiểu; kiểm thử schema của cả tám API cũng được bổ sung vào bộ `npm test`.
 
 Kết quả lượt này: **backend 525/525, frontend 39/39, lint hai phía và build frontend đạt; ma trận 3/3 nhóm, probe 8/8 khớp quan sát**. Không có kiểm thử nào bị bỏ qua trong hai suite chính. Môi trường thực thi chi tiết và giới hạn runtime được ghi trong `verification.json`.

@@ -1,5 +1,5 @@
-// Reproduction evidence for the pre-remediation snapshot. OBSERVED tests confirm a leak;
-// they are deliberately excluded from npm test and are not security acceptance tests.
+// Post-remediation privacy and file-scope regression checks. The permanent
+// response-schema coverage also runs in src/tests/common/identity/user-reference-privacy.integration.test.js.
 const { test, before, beforeEach, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -29,11 +29,8 @@ const raw = (actor, method, url, body) => fetch(origin + url, { method, headers:
 const call = async (actor, method, url, body) => { const r = await raw(actor, method, url, body); return { status: r.status, ...(await r.json()) }; };
 const refs = () => ({ classId: String(f.cls._id), subjectId: String(f.subject._id), academicYearId: String(f.year._id) });
 const privateProfile = actor => call(actor, 'PUT', '/auth/profile', { address: `DEMO_PRIVATE_HOME_${actor.role}`, phone: 'DEMO_PRIVATE_PHONE', dateOfBirth: '1990-02-03' });
-const assertPrivate = (profile, actor) => {
-  assert.equal(profile.address, `DEMO_PRIVATE_HOME_${actor.role}`);
-  assert.equal(profile.phone, 'DEMO_PRIVATE_PHONE');
-  assert.equal(profile.dateOfBirth, '1990-02-03T00:00:00.000Z');
-  assert.equal(profile.password, undefined); assert.equal(profile.security, undefined);
+const assertDisplay = (profile, actor) => {
+  assert.deepEqual(profile, { _id: String(actor._id), name: actor.name, code: actor.code });
 };
 const multipart = async (actor, url, fields) => {
   const body = new FormData();
@@ -43,7 +40,7 @@ const multipart = async (actor, url, fields) => {
   return { status: r.status, ...(await r.json()) };
 };
 
-test('OBSERVED F1/A: SYSTEM announcements disclose the author personal profile across school boundaries', async () => {
+test('REGRESSION F1/A: SYSTEM announcements expose only author display fields across school boundaries', async () => {
   assert.equal((await privateProfile(f.superAdmin)).status, 200);
   const notice = await call(f.superAdmin, 'POST', '/announcements', { scope: 'SYSTEM', title: 'Shared synthetic announcement', content: 'Public announcement body' }); assert.equal(notice.status, 201, notice.EM);
   for (const actor of [f.otherTeacher, f.student, f.foreignStudent]) {
@@ -52,11 +49,11 @@ test('OBSERVED F1/A: SYSTEM announcements disclose the author personal profile a
     assert.ok(!directory.data.some(row => row._id === String(f.superAdmin._id)));
     const list = await call(actor, 'GET', '/announcements'); assert.equal(list.status, 200);
     const row = list.data.find(row => row._id === notice.data._id); assert.ok(row);
-    assertPrivate(row.createdBy, f.superAdmin);
+    assertDisplay(row.createdBy, f.superAdmin);
   }
 });
 
-test('OBSERVED F1/B: attendance, grades and timetables return full teacher profile fields to students, parents and peer teachers', async () => {
+test('REGRESSION F1/B: attendance, grades and timetables omit teacher private profiles', async () => {
   assert.equal((await privateProfile(f.teacher)).status, 200);
   await f.models.timetable.create({ schoolId: f.school._id, classId: f.cls._id, academicYearId: f.year._id, status: 'APPROVED', slots: [{ dayOfWeek: 1, period: 1, subjectId: f.subject._id, teacherId: f.teacher._id }] });
   const attendance = await call(f.teacher, 'POST', '/attendance', { ...refs(), date: '2026-12-21', period: 1, records: [{ studentId: String(f.student._id), status: 'PRESENT' }] }); assert.equal(attendance.status, 200, attendance.EM);
@@ -64,28 +61,28 @@ test('OBSERVED F1/B: attendance, grades and timetables return full teacher profi
   for (const actor of [f.student, f.parent, f.otherTeacher]) {
     const directory = await call(actor, 'GET', `/users/directory?q=${encodeURIComponent(f.teacher.email)}`); assert.equal(directory.status, 200);
     const publicTeacher = directory.data.find(row => row._id === String(f.teacher._id)); assert.ok(publicTeacher); assert.equal(publicTeacher.address, undefined);
-    const sessions = await call(actor, 'GET', '/attendance'); assert.equal(sessions.status, 200); assertPrivate(sessions.data[0].teacherId, f.teacher);
-    const grades = await call(actor, 'GET', '/grades'); assert.equal(grades.status, 200); assertPrivate(grades.data[0].teacherId, f.teacher);
-    const tables = await call(actor, 'GET', '/timetables'); assert.equal(tables.status, 200); assertPrivate(tables.data[0].slots[0].teacherId, f.teacher);
+    const sessions = await call(actor, 'GET', '/attendance'); assert.equal(sessions.status, 200); assertDisplay(sessions.data[0].teacherId, f.teacher);
+    const grades = await call(actor, 'GET', '/grades'); assert.equal(grades.status, 200); assertDisplay(grades.data[0].teacherId, f.teacher);
+    const tables = await call(actor, 'GET', '/timetables'); assert.equal(tables.status, 200); assertDisplay(tables.data[0].slots[0].teacherId, f.teacher);
   }
 });
 
-test('OBSERVED F1/C: a personal leave list includes the reviewer private profile', async () => {
+test('REGRESSION F1/C: a personal leave list omits the reviewer private profile', async () => {
   assert.equal((await privateProfile(f.academic)).status, 200);
   const leave = await call(f.student, 'POST', '/leave-requests', { type: 'STUDENT_ABSENCE', reason: 'Synthetic leave', fromDate: '2026-12-25', toDate: '2026-12-25' }); assert.equal(leave.status, 201, leave.EM);
   const review = await call(f.academic, 'PATCH', `/leave-requests/${leave.data._id}/review`, { status: 'APPROVED' }); assert.equal(review.status, 200, review.EM);
   const list = await call(f.student, 'GET', '/leave-requests'); assert.equal(list.status, 200);
-  assertPrivate(list.data.find(row => row._id === leave.data._id).reviewedBy, f.academic);
+  assertDisplay(list.data.find(row => row._id === leave.data._id).reviewedBy, f.academic);
 });
 
-test('OBSERVED F1/D: payment history includes an otherwise inaccessible global administrator private profile', async () => {
+test('REGRESSION F1/D: payment history omits the global recorder private profile', async () => {
   assert.equal((await privateProfile(f.superAdmin)).status, 200);
   const invoice = await call(f.superAdmin, 'POST', '/fees', { schoolId: String(f.school._id), studentId: String(f.student._id), academicYearId: String(f.year._id), title: 'Synthetic invoice', amount: 100, dueDate: '2027-01-01' }); assert.equal(invoice.status, 201, invoice.EM);
   const paid = await call(f.superAdmin, 'POST', '/payments', { invoiceId: invoice.data._id, amount: 50, method: 'CASH' }); assert.equal(paid.status, 200, paid.EM);
   const users = await call(f.admin, 'GET', '/users?role=SUPER_ADMIN'); assert.equal(users.status, 200); assert.deepEqual(users.data, []);
   const list = await call(f.admin, 'GET', '/payments'); assert.equal(list.status, 200);
   const row = list.data.find(row => row.invoiceId._id === invoice.data._id); assert.ok(row);
-  assertPrivate(row.recordedBy, f.superAdmin);
+  assertDisplay(row.recordedBy, f.superAdmin);
 });
 
 test('DENIED: private material file metadata, bytes, download history and deletion remain owned and school scoped', async () => {

@@ -4,6 +4,7 @@ function createGradeService(dependencies) {
   const { isTransactionUnavailable } = require('../../utils/common/database/transaction-error.util');
   const { getGradeStrategy } = dependencies.services["grade-strategy"];
   const { ROLES } = require("../../config/constants/roles.config");
+  const { USER_DISPLAY_FIELDS } = require('../../config/constants/user-reference.config');
   const { buildExportScope } = dependencies.services["export-scope"];
   const { academicReferences, scopedDocument } = dependencies.services["write-scope"];
   const { parseGradeTarget, linkedScore, assignOralSlots, WEIGHTS } = require('../../utils/common/academics/grade-target.util');
@@ -43,7 +44,11 @@ function createGradeService(dependencies) {
     const { filter } = await buildExportScope(actor, 'grades', query);
   
     return persistence.listGradesFind(filter, {
-      populate: 'studentId subjectId classId teacherId',
+      populate: [
+        { path: 'studentId', select: USER_DISPLAY_FIELDS },
+        { path: 'subjectId' }, { path: 'classId' },
+        { path: 'teacherId', select: USER_DISPLAY_FIELDS },
+      ],
       limit: 200,
     });
   };

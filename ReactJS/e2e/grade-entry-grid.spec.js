@@ -32,6 +32,8 @@ async function openGrid(page) {
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto('/grades');
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Initial automatic context selection must finish before opening a dropdown.
+  await expect(page.getByRole('region', { name: 'Sổ điểm nhập trực tiếp', exact: true }).getByLabel('Miệng 1 — student 0', { exact: true })).toBeVisible();
   await choose(page, 'Lớp', 'QA Class 0');
   await choose(page, 'Môn', 'QA Math');
   await choose(page, 'Học kỳ', 'Học kỳ II');

@@ -4,6 +4,7 @@ function createAnnouncementService(dependencies) {
   const eventBus = dependencies.eventBus;
   const { ROLES } = require("../../../config/constants/roles.config");
   const { ANNOUNCEMENT_SCOPE } = require("../../../config/constants/status.config");
+  const { USER_DISPLAY_FIELDS } = require('../../../config/constants/user-reference.config');
   const { academicReferences, targetSchool } = dependencies.services["write-scope"];
   const { objectId, schoolScope } = dependencies.services["data-scope"];
   const { classAudienceScope, roleAudienceScope } = dependencies.services["audience-scope"];
@@ -29,7 +30,7 @@ function createAnnouncementService(dependencies) {
   
     return persistence.listAnnouncementsFind(filter, {
       populate: [
-        { path: 'createdBy', select: 'name role email' },
+        { path: 'createdBy', select: USER_DISPLAY_FIELDS },
         { path: 'schoolId', select: 'name code' },
         { path: 'classId', select: 'name gradeLevel' },
       ],

@@ -4,6 +4,7 @@ function createLeaveService(dependencies) {
   const eventBus = dependencies.eventBus;
   const { LEAVE_STATUS, LEAVE_TYPES } = require("../../../config/constants/status.config");
   const { ROLES } = require("../../../config/constants/roles.config");
+  const { USER_DISPLAY_FIELDS } = require('../../../config/constants/user-reference.config');
   const { schoolScope, objectId } = dependencies.services["data-scope"];
   const cache = dependencies.services["role-permission-cache"];
   const schedule = dependencies.services["teaching-schedule"];
@@ -32,7 +33,13 @@ function createLeaveService(dependencies) {
     }
   
     return persistence.listLeavesFind(filter, {
-      populate: 'requesterId studentId reviewedBy makeup.classId makeup.subjectId absenceSlots.classId absenceSlots.subjectId',
+      populate: [
+        { path: 'requesterId', select: USER_DISPLAY_FIELDS },
+        { path: 'studentId', select: USER_DISPLAY_FIELDS },
+        { path: 'reviewedBy', select: USER_DISPLAY_FIELDS },
+        { path: 'makeup.classId' }, { path: 'makeup.subjectId' },
+        { path: 'absenceSlots.classId' }, { path: 'absenceSlots.subjectId' },
+      ],
       limit: 100,
     });
   };

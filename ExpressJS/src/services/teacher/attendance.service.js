@@ -3,6 +3,7 @@ function createAttendanceService(dependencies) {
   const ApiError = require("../../utils/common/http/api-error.util");
   const eventBus = dependencies.eventBus;
   const { ROLES } = require("../../config/constants/roles.config");
+  const { USER_DISPLAY_FIELDS } = require('../../config/constants/user-reference.config');
   const { buildExportScope } = dependencies.services["export-scope"];
   const { academicReferences, reference, pick } = dependencies.services["write-scope"];
   const User = "user";
@@ -27,8 +28,8 @@ function createAttendanceService(dependencies) {
       populate: [
         { path: 'classId', select: 'name gradeLevel' },
         { path: 'subjectId', select: 'name code' },
-        { path: 'teacherId', select: 'name code' },
-        { path: 'records.studentId', select: 'name code' },
+        { path: 'teacherId', select: USER_DISPLAY_FIELDS },
+        { path: 'records.studentId', select: USER_DISPLAY_FIELDS },
       ],
       limit: 100,
     });
