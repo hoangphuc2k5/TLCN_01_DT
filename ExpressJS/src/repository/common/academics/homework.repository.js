@@ -10,6 +10,10 @@ class HomeworkRepository {
     return this.models["user"].find(arg1).select('classId');
   }
 
+  assignmentsFind(filter) {
+    return this.models['teacher-assignment'].find(filter).select('classId subjectId academicYearId').lean();
+  }
+
   validateReferencesExists(arg1) {
     return this.models["teacher-assignment"].exists(arg1);
   }

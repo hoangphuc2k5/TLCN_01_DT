@@ -24,6 +24,8 @@ function createHomeworkService(dependencies) {
       clauses.push({ classId: { $in: students.map(s => s.classId).filter(Boolean) }, status: { $in: ['PUBLISHED', 'CLOSED'] } });
     } else if (teachers.includes(actor.role)) {
       clauses.push({ teacherId: actor._id });
+      const assignments = await persistence.assignmentsFind({ ...(await schoolScope(actor)), teacherId: actor._id });
+      clauses.push(assignments.length ? { $or: assignments.map(({ classId, subjectId, academicYearId }) => ({ classId, subjectId, academicYearId })) } : { _id: { $in: [] } });
     }
     return { $and: clauses };
   };
@@ -108,12 +110,14 @@ function createHomeworkService(dependencies) {
   };
   const publishHomework = async (actor, id) => {
     const row = await getHomework(actor, id); assertOwner(actor, row);
+    if (teachers.includes(actor.role)) await validateReferences(actor, row, row.schoolId);
     const updated = await persistence.updatedFindOneAndUpdate({ _id: row._id, status: 'DRAFT' }, { status: 'PUBLISHED' }, { new: true, runValidators: true });
     if (!updated) throw new ApiError(409, 'Bài tập đã được mở hoặc đã đóng');
     return updated;
   };
   const closeHomework = async (actor, id) => {
     const row = await getHomework(actor, id); assertOwner(actor, row);
+    if (teachers.includes(actor.role)) await validateReferences(actor, row, row.schoolId);
     const updated = await persistence.updatedFindOneAndUpdate2({ _id: row._id, status: 'PUBLISHED' }, { status: 'CLOSED' }, { new: true });
     if (!updated) throw new ApiError(409, 'Bài tập không ở trạng thái đang mở');
     return updated;
@@ -144,12 +148,14 @@ function createHomeworkService(dependencies) {
       return persistence.listSubmissionsFind2({ homeworkId: row._id, studentId: { $in: ids } }, { submittedAt: -1 });
     }
     assertOwner(actor, row);
+    if (teachers.includes(actor.role)) await validateReferences(actor, row, row.schoolId);
     return persistence.listSubmissionsFind3({ homeworkId: row._id, status: { $ne: 'UPLOADING' } }, { submittedAt: 1 });
   };
   const gradeSubmission = async (actor, id, data) => {
     const submission = await persistence.submissionFindById(objectId(id));
     if (!submission) throw new ApiError(404, 'Không tìm thấy bài nộp');
     const row = await getHomework(actor, submission.homeworkId); assertOwner(actor, row);
+    if (teachers.includes(actor.role)) await validateReferences(actor, row, row.schoolId);
     const score = Number(data.score);
     if (!Number.isFinite(score) || score < 0 || score > row.maxScore) throw new ApiError(400, 'Điểm không hợp lệ');
     const feedback = typeof data.feedback === 'string' ? data.feedback.trim() : '';

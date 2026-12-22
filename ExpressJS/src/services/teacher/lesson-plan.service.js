@@ -122,6 +122,7 @@ function createLessonPlanService(dependencies) {
     const row = await get(actor, id);
     assertOwner(actor, row);
     if (!['DRAFT', 'REJECTED'].includes(row.status)) throw new ApiError(409, 'Giáo án không ở trạng thái có thể gửi duyệt');
+    await validateReferences(actor, row.toObject({ depopulate: true }), row.schoolId);
     validateSubmission(row);
     const updated = await persistence.updatedFindOneAndUpdate2({ _id: row._id, status: row.status }, { $set: { status: 'SUBMITTED', submittedAt: new Date(), reviewedBy: null, reviewedAt: null, reviewNote: '' }, $inc: { revision: 1 } }, { new: true, runValidators: true });
     if (!updated) throw new ApiError(409, 'Trạng thái giáo án vừa thay đổi');

@@ -126,7 +126,7 @@ test('report semester filters accept only grade semesters and invoice quantities
 });
 
 test('homework ownership is checked again before writes even if the adapter returns another teacher assignment', async () => {
-  const service = new Homework({ persistence: { rowFindOne: async () => ({ _id: 'homework', teacherId: 'other-teacher' }) }, services: {
+  const service = new Homework({ persistence: { assignmentsFind: async () => [], rowFindOne: async () => ({ _id: 'homework', teacherId: 'other-teacher' }) }, services: {
     'data-scope': { schoolScope: async () => ({ schoolId: 'school' }), personalStudentIds: async () => null, objectId: value => value },
     'write-scope': {},
   } });
