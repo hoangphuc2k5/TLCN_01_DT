@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { gradeTargetSchema } = require('./grade-target.schema');
 
 const optionSchema = new mongoose.Schema(
   {
@@ -51,6 +52,7 @@ const examSchema = new mongoose.Schema(
     sections: { type: [sectionSchema], default: [] },
     subjectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Subject', default: null },
     classId: { type: mongoose.Schema.Types.ObjectId, ref: 'Class', default: null },
+    academicYearId: { type: mongoose.Schema.Types.ObjectId, ref: 'AcademicYear', default: null },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     startAt: { type: Date, default: null },
     endAt: { type: Date, default: null },
@@ -58,6 +60,7 @@ const examSchema = new mongoose.Schema(
     maxAttempts: { type: Number, default: 1, min: 1, max: 10 },
     shuffleQuestions: { type: Boolean, default: false },
     showResults: { type: Boolean, default: true },
+    gradeTarget: { type: gradeTargetSchema, default: null },
     questions: [questionSchema],
     status: { type: String, enum: ['DRAFT', 'PUBLISHED', 'CLOSED'], default: 'DRAFT' },
   },

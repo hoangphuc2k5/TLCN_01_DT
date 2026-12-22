@@ -67,12 +67,15 @@ class ExamRepository {
   }
 
   attemptsFind(arg1, arg2) {
-    return this.models["exam-attempt"].find(arg1).populate('studentId', 'name code').populate('examId', 'title showResults').sort(arg2).limit(100);
+    return this.models["exam-attempt"].find(arg1).populate('studentId', 'name code').populate('examId', 'title showResults gradeTarget').sort(arg2).limit(100);
   }
 
   examsByIdsFind(ids) {
-    return this.models["exam"].find({ _id: { $in: ids } }).select('durationMinutes questions showResults');
+    return this.models["exam"].find({ _id: { $in: ids } }).select('durationMinutes questions showResults gradeTarget createdBy classId subjectId schoolId');
   }
+  gradeSyncOwner(id, schoolId) { return this.models.user.findOne({ _id: id, schoolId, status: 'ACTIVE' }).select('role schoolId clusterId status'); }
+  markAttemptGradeSync(id, values) { return this.models['exam-attempt'].updateOne({ _id: id }, { $set: values }); }
+  readyAttemptsForSync(examId) { return this.models['exam-attempt'].find({ examId, pendingManualGrading: 0, status: { $in: ['SUBMITTED', 'GRADED'] } }).sort({ attemptNumber: -1, submittedAt: -1 }); }
 
   listAttemptsPopulate(document, arg2) {
     return document.populate(arg2);

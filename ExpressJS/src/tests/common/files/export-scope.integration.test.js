@@ -63,7 +63,7 @@ before(async () => {
     await FeeInvoice.create({ schoolId: student.schoolId, studentId: student._id, academicYearId: year._id, title: 'Tuition', amount: 100, dueDate: new Date() });
   }
   await Grade.create({ schoolId: schools[0]._id, classId: classes[0]._id, academicYearId: year._id, subjectId: subjects[1]._id, studentId: students[0]._id, teacherId: actors.teacher._id, average: 9 });
-  for (const c of classes) await Attendance.create({ schoolId: c.schoolId, classId: c._id, teacherId: actors.teacher._id, date: new Date(), records: students.filter(s => String(s.classId) === String(c._id)).map(s => ({ studentId: s._id, status: 'PRESENT' })) });
+  for (const c of classes) await Attendance.create({ schoolId: c.schoolId, classId: c._id, subjectId: subjects[0]._id, teacherId: actors.teacher._id, date: new Date(), records: students.filter(s => String(s.classId) === String(c._id)).map(s => ({ studentId: s._id, status: 'PRESENT' })) });
   server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
@@ -315,7 +315,7 @@ test('school admin cannot edit a globally shared role', async () => {
   assert.equal((await write(`/roles/${role._id}`, actors.school, { permissions: [] }, 'PUT')).status, 403);
 });
 
-const makeExam = (overrides = {}) => Exam.create({ schoolId: schools[0]._id, classId: classes[0]._id, subjectId: subjects[0]._id, createdBy: actors.teacher._id, title: 'Scope exam', status: 'PUBLISHED', questions: [{ type: 'MCQ', prompt: '1+1?', options: [{ key: 'A', text: '2' }], correctKey: 'A', points: 1 }, { type: 'ESSAY', prompt: 'Explain', points: 3 }], ...overrides });
+const makeExam = (overrides = {}) => Exam.create({ schoolId: schools[0]._id, classId: classes[0]._id, subjectId: subjects[0]._id, academicYearId: year._id, createdBy: actors.teacher._id, title: 'Scope exam', status: 'PUBLISHED', questions: [{ type: 'MCQ', prompt: '1+1?', options: [{ key: 'A', text: '2' }], correctKey: 'A', points: 1 }, { type: 'ESSAY', prompt: 'Explain', points: 3 }], ...overrides });
 const read = (path, actor) => fetch(`${origin}/v1/api${path}`, { headers: { Authorization: `Bearer ${jwt.sign({ _id: actor._id }, process.env.JWT_SECRET)}` } });
 
 test('file upload on standalone MongoDB fails clearly without metadata or quota changes', async () => {

@@ -208,14 +208,127 @@ test('makeup checks recurring teacher, class and normalized room conflicts acros
     const slot = { dayOfWeek: 2, period: 4, subjectId: subject._id, teacherId: collision === 'teacher' ? actors.teacher._id : actors.other._id, room: collision === 'room' ? ' r1 ' : 'other' };
     await Timetable.updateOne({ _id: target._id }, { $push: { slots: slot } });
     const req = await makeup(leave._id);
-    assert.equal((await review(req.data._id)).status, 409, collision);
+    assert.equal(req.status, 409, collision);
     await Timetable.updateOne({ _id: target._id }, { $pull: { slots: { dayOfWeek: 2 } } });
   }
 });
 test('teacher absence on destination day prevents makeup approval', async () => {
   const leave = await absence(); await absence(actors.teacher, '2026-09-08');
   const req = await makeup(leave._id);
-  assert.equal((await review(req.data._id)).status, 409);
+  assert.equal(req.status, 409);
+});
+
+const partial = (slots, extra = {}, actor = actors.teacher) => call('POST', '/leave-requests', actor, {
+  type: 'TEACHER_ABSENCE', reason: 'Specific lessons', fromDate: '2026-09-07', toDate: '2026-09-07',
+  absenceScope: 'PERIODS', absenceSlots: slots.map(period => ({ timetableId: String(tables[0]._id), date: '2026-09-07', period })), ...extra,
+});
+
+test('partial absence cancels only selected lessons and cannot authorize makeup for another period', async () => {
+  const req = await partial([1]); assert.equal(req.status, 201, req.EM);
+  assert.equal((await calendar()).data.filter(s => s.kind === 'CANCELLED').length, 0);
+  assert.equal((await review(req.data._id)).status, 200);
+  const rows = (await calendar()).data.filter(s => String(s.teacherId._id) === String(actors.teacher._id));
+  assert.deepEqual(rows.map(s => [s.period, s.kind]), [[1, 'CANCELLED'], [2, 'REGULAR']]);
+  assert.equal((await makeup(req.data._id, { originalPeriod: 2 })).status, 409);
+  const proposed = await makeup(req.data._id); assert.equal(proposed.status, 201, proposed.EM);
+  assert.equal((await review(proposed.data._id)).status, 200);
+});
+
+test('partial absence supports multiple classes and derives class and subject from the approved timetable', async () => {
+  await Assignment.create({ schoolId: school._id, academicYearId: year._id, teacherId: actors.teacher._id, classId: classes[2]._id, subjectId: subject._id });
+  const another = await Timetable.create({ schoolId: school._id, academicYearId: year._id, classId: classes[2]._id, status: 'APPROVED', slots: [{ dayOfWeek: 1, period: 5, teacherId: actors.teacher._id, subjectId: subject._id }] });
+  const req = await partial([], { absenceSlots: [
+    { timetableId: String(tables[0]._id), date: '2026-09-07', period: 1, classId: String(classes[1]._id) },
+    { timetableId: String(another._id), date: '2026-09-07', period: 5 },
+  ] });
+  assert.equal(req.status, 201, req.EM);
+  assert.equal(req.data.absenceSlots[0].classId, String(classes[0]._id));
+  assert.equal((await review(req.data._id)).status, 200);
+  const rows = (await calendar(actors.teacher)).data;
+  assert.deepEqual(rows.filter(s => s.kind === 'CANCELLED').map(s => s.period), [1, 5]);
+  assert.equal(rows.find(s => s.period === 2).kind, 'REGULAR');
+});
+
+test('partial absence rejects malformed, duplicate, foreign, unscheduled and revoked selections', async () => {
+  assert.equal((await partial([])).status, 400);
+  assert.equal((await partial([1, 1])).status, 400);
+  assert.equal((await partial([1.5])).status, 400);
+  assert.equal((await partial([4])).status, 409);
+  assert.equal((await partial([1], { absenceSlots: [null] })).status, 400);
+  assert.equal((await partial([1], { absenceScope: 'BAD' })).status, 400);
+  assert.equal((await partial([1], { fromDate: '2026-09-08', toDate: '2026-09-08' })).status, 400);
+  assert.equal((await partial([1], {}, actors.other)).status, 409);
+  assert.equal((await partial([1], {}, actors.outsider)).status, 403);
+  await Assignment.deleteMany({ teacherId: actors.teacher._id });
+  assert.equal((await partial([1])).status, 403);
+  assert.equal(await Leave.countDocuments(), 0);
+});
+
+test('partial absence rechecks its source when approved and prevents overlapping approved requests', async () => {
+  const a = await partial([1]), b = await partial([1]);
+  assert.deepEqual((await Promise.all([review(a.data._id), review(b.data._id)])).map(r => r.status).sort(), [200, 409]);
+  const stale = await partial([2]);
+  await Timetable.updateOne({ _id: tables[0]._id }, { $pull: { slots: { period: 2 } } });
+  assert.equal((await review(stale.data._id)).status, 409);
+});
+
+test('approved partial absence cannot be reused for a different subject moved into its original period', async () => {
+  const req = await partial([1]); await review(req.data._id);
+  const literature = await Subject.create({ schoolId: school._id, name: 'Literature', code: 'LIT_PARTIAL' });
+  await Assignment.create({ schoolId: school._id, academicYearId: year._id, teacherId: actors.teacher._id, classId: classes[0]._id, subjectId: literature._id });
+  await Timetable.updateOne({ _id: tables[0]._id }, { $set: { 'slots.0.subjectId': literature._id } });
+  assert.equal((await makeup(req.data._id)).status, 409);
+});
+
+const availability = (absenceId, extra = {}, actor = actors.teacher) => call('POST', '/leave-requests/makeup-availability', actor, {
+  absenceId, timetableId: String(tables[0]._id), originalDate: '2026-09-07', originalPeriod: 1, date: '2026-09-08', room: ' R1 ', ...extra,
+});
+
+test('makeup availability reports teacher, class and room conflicts without exposing other schedule details', async () => {
+  const source = await absence();
+  await Timetable.updateOne({ _id: tables[1]._id }, { $push: { slots: { dayOfWeek: 2, period: 4, teacherId: actors.teacher._id, subjectId: subject._id, room: 'r1' } } });
+  await Timetable.updateOne({ _id: tables[0]._id }, { $push: { slots: { dayOfWeek: 2, period: 5, teacherId: actors.other._id, subjectId: subject._id, room: 'r2' } } });
+  const preview = await availability(source._id);
+  assert.equal(preview.status, 200, preview.EM); assert.equal(preview.data.length, 10);
+  assert.deepEqual(preview.data[3].reasons, ['Giáo viên đã có lịch dạy', 'Phòng đã được sử dụng']);
+  assert.deepEqual(preview.data[4].reasons, ['Lớp đã có lịch học']);
+  assert.equal(preview.data[5].available, true);
+  assert.deepEqual(Object.keys(preview.data[0]).sort(), ['available', 'period', 'reasons']);
+  assert.equal((await makeup(source._id, { period: 4 })).status, 409);
+  assert.equal((await availability(source._id, {}, actors.student)).status, 403);
+  assert.equal((await availability(source._id, {}, actors.other)).status, 409);
+  const changedRoom = await availability(source._id, { room: 'R9' });
+  assert.deepEqual(changedRoom.data[3].reasons, ['Giáo viên đã có lịch dạy']);
+});
+
+test('availability and submission reflect only the selected absence period on the destination date', async () => {
+  const source = await absence();
+  await Timetable.updateOne({ _id: tables[0]._id }, { $push: { slots: { dayOfWeek: 2, period: 2, teacherId: actors.teacher._id, subjectId: subject._id } } });
+  const destination = await partial([], { fromDate: '2026-09-08', toDate: '2026-09-08', absenceSlots: [{ timetableId: String(tables[0]._id), date: '2026-09-08', period: 2 }] });
+  assert.equal((await review(destination.data._id)).status, 200);
+  const preview = await availability(source._id);
+  assert.equal(preview.data[1].available, false);
+  assert.match(preview.data[1].reasons.join(), /xin nghỉ/);
+  assert.equal(preview.data[3].available, true);
+  const proposed = await makeup(source._id); assert.equal(proposed.status, 201, proposed.EM);
+  assert.equal((await review(proposed.data._id)).status, 200);
+});
+
+test('makeup approval rechecks conflicts introduced after preview and submission', async () => {
+  const source = await absence();
+  assert.equal((await availability(source._id)).data[3].available, true);
+  const proposed = await makeup(source._id); assert.equal(proposed.status, 201);
+  await Timetable.updateOne({ _id: tables[1]._id }, { $push: { slots: { dayOfWeek: 2, period: 4, teacherId: actors.other._id, subjectId: subject._id, room: 'r1' } } });
+  assert.equal((await review(proposed.data._id)).status, 409);
+  assert.equal((await Leave.findById(proposed.data._id)).status, 'PENDING');
+});
+
+test('duplicate makeup is unavailable and cancellation makes its destination and source available again', async () => {
+  const source = await absence(); const proposed = await makeup(source._id); await review(proposed.data._id);
+  assert.ok((await availability(source._id)).data.every(c => !c.available));
+  assert.equal((await makeup(source._id)).status, 409);
+  assert.equal((await call('PATCH', `/leave-requests/${proposed.data._id}/cancel-makeup`, actors.admin, { note: 'Demo cancelled' })).status, 200);
+  assert.equal((await availability(source._id)).data[3].available, true);
 });
 test('new absence cannot silently remove an approved makeup', async () => {
   const leave = await absence(); const req = await makeup(leave._id); await review(req.data._id);

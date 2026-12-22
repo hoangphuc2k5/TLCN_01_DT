@@ -4,6 +4,7 @@ const ApiError = require("../../../utils/common/http/api-error.util");
 const systemRepository = require("../../../config/container").repositories.system;
 const { STATUS } = require("../../../config/constants/status.config");
 const roleCache = require("../../../config/container").services["role-permission-cache"];
+const { sessionFor } = require('../../../utils/common/identity/session-snapshot.util');
 
 const PUBLIC_PATHS = new Set([
   '/v1/api/auth/login',
@@ -50,6 +51,8 @@ const authenticate = async (req, res, next) => {
     if (!role || !(getRoleService().visibleRole(user, role))) {
       throw new ApiError(403, 'Vai trò không tồn tại hoặc đã bị vô hiệu hóa', 403);
     }
+    // Preserve the verified session version before removing security material.
+    req.authSession = sessionFor(user);
     // Keep security material out of downstream controllers and serializers.
     if (typeof user.set === 'function') user.set('security', undefined);
     else delete user.security;

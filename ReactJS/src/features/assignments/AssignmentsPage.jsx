@@ -11,6 +11,7 @@ import { ROLES } from '../../constants/roles';
 import { enumLabel } from '../../utils/enum-labels';
 import { can } from '../../utils/permissions';
 import AssignmentDialogs from './AssignmentDialogs';
+import { gradeTargetLabel } from '../../components/GradeTargetField';
 import ScrollableAssignmentTable from './ScrollableAssignmentTable';
 
 const teacherRoles = [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER];
@@ -103,6 +104,7 @@ export default function AssignmentsPage() {
     { title: 'Lớp', render: (_, row) => row.classId?.name },
     { title: 'Môn', render: (_, row) => row.subjectId?.name },
     { title: 'Hạn nộp', dataIndex: 'dueAt', render: formatDate },
+    { title: 'Cột điểm', render: (_, row) => row.gradeTarget ? `${gradeTargetLabel(row.gradeTarget)} · HK${row.gradeTarget.semester}` : 'Không ghi tự động' },
     { title: 'Điểm tối đa', dataIndex: 'maxScore' },
     { title: 'Trạng thái', dataIndex: 'status', render: value => <Tag color={value === 'PUBLISHED' ? 'green' : value === 'CLOSED' ? 'default' : 'gold'}>{enumLabel(value)}</Tag> },
     {

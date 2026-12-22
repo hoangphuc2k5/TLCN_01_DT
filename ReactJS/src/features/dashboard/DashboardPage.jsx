@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Spin } from 'antd';
+import { Alert, Skeleton } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { ROLES } from '../../constants/roles';
@@ -47,10 +47,10 @@ const DashboardPage = () => {
     return () => { active = false; };
   }, [user?.role]);
 
-  if (loading) return <div className="dashboard-loading"><Spin /></div>;
-  if (error) return <Alert type="error" showIcon message={error} />;
+  if (loading) return <div className="dashboard-loading" role="status" aria-label="Đang tải tổng quan"><Skeleton active paragraph={{ rows: 2 }} /><Skeleton active paragraph={{ rows: 5 }} /></div>;
+  if (error) return <Alert type="error" showIcon message="Không tải được tổng quan" description={error} />;
 
-  return <DashboardContent data={data} role={user?.role} analytics={data?.analytics || {}} activities={activities} navigate={navigate} />;
+  return <DashboardContent data={data} role={user?.role} user={user} analytics={data?.analytics || {}} activities={activities} navigate={navigate} />;
 };
 
 export default DashboardPage;

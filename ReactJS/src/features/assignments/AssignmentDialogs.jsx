@@ -1,12 +1,18 @@
 import { useState } from 'react';
-import { Button, Form, Input, InputNumber, Modal, Popconfirm, Radio, Select, Space, Table, Tag, message } from 'antd';
+import { Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Radio, Select, Space, Table, Tag, message } from 'antd';
+import useTeachingScope from '../../hooks/useTeachingScope';
+import GradeTargetField, { gradeTargetLabel } from '../../components/GradeTargetField';
 import { createHomeworkApi, submitHomeworkApi, uploadHomeworkAttachmentApi, getHomeworkSubmissionsApi, gradeHomeworkApi, downloadHomeworkAttachmentApi, syncHomeworkGradeApi, createRetakeRequestApi } from '../../services/api/learning.api';
 
 const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects, years, teachers, isTeacher, canSyncGrades, loadHomeworks, submitTarget, setSubmitTarget, submitFile, setSubmitFile, submitForm, submissionMode, gradeTarget, setGradeTarget, submissions, setSubmissions, gradeForm, retakeOpen, setRetakeOpen, retakeForm, loadRetakes, formatDate, modeLabels, requestTypeLabels }) => {
+  const teaching = useTeachingScope({ form, classes, subjects, years, enabled: open });
   const [syncSemester, setSyncSemester] = useState(null);
   const [syncing, setSyncing] = useState(false);
+  const configuredTarget = gradeTarget?.gradeTarget;
+  const activeSemester = configuredTarget?.semester || syncSemester;
+  const columnLabel = configuredTarget ? gradeTargetLabel(configuredTarget) : '15p';
   const syncScores = async items => {
-    if (!syncSemester || !canSyncGrades || syncing) return;
+    if (!activeSemester || !canSyncGrades || syncing) return;
     if (!items.length) return message.warning('Chưa có bài nào được chấm điểm');
     setSyncing(true);
     let success = 0;
@@ -15,7 +21,7 @@ const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects
       const BATCH_SIZE = 5;
       for (let i = 0; i < items.length; i += BATCH_SIZE) {
         const chunk = items.slice(i, i + BATCH_SIZE);
-        const results = await Promise.allSettled(chunk.map(item => syncHomeworkGradeApi(item._id, syncSemester)));
+        const results = await Promise.allSettled(chunk.map(item => syncHomeworkGradeApi(item._id, activeSemester)));
         for (const r of results) {
           if (r.status === 'fulfilled' && r.value?.EC === 0) success += 1;
           else if (r.status === 'fulfilled') errors.push(r.value?.EM || 'Không thể đồng bộ điểm');
@@ -23,7 +29,9 @@ const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects
         }
       }
       if (errors.length) message.warning(`Đã đồng bộ ${success}/${items.length} bài. ${errors[0]}`);
-      else message.success(`Đã đồng bộ ${success}/${items.length} bài vào học kỳ ${syncSemester} (thang 10)`);
+      else message.success(`Đã đồng bộ ${success}/${items.length} bài vào học kỳ ${activeSemester} (thang 10)`);
+      const refreshed = await getHomeworkSubmissionsApi(gradeTarget._id);
+      if (refreshed?.EC === 0) setSubmissions(refreshed.data || []);
     } finally { setSyncing(false); }
   };
   return (
@@ -32,9 +40,11 @@ const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects
       <Form form={form} layout="vertical" onFinish={async values => { const result = await createHomeworkApi({ ...values, dueAt: new Date(values.dueAt).toISOString(), availableFrom: values.availableFrom ? new Date(values.availableFrom).toISOString() : undefined }); if (result?.EC === 0) { message.success(result.EM); setOpen(false); loadHomeworks(); } else message.error(result?.EM); }}>
         <Form.Item name="title" label="Tiêu đề" rules={[{ required: true }]}><Input maxLength={200} /></Form.Item>
         <Form.Item name="instructions" label="Đề bài / hướng dẫn"><Input.TextArea rows={5} maxLength={10000} /></Form.Item>
-        <Form.Item name="classId" label="Lớp" rules={[{ required: true }]}><Select options={classes.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
-        <Form.Item name="subjectId" label="Môn" rules={[{ required: true }]}><Select options={subjects.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
-        <Form.Item name="academicYearId" label="Năm học" rules={[{ required: true }]}><Select options={years.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
+        {teaching.notice && <Alert type="warning" showIcon message={teaching.notice} />}
+        <Form.Item name="classId" label="Lớp" rules={[{ required: true }, { validator: teaching.validator('classId') }]}><Select allowClear showSearch optionFilterProp="label" loading={teaching.loading} disabled={teaching.blocked} onChange={teaching.changeClass} options={teaching.classes.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
+        <Form.Item name="subjectId" label="Môn" rules={[{ required: true }, { validator: teaching.validator('subjectId') }]}><Select allowClear showSearch optionFilterProp="label" loading={teaching.loading} disabled={teaching.blocked} options={teaching.subjects.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
+        <Form.Item name="academicYearId" label="Năm học" rules={[{ required: true }, { validator: teaching.validator('academicYearId') }]}><Select allowClear loading={teaching.loading} disabled={teaching.blocked} onChange={teaching.changeYear} options={teaching.years.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
+        <GradeTargetField />
         {!isTeacher && (
           <Form.Item name="teacherId" label="Giáo viên phụ trách" rules={[{ required: true, message: 'Vui lòng chọn giáo viên' }]}>
             <Select
@@ -81,26 +91,26 @@ const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects
     </Modal>
 
     <Modal open={!!gradeTarget} title={`Bài nộp: ${gradeTarget?.title || ''}`} onCancel={() => { if (!syncing) { setGradeTarget(null); setSyncSemester(null); } }} footer={null} width={920}>
-      <Space style={{ marginBottom: 12 }}>
+      <Space wrap style={{ marginBottom: 12 }}>
         {canSyncGrades && <><Select
           aria-label="Học kỳ đồng bộ điểm"
           placeholder="Chọn học kỳ"
-          value={syncSemester}
+          value={activeSemester}
           onChange={setSyncSemester}
-          disabled={syncing}
+          disabled={syncing || !!configuredTarget}
           style={{ width: 160 }}
           options={[{ value: 1, label: 'Học kỳ 1' }, { value: 2, label: 'Học kỳ 2' }]}
         /><Button
           size="small"
           type="primary"
-          aria-label="Đồng bộ tất cả bài đã chấm vào sổ điểm (cột 15p)"
+          aria-label={`Đồng bộ tất cả bài đã chấm vào sổ điểm (cột ${columnLabel})`}
           aria-busy={syncing}
-          disabled={!syncSemester || syncing}
+          disabled={!activeSemester || syncing}
           loading={syncing}
           onClick={() => syncScores(submissions.filter(item => item.status === 'GRADED' && item.score != null))}
         >
-          Đồng bộ tất cả bài đã chấm vào sổ điểm (cột 15p)
-        </Button><span>Điểm được quy đổi về thang 10.</span></>}
+          Đồng bộ tất cả bài đã chấm
+        </Button><span>Điểm được quy đổi về thang 10.{configuredTarget ? ` Tự ghi vào ${columnLabel} khi chấm xong.` : ''}</span></>}
       </Space>
       <Table size="small" rowKey="_id" dataSource={submissions} columns={[
         { title: 'Học sinh', render: (_, row) => row.studentId?.name || '' },
@@ -110,6 +120,7 @@ const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects
         { title: 'Thời gian nộp', dataIndex: 'submittedAt', render: formatDate },
         { title: 'Trễ', dataIndex: 'late', render: value => value ? 'Có' : 'Không' },
         { title: 'Điểm', dataIndex: 'score', render: value => value == null ? 'Chưa chấm' : value },
+        ...(canSyncGrades ? [{ title: 'Sổ điểm', render: (_, row) => row.gradeSyncStatus === 'SYNCED' ? 'Đã ghi' : row.gradeSyncStatus === 'FAILED' ? <span style={{ color: '#b42318' }}>{row.gradeSyncError || 'Chưa ghi được'}</span> : 'Chưa ghi' }] : []),
         {
           title: 'Thao tác',
           render: (_, row) => (
@@ -121,20 +132,20 @@ const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects
               )}
               {canSyncGrades && row.status === 'GRADED' && row.score != null && (
                 <Popconfirm
-                  title={`Đồng bộ điểm vào học kỳ ${syncSemester} (cột 15p, thang 10)?`}
+                  title={`Đồng bộ điểm vào học kỳ ${activeSemester} (cột ${columnLabel}, thang 10)?`}
                   okText="Đồng ý"
                   cancelText="Hủy"
-                  disabled={!syncSemester || syncing}
+                  disabled={!activeSemester || syncing}
                   onConfirm={() => syncScores([row])}
                 >
-                  <Button size="small" type="link" disabled={!syncSemester || syncing}>Vào sổ điểm</Button>
+                  <Button size="small" type="link" disabled={!activeSemester || syncing}>{row.gradeSyncStatus === 'FAILED' ? 'Thử ghi lại' : 'Vào sổ điểm'}</Button>
                 </Popconfirm>
               )}
             </Space>
           ),
         },
       ]} />
-      <Form form={gradeForm} layout="inline" onFinish={async values => { const result = await gradeHomeworkApi(values.submissionId, values); if (result?.EC === 0) { const refreshed = await getHomeworkSubmissionsApi(gradeTarget._id); setSubmissions(refreshed.data || []); gradeForm.resetFields(); message.success(result.EM); } else message.error(result?.EM); }} style={{ marginTop: 16 }}>
+      <Form form={gradeForm} layout="inline" onFinish={async values => { const result = await gradeHomeworkApi(values.submissionId, values); if (result?.EC === 0) { const refreshed = await getHomeworkSubmissionsApi(gradeTarget._id); setSubmissions(refreshed.data || []); gradeForm.resetFields(); if (result.data?.gradeSyncStatus === 'FAILED') message.warning(`Đã chấm bài; chưa ghi được sổ điểm: ${result.data.gradeSyncError}`); else message.success(result.EM); } else message.error(result?.EM); }} style={{ marginTop: 16 }}>
         <Form.Item name="submissionId" hidden><Input /></Form.Item>
         <Form.Item name="score" label="Điểm" rules={[{ required: true }]}><InputNumber min={0} max={gradeTarget?.maxScore} /></Form.Item>
         <Form.Item name="feedback" label="Nhận xét"><Input style={{ width: 300 }} maxLength={10000} /></Form.Item>

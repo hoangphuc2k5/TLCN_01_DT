@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { gradeSyncFields } = require('./grade-target.schema');
 
 const submissionSchema = new mongoose.Schema({
   homeworkId: { type: mongoose.Schema.Types.ObjectId, ref: 'Homework', required: true },
@@ -18,6 +19,7 @@ const submissionSchema = new mongoose.Schema({
   feedback: { type: String, default: '', maxlength: 10000 },
   gradedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   gradedAt: { type: Date, default: null },
+  ...gradeSyncFields,
 }, { timestamps: true });
 
 submissionSchema.index({ homeworkId: 1, studentId: 1 }, { unique: true });

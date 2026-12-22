@@ -1,0 +1,24 @@
+{
+  "routeCount": 231,
+  "roles": [
+    "ANONYMOUS",
+    "SUPER_ADMIN",
+    "CLUSTER_ADMIN",
+    "SCHOOL_ADMIN",
+    "ACADEMIC_AFFAIRS",
+    "HOMEROOM_TEACHER",
+    "SUBJECT_TEACHER",
+    "ACCOUNTANT",
+    "LIBRARIAN",
+    "STUDENT",
+    "PARENT",
+    "AUDIT_EMPTY"
+  ],
+  "cells": 2772,
+  "executed": 2544,
+  "skipped": 228,
+  "authenticationDenials": 210,
+  "declaredRbacDenials": 1345,
+  "gateOnly": 989,
+  "caveat": "Gate observations with empty bodies and sentinel IDs do not prove object scope. See dedicated integration tests and profile observations."
+}

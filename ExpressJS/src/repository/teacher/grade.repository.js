@@ -61,6 +61,14 @@ class GradeRepository {
   syncedGrade(filter, session) {
     return this.models.grade.findOne(filter).session(session);
   }
+  syncAttempt(id, session) { return this.models['exam-attempt'].findById(id).session(session); }
+  syncExam(id, session) { return this.models.exam.findById(id).session(session); }
+  latestReadyAttempt(examId, studentId, session) {
+    return this.models['exam-attempt'].findOne({ examId, studentId, status: { $in: ['SUBMITTED', 'GRADED'] }, pendingManualGrading: 0 }).sort({ attemptNumber: -1, submittedAt: -1 }).session(session);
+  }
+  markGradeSync(kind, id, values, session) {
+    return this.models[kind].updateOne({ _id: id }, { $set: values }, { session });
+  }
 }
 
 module.exports = GradeRepository;

@@ -38,8 +38,9 @@ function createExamService(dependencies) {
   };
   const validateExamRefs = async (actor, data, schoolId) => {
     if ([ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(actor.role) && !data.classId) throw new ApiError(400, 'Giáo viên cần chọn lớp được phân công');
-    if (data.classId) await academicReferences(actor, data, { expectedSchoolId: schoolId });
+    const classroom = data.classId ? await academicReferences(actor, data, { expectedSchoolId: schoolId }) : null;
     if (data.subjectId) await reference(Subject, data.subjectId, schoolId);
+    return classroom;
   };
   
   const validateExamSettings = (data) => {
@@ -81,12 +82,27 @@ function createExamService(dependencies) {
   };
   
   const attemptDeadline = (attempt, exam) => attempt.expiresAt || new Date(new Date(attempt.startedAt).getTime() + (exam.durationMinutes || 45) * 60 * 1000);
+  const syncReadyAttempt = async (attempt, exam) => {
+    if (!attempt || !exam.gradeTarget || !exam.showResults || attempt.pendingManualGrading || !['SUBMITTED', 'GRADED'].includes(attempt.status)) return attempt;
+    try {
+      const owner = await persistence.gradeSyncOwner(exam.createdBy, exam.schoolId);
+      if (!owner) throw new ApiError(409, 'Người tạo đề không còn hoạt động; cần giáo viên có quyền thử ghi điểm lại');
+      await dependencies.services.grade.syncExamScore(owner, attempt._id);
+      attempt.gradeSyncStatus = 'SYNCED'; attempt.gradeSyncError = '';
+    } catch (error) {
+      attempt.gradeSyncStatus = 'FAILED';
+      attempt.gradeSyncError = error.isOperational ? error.message.slice(0, 1000) : 'Không ghi được điểm. Vui lòng thử lại.';
+      await persistence.markAttemptGradeSync(attempt._id, { gradeSyncStatus: attempt.gradeSyncStatus, gradeSyncError: attempt.gradeSyncError });
+    }
+    return attempt;
+  };
   
   const expireAttempt = async (attempt, exam, now = new Date()) => {
     if (attempt.status !== 'IN_PROGRESS' || attemptDeadline(attempt, exam) > now) return attempt;
     const answers = Array.isArray(attempt.answers) ? attempt.answers.map(a => ({ questionId: a.questionId, answerKey: a.answerKey || '', answerKeys: a.answerKeys || [], answerFlags: a.answerFlags || [], answerText: a.answerText || '' })) : [];
     const { graded, score, pendingManualGrading } = gradeAnswers(exam, answers);
-    return persistence.expireAttemptFindOneAndUpdate({ _id: attempt._id, status: 'IN_PROGRESS' }, { answers: graded, score, pendingManualGrading, status: 'SUBMITTED', submittedAt: now, autoSubmitted: true, submissionReason: 'TIMEOUT' }, { new: true, runValidators: true });
+    const saved = await persistence.expireAttemptFindOneAndUpdate({ _id: attempt._id, status: 'IN_PROGRESS' }, { answers: graded, score, pendingManualGrading, status: 'SUBMITTED', submittedAt: now, autoSubmitted: true, submissionReason: 'TIMEOUT' }, { new: true, runValidators: true });
+    return syncReadyAttempt(saved, exam);
   };
   const validateAttemptAnswers = (exam, answers) => {
     if (!Array.isArray(answers)) throw new ApiError(400, 'answers phải là danh sách');
@@ -170,7 +186,9 @@ function createExamService(dependencies) {
       if (totalError) throw new ApiError(400, totalError);
     }
     const schoolId = await targetSchool(actor, data.schoolId);
-    await validateExamRefs(actor, data, schoolId);
+    const classroom = await validateExamRefs(actor, data, schoolId);
+    const gradeTarget = await dependencies.services.grade.validateTarget(actor, data.gradeTarget);
+    if (gradeTarget && (!data.classId || !data.subjectId)) throw new ApiError(400, 'Cần chọn lớp và môn để ghi kết quả vào sổ điểm');
     return persistence.createExamCreate({
       schoolId,
       title: data.title,
@@ -178,6 +196,7 @@ function createExamService(dependencies) {
       sections: data.sections || [],
       subjectId: data.subjectId || null,
       classId: data.classId || null,
+      academicYearId: classroom?.academicYearId || null,
       createdBy: actor._id,
       startAt: data.startAt || null,
       endAt: data.endAt || null,
@@ -185,6 +204,7 @@ function createExamService(dependencies) {
       maxAttempts: data.maxAttempts === undefined ? 1 : data.maxAttempts,
       shuffleQuestions: !!data.shuffleQuestions,
       showResults: data.showResults !== false,
+      gradeTarget,
       questions: data.questions || [],
       status: data.status || 'DRAFT',
     });
@@ -208,11 +228,16 @@ function createExamService(dependencies) {
       'maxAttempts',
       'shuffleQuestions',
       'showResults',
+      'gradeTarget',
       'questions',
       'status',
     ];
     validateExamSettings(data);
     const updated = { ...exam.toObject(), ...pick(data, allowed) };
+    if (data.classId !== undefined && String(data.classId) !== String(exam.classId)) updated.academicYearId = undefined;
+    const gradeTarget = await dependencies.services.grade.validateTarget(actor, updated.gradeTarget);
+    if (gradeTarget && (!updated.classId || !updated.subjectId)) throw new ApiError(400, 'Cần chọn lớp và môn để ghi kết quả vào sổ điểm');
+    if (['gradeTarget', 'classId', 'subjectId'].some(key => data[key] !== undefined) && await persistence.updateExamExists({ examId: exam._id })) throw new ApiError(409, 'Không đổi cột điểm, lớp hoặc môn khi đã có bài làm');
     if (!['CUSTOM', 'THPT_2025'].includes(updated.template)) throw new ApiError(400, 'Mẫu đề không hợp lệ');
     const shouldValidateQuestions = data.questions !== undefined || data.sections !== undefined || data.template !== undefined || data.status === 'PUBLISHED';
     if (shouldValidateQuestions) {
@@ -226,12 +251,21 @@ function createExamService(dependencies) {
       const totalError = validatePublishTotal(updated, updated.questions || []);
       if (totalError) throw new ApiError(400, totalError);
     }
-    await validateExamRefs(actor, updated, exam.schoolId);
+    const classroom = await validateExamRefs(actor, updated, exam.schoolId);
     if (data.questions !== undefined && await persistence.updateExamExists({ examId: exam._id })) throw new ApiError(409, 'Không sửa câu hỏi khi đã có bài làm');
     for (const key of allowed) {
       if (data[key] !== undefined) exam[key] = data[key];
     }
+    exam.academicYearId = classroom?.academicYearId || null;
     await persistence.updateExamSave(exam);
+    if (data.showResults === true && exam.gradeTarget) {
+      const seenStudents = new Set();
+      for (const attempt of await persistence.readyAttemptsForSync(exam._id)) {
+        if (seenStudents.has(String(attempt.studentId))) continue;
+        seenStudents.add(String(attempt.studentId));
+        await syncReadyAttempt(attempt, exam);
+      }
+    }
     return exam;
   };
   
@@ -283,6 +317,7 @@ function createExamService(dependencies) {
   
     const saved = await persistence.savedFindOneAndUpdate({ _id: attempt._id, status: 'IN_PROGRESS', studentId: actor._id }, { answers: graded, score, pendingManualGrading, status: 'SUBMITTED', submittedAt: now, autoSubmitted: timedOut, submissionReason: timedOut ? 'TIMEOUT' : 'MANUAL' }, { new: true, runValidators: true });
     if (!saved) throw new ApiError(409, 'Bài đã được nộp');
+    await syncReadyAttempt(saved, exam);
     return presentAttempt(actor, saved, exam.showResults);
   };
   
@@ -331,6 +366,7 @@ function createExamService(dependencies) {
     attempt.pendingManualGrading = attempt.answers.filter(answer => essayQuestionIds.has(String(answer.questionId)) && String(answer.answerText || '').trim() && answer.isCorrect == null).length;
     attempt.status = attempt.pendingManualGrading ? 'SUBMITTED' : 'GRADED';
     await persistence.gradeEssaySave(attempt);
+    await syncReadyAttempt(attempt, exam);
     return attempt;
   };
   
@@ -355,7 +391,7 @@ function createExamService(dependencies) {
         const exam = examById.get(String(attempt.examId._id || attempt.examId));
         const expired = exam && await expireAttempt(attempt, exam, now);
         if (expired && expired !== attempt) {
-          await persistence.listAttemptsPopulate(expired, [{ path: 'studentId', select: 'name code' }, { path: 'examId', select: 'title showResults' }]);
+          await persistence.listAttemptsPopulate(expired, [{ path: 'studentId', select: 'name code' }, { path: 'examId', select: 'title showResults gradeTarget' }]);
         }
         return expired || attempt;
       }

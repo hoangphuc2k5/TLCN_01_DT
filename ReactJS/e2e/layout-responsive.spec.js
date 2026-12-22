@@ -58,6 +58,7 @@ test('attendance save stays unavailable until each student has a status', async 
   const page = await context.newPage();
 
   try {
+    await page.clock.setFixedTime(new Date('2026-09-07T01:00:00Z'));
     await login(page);
     await page.goto('/attendance');
     const saveButton = page.getByRole('button', { name: 'Lưu điểm danh', exact: true });
@@ -72,6 +73,8 @@ test('attendance save stays unavailable until each student has a status', async 
 
     await page.getByRole('combobox').nth(1).click();
     await page.locator('.ant-select-item-option:visible').filter({ hasText: 'QA Math' }).click();
+    await page.getByLabel('Tiết', { exact: true }).locator('xpath=ancestor::div[contains(@class,"ant-select-selector")]').click();
+    await page.locator('.ant-select-item-option:visible').filter({ hasText: 'Tiết 1' }).click();
     await expect(saveButton).toBeDisabled();
     await page.getByRole('button', { name: 'Tất cả có mặt', exact: true }).click();
     await expect(saveButton).toBeEnabled();

@@ -17,7 +17,7 @@ import { ROLES } from '../../constants/roles';
 import { can } from '../../utils/permissions';
 import ImportExcelButton from '../../components/ImportExcelButton';
 import PageShell from '../../components/layout/PageShell';
-import { createExamApi } from '../../services/api/learning.api';
+import { createExamApi, syncExamGradeApi } from '../../services/api/learning.api';
 import ExamAttemptModal from './ExamAttemptModal';
 import ExamAttemptsTable from './ExamAttemptsTable';
 import ExamListTable from './ExamListTable';
@@ -41,6 +41,8 @@ const ExamsPage = () => {
   const [savingExam, setSavingExam] = useState(false);
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
+  const [examOptionsLoading, setExamOptionsLoading] = useState(true);
+  const [examOptionsError, setExamOptionsError] = useState('');
   const [open, setOpen] = useState(false);
   const [taking, setTaking] = useState(null);
   const [attemptId, setAttemptId] = useState(null);
@@ -71,17 +73,26 @@ const ExamsPage = () => {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     load();
-    if (!canManage) return;
     (async () => {
-      const [classesResult, subjectsResult] = await Promise.allSettled([getClassesApi(), getSubjectsApi()]);
-      if (classesResult.status === 'fulfilled' && classesResult.value?.EC === 0) {
-        setClasses(classesResult.value.data || []);
-      }
-      if (subjectsResult.status === 'fulfilled' && subjectsResult.value?.EC === 0) {
-        setSubjects(subjectsResult.value.data || []);
+      if (canManage) {
+        setExamOptionsLoading(true);
+        setExamOptionsError('');
+        try {
+          const [c, s] = await Promise.all([getClassesApi(), getSubjectsApi()]);
+          if (cancelled) return;
+          if (c?.EC === 0) setClasses(c.data || []);
+          if (s?.EC === 0) setSubjects(s.data || []);
+          if (c?.EC !== 0 || s?.EC !== 0) setExamOptionsError('Không tải được danh sách lớp hoặc môn học. Vui lòng tải lại trang.');
+        } catch {
+          if (!cancelled) setExamOptionsError('Không tải được danh sách lớp hoặc môn học. Vui lòng tải lại trang.');
+        } finally {
+          if (!cancelled) setExamOptionsLoading(false);
+        }
       }
     })();
+    return () => { cancelled = true; };
   }, [canManage, load]);
 
   const openExamBuilder = () => {
@@ -102,6 +113,7 @@ const ExamsPage = () => {
         sections: draft.sections,
         classId: values.classId || null,
         subjectId: values.subjectId || null,
+        gradeTarget: values.gradeTarget || null,
         status: 'DRAFT',
         questions,
         durationMinutes: values.durationMinutes || 45,
@@ -211,7 +223,8 @@ const ExamsPage = () => {
       .map(question => ({ questionId: question._id, pointsAwarded: Number(essayGrades[String(question._id)] || 0) }));
     const response = await gradeAttemptApi(gradingAttempt._id, grades);
     if (response?.EC === 0) {
-      message.success('Đã lưu điểm tự luận');
+      if (response.data?.gradeSyncStatus === 'FAILED') message.warning(`Đã lưu điểm tự luận; chưa ghi được sổ điểm: ${response.data.gradeSyncError}`);
+      else message.success('Đã lưu điểm tự luận');
       setGradingAttempt(null);
       setGradingExam(null);
       load();
@@ -226,7 +239,18 @@ const ExamsPage = () => {
       actions={canManage && (
         <Space wrap>
           <Button type="primary" onClick={openExamBuilder}>Tạo đề thi</Button>
-          <ImportExcelButton type="exams" onDone={load} label="Import đề thi (Excel)" />
+          <ImportExcelButton
+            type="exams"
+            onDone={load}
+            label="Import đề thi (Excel)"
+            examOptions={{
+              classes,
+              subjects,
+              requireClass: [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(user?.role),
+              loading: examOptionsLoading,
+              error: examOptionsError,
+            }}
+          />
         </Space>
       )}
     >
@@ -249,6 +273,8 @@ const ExamsPage = () => {
           loading={loading}
           canGrade={canPublish}
           onGradeAttempt={openEssayGrading}
+          canSync={can(user, 'grades', 'create') && can(user, 'grades', 'update')}
+          onSyncAttempt={async attempt => { const result = await syncExamGradeApi(attempt._id); if (result?.EC === 0) { message.success(result.EM); await load(); } else { message.error(result?.EM || 'Chưa ghi được điểm'); await load(); } }}
         />
       </section>
 

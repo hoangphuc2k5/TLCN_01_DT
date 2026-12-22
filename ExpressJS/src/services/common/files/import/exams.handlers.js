@@ -101,12 +101,18 @@ class ImportExamHandlers {
 
       const title = meta.title || 'Đề thi import từ Excel';
       const durationMinutes = Number(meta.durationMinutes) || 45;
+      let gradeTarget = meta.gradeTarget;
+      if (typeof gradeTarget === 'string') {
+        try { gradeTarget = JSON.parse(gradeTarget); }
+        catch { throw new ApiError(400, 'Cấu hình cột điểm không hợp lệ'); }
+      }
 
       const exam = await examService.createExam(actor, {
         title,
         classId,
         subjectId,
         durationMinutes,
+        ...(meta.gradeTarget !== undefined ? { gradeTarget } : {}),
         questions: parsed.questions,
         status: 'DRAFT',
       });

@@ -59,8 +59,10 @@ test('teacher submits absence and structured makeup; admin approval updates pare
     await dialog.getByLabel('Tiết nghỉ', { exact: true }).press('ArrowDown');
     await teacher.getByText('QA Class 0 · Tiết 1 · QA Math', { exact: true }).click();
     await dialog.getByLabel('Ngày dạy bù', { exact: true }).fill('2026-09-08');
-    await dialog.getByLabel('Tiết dạy bù', { exact: true }).fill('4');
     await dialog.getByLabel('Phòng dạy bù', { exact: true }).fill('QA Makeup Room');
+    await expect(dialog.getByText('10/10 tiết còn trống theo lịch đã duyệt', { exact: true })).toBeVisible();
+    await dialog.getByLabel('Tiết dạy bù', { exact: true }).locator('xpath=ancestor::div[contains(@class,"ant-select-selector")]').click();
+    await teacher.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Tiết 4 · Trống' }).click();
     const submitted = teacher.waitForResponse(r => r.url().endsWith('/leave-requests') && r.request().method() === 'POST');
     await dialog.getByRole('button', { name: 'Đồng ý', exact: true }).click();
     expect((await submitted).status()).toBe(201);
@@ -132,9 +134,12 @@ test('manual date range is preserved while academic years load', async ({ page }
 test('admin generates and edits a shared class and teacher timetable', async ({ page }) => {
   await login(page, 'admin0');
   await page.goto('/timetable');
+  await page.getByLabel('Lớp học', { exact: true }).locator('xpath=ancestor::div[contains(@class,"ant-select-selector")]').click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: /^QA Class 0$/ }).click();
   await page.getByRole('button', { name: 'Lập / chỉnh lịch' }).click();
   const editor = page.getByRole('dialog');
-  await editor.getByRole('spinbutton', { name: 'Số tiết mỗi tuần' }).fill('2');
+  const mathRequirement = editor.getByRole('row').filter({ hasText: 'QA Math' }).filter({ hasText: 'teacher 0' });
+  await mathRequirement.getByRole('spinbutton', { name: 'Số tiết mỗi tuần' }).fill('2');
   await editor.getByRole('button', { name: 'Khóa', exact: true }).click();
   await editor.getByRole('button', { name: 'Tạo lại phương án' }).click();
   await expect(editor.getByText('2/2 tiết')).toBeVisible();
@@ -157,6 +162,8 @@ test('admin generates and edits a shared class and teacher timetable', async ({ 
   const savedCell = page.locator(`[data-slot="${destinationKey}"]`);
   await expect(savedCell.getByText('QA Math')).toBeVisible();
   await page.getByText('Theo giáo viên', { exact: true }).click();
+  await page.getByLabel('Giáo viên', { exact: true }).locator('xpath=ancestor::div[contains(@class,"ant-select-selector")]').click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: /^teacher 0$/ }).click();
   await expect(savedCell.getByText('QA Class 0')).toBeVisible();
   await savedCell.getByRole('button', { name: 'Chỉnh lịch lớp' }).click();
   await expect(editor.locator('[data-slot="1:1"]').getByRole('button', { name: 'Mở khóa' })).toBeVisible();

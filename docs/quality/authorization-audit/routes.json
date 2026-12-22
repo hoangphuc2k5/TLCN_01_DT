@@ -1,0 +1,1850 @@
+[
+  {
+    "method": "GET",
+    "path": "/academic-years",
+    "source": "src/routes/admin/academic.routes.js",
+    "line": 6,
+    "middleware": "",
+    "handler": "controller.listAcademicYears"
+  },
+  {
+    "method": "POST",
+    "path": "/academic-years",
+    "source": "src/routes/admin/academic.routes.js",
+    "line": 7,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_STRUCTURE)",
+    "handler": "controller.createAcademicYear"
+  },
+  {
+    "method": "GET",
+    "path": "/admissions",
+    "source": "src/routes/admin/admission.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_ADMISSIONS)",
+    "handler": "admissions.list"
+  },
+  {
+    "method": "POST",
+    "path": "/admissions/:id/enroll",
+    "source": "src/routes/admin/admission.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_ADMISSIONS)",
+    "handler": "admissions.enroll"
+  },
+  {
+    "method": "PATCH",
+    "path": "/admissions/:id/review",
+    "source": "src/routes/admin/admission.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_ADMISSIONS)",
+    "handler": "admissions.review"
+  },
+  {
+    "method": "POST",
+    "path": "/admissions/public",
+    "source": "src/routes/admin/admission.routes.js",
+    "line": 6,
+    "middleware": "",
+    "handler": "admissions.createPublic"
+  },
+  {
+    "method": "GET",
+    "path": "/admissions/public/:code",
+    "source": "src/routes/admin/admission.routes.js",
+    "line": 7,
+    "middleware": "",
+    "handler": "admissions.getPublic"
+  },
+  {
+    "method": "GET",
+    "path": "/announcements",
+    "source": "src/routes/common/communication/announcement.routes.js",
+    "line": 7,
+    "middleware": "",
+    "handler": "controller.listAnnouncements"
+  },
+  {
+    "method": "POST",
+    "path": "/announcements",
+    "source": "src/routes/common/communication/announcement.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_ANNOUNCEMENTS) | audit('CREATE', 'Announcement')",
+    "handler": "controller.createAnnouncement"
+  },
+  {
+    "method": "DELETE",
+    "path": "/announcements/:id",
+    "source": "src/routes/common/communication/announcement.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('delete', PERMISSIONS.MANAGE_ANNOUNCEMENTS)",
+    "handler": "controller.deleteAnnouncement"
+  },
+  {
+    "method": "GET",
+    "path": "/appointments",
+    "source": "src/routes/common/scheduling/appointment.routes.js",
+    "line": 6,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_APPOINTMENTS, PERMISSIONS.REQUEST_APPOINTMENTS)",
+    "handler": "appointments.list"
+  },
+  {
+    "method": "POST",
+    "path": "/appointments",
+    "source": "src/routes/common/scheduling/appointment.routes.js",
+    "line": 7,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.REQUEST_APPOINTMENTS)",
+    "handler": "appointments.create"
+  },
+  {
+    "method": "PATCH",
+    "path": "/appointments/:id/cancel",
+    "source": "src/routes/common/scheduling/appointment.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.REQUEST_APPOINTMENTS, PERMISSIONS.MANAGE_APPOINTMENTS)",
+    "handler": "appointments.cancel"
+  },
+  {
+    "method": "PATCH",
+    "path": "/appointments/:id/review",
+    "source": "src/routes/common/scheduling/appointment.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.MANAGE_APPOINTMENTS)",
+    "handler": "appointments.review"
+  },
+  {
+    "method": "POST",
+    "path": "/appointments/:id/survey",
+    "source": "src/routes/common/scheduling/appointment.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.SUBMIT_SURVEYS)",
+    "handler": "appointments.submitSurvey"
+  },
+  {
+    "method": "PATCH",
+    "path": "/assignment-submissions/:submissionId/grade",
+    "source": "src/routes/common/academics/homework.routes.js",
+    "line": 18,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.MANAGE_ASSIGNMENTS) | audit('GRADE', 'HomeworkSubmission')",
+    "handler": "homework.grade"
+  },
+  {
+    "method": "POST",
+    "path": "/assignment-submissions/:submissionId/sync-grade",
+    "source": "src/routes/teacher/grade.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_ASSIGNMENTS) | authorizePermissionAction(['create', 'update'], PERMISSIONS.ENTER_GRADES) | audit('SYNC_HOMEWORK', 'Grade')",
+    "handler": "controller.syncHomeworkScore"
+  },
+  {
+    "method": "GET",
+    "path": "/assignments",
+    "source": "src/routes/admin/academic.routes.js",
+    "line": 16,
+    "middleware": "",
+    "handler": "controller.listAssignments"
+  },
+  {
+    "method": "POST",
+    "path": "/assignments",
+    "source": "src/routes/admin/academic.routes.js",
+    "line": 17,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_STRUCTURE)",
+    "handler": "controller.createAssignment"
+  },
+  {
+    "method": "DELETE",
+    "path": "/assignments/:id",
+    "source": "src/routes/admin/academic.routes.js",
+    "line": 18,
+    "middleware": "authorizePermissionAction('delete', PERMISSIONS.MANAGE_STRUCTURE)",
+    "handler": "controller.deleteAssignment"
+  },
+  {
+    "method": "GET",
+    "path": "/attendance",
+    "source": "src/routes/teacher/attendance.routes.js",
+    "line": 7,
+    "middleware": "",
+    "handler": "controller.listAttendance"
+  },
+  {
+    "method": "POST",
+    "path": "/attendance",
+    "source": "src/routes/teacher/attendance.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction(['create', 'update'], PERMISSIONS.TAKE_ATTENDANCE) | audit('CREATE', 'Attendance')",
+    "handler": "controller.recordAttendance"
+  },
+  {
+    "method": "GET",
+    "path": "/audit-logs",
+    "source": "src/routes/admin/audit.routes.js",
+    "line": 6,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.VIEW_AUDIT)",
+    "handler": "controller.listAuditLogs"
+  },
+  {
+    "method": "GET",
+    "path": "/auth/config",
+    "source": "src/routes/common/identity/auth.routes.js",
+    "line": 14,
+    "middleware": "",
+    "handler": "authController.authConfig"
+  },
+  {
+    "method": "POST",
+    "path": "/auth/google",
+    "source": "src/routes/common/identity/auth.routes.js",
+    "line": 10,
+    "middleware": "",
+    "handler": "authController.loginGoogle"
+  },
+  {
+    "method": "POST",
+    "path": "/auth/login",
+    "source": "src/routes/common/identity/auth.routes.js",
+    "line": 9,
+    "middleware": "authController.loginValidators | validate",
+    "handler": "authController.login"
+  },
+  {
+    "method": "GET",
+    "path": "/auth/me",
+    "source": "src/routes/common/identity/auth.routes.js",
+    "line": 15,
+    "middleware": "",
+    "handler": "authController.me"
+  },
+  {
+    "method": "POST",
+    "path": "/auth/mfa/confirm",
+    "source": "src/routes/common/identity/auth.routes.js",
+    "line": 20,
+    "middleware": "audit('MFA_ENABLE', 'User')",
+    "handler": "authSecurity.confirm"
+  },
+  {
+    "method": "POST",
+    "path": "/auth/mfa/disable",
+    "source": "src/routes/common/identity/auth.routes.js",
+    "line": 21,
+    "middleware": "audit('MFA_DISABLE', 'User')",
+    "handler": "authSecurity.disable"
+  },
+  {
+    "method": "POST",
+    "path": "/auth/mfa/recovery",
+    "source": "src/routes/common/identity/auth.routes.js",
+    "line": 22,
+    "middleware": "audit('MFA_RECOVERY_ROTATE', 'User')",
+    "handler": "authSecurity.recovery"
+  },
+  {
+    "method": "POST",
+    "path": "/auth/mfa/setup",
+    "source": "src/routes/common/identity/auth.routes.js",
+    "line": 19,
+    "middleware": "audit('MFA_SETUP', 'User')",
+    "handler": "authSecurity.setup"
+  },
+  {
+    "method": "POST",
+    "path": "/auth/mfa/verify",
+    "source": "src/routes/common/identity/auth.routes.js",
+    "line": 18,
+    "middleware": "",
+    "handler": "authSecurity.verify"
+  },
+  {
+    "method": "POST",
+    "path": "/auth/password",
+    "source": "src/routes/common/identity/auth.routes.js",
+    "line": 23,
+    "middleware": "audit('CHANGE_PASSWORD', 'User')",
+    "handler": "authSecurity.password"
+  },
+  {
+    "method": "POST",
+    "path": "/auth/phone/request",
+    "source": "src/routes/common/identity/auth.routes.js",
+    "line": 11,
+    "middleware": "",
+    "handler": "authController.loginPhoneRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/auth/phone/verify",
+    "source": "src/routes/common/identity/auth.routes.js",
+    "line": 12,
+    "middleware": "",
+    "handler": "authController.loginPhoneVerify"
+  },
+  {
+    "method": "PUT",
+    "path": "/auth/profile",
+    "source": "src/routes/common/identity/auth.routes.js",
+    "line": 16,
+    "middleware": "",
+    "handler": "authController.updateProfile"
+  },
+  {
+    "method": "GET",
+    "path": "/auth/security",
+    "source": "src/routes/common/identity/auth.routes.js",
+    "line": 17,
+    "middleware": "",
+    "handler": "authSecurity.status"
+  },
+  {
+    "method": "POST",
+    "path": "/auth/sso",
+    "source": "src/routes/common/identity/auth.routes.js",
+    "line": 13,
+    "middleware": "",
+    "handler": "authController.loginSso"
+  },
+  {
+    "method": "GET",
+    "path": "/calendar",
+    "source": "src/routes/common/scheduling/calendar.routes.js",
+    "line": 7,
+    "middleware": "",
+    "handler": "controller.listEvents"
+  },
+  {
+    "method": "POST",
+    "path": "/calendar",
+    "source": "src/routes/common/scheduling/calendar.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_ANNOUNCEMENTS) | audit('CREATE', 'CalendarEvent')",
+    "handler": "controller.createEvent"
+  },
+  {
+    "method": "DELETE",
+    "path": "/calendar/:id",
+    "source": "src/routes/common/scheduling/calendar.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('delete', PERMISSIONS.MANAGE_ANNOUNCEMENTS)",
+    "handler": "controller.deleteEvent"
+  },
+  {
+    "method": "GET",
+    "path": "/class-activities",
+    "source": "src/routes/teacher/class-life.routes.js",
+    "line": 7,
+    "middleware": "authorizeRead('class_activities', { personal: true })",
+    "handler": "classLife.listActivities"
+  },
+  {
+    "method": "POST",
+    "path": "/class-activities",
+    "source": "src/routes/teacher/class-life.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_CLASS_ACTIVITIES) | audit('CREATE', 'ClassActivity')",
+    "handler": "classLife.createActivity"
+  },
+  {
+    "method": "PATCH",
+    "path": "/class-activities/:id/publish",
+    "source": "src/routes/teacher/class-life.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_CLASS_ACTIVITIES) | audit('PUBLISH', 'ClassActivity')",
+    "handler": "classLife.publishActivity"
+  },
+  {
+    "method": "GET",
+    "path": "/classes",
+    "source": "src/routes/admin/academic.routes.js",
+    "line": 8,
+    "middleware": "",
+    "handler": "controller.listClasses"
+  },
+  {
+    "method": "POST",
+    "path": "/classes",
+    "source": "src/routes/admin/academic.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_STRUCTURE)",
+    "handler": "controller.createClass"
+  },
+  {
+    "method": "DELETE",
+    "path": "/classes/:id",
+    "source": "src/routes/admin/academic.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('delete', PERMISSIONS.MANAGE_STRUCTURE)",
+    "handler": "controller.deleteClass"
+  },
+  {
+    "method": "PUT",
+    "path": "/classes/:id",
+    "source": "src/routes/admin/academic.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.MANAGE_STRUCTURE)",
+    "handler": "controller.updateClass"
+  },
+  {
+    "method": "GET",
+    "path": "/classes/:id/students",
+    "source": "src/routes/admin/academic.routes.js",
+    "line": 12,
+    "middleware": "",
+    "handler": "controller.listStudentsInClass"
+  },
+  {
+    "method": "GET",
+    "path": "/club-registrations",
+    "source": "src/routes/common/campus/club.routes.js",
+    "line": 11,
+    "middleware": "authorizeRead('clubs', { personal: true })",
+    "handler": "clubs.registrations"
+  },
+  {
+    "method": "PATCH",
+    "path": "/club-registrations/:id/cancel",
+    "source": "src/routes/common/campus/club.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.REGISTER_CLUBS) | audit('CANCEL', 'ClubRegistration')",
+    "handler": "clubs.cancel"
+  },
+  {
+    "method": "GET",
+    "path": "/clubs",
+    "source": "src/routes/common/campus/club.routes.js",
+    "line": 7,
+    "middleware": "authorizeRead('clubs', { personal: true })",
+    "handler": "clubs.listClubs"
+  },
+  {
+    "method": "POST",
+    "path": "/clubs",
+    "source": "src/routes/common/campus/club.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_CLUBS) | audit('CREATE', 'Club')",
+    "handler": "clubs.createClub"
+  },
+  {
+    "method": "POST",
+    "path": "/clubs/:id/register",
+    "source": "src/routes/common/campus/club.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.REGISTER_CLUBS) | audit('REGISTER', 'ClubRegistration')",
+    "handler": "clubs.register"
+  },
+  {
+    "method": "GET",
+    "path": "/clusters",
+    "source": "src/routes/admin/tenant.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_CLUSTERS, PERMISSIONS.MANAGE_TENANTS)",
+    "handler": "controller.listClusters"
+  },
+  {
+    "method": "POST",
+    "path": "/clusters",
+    "source": "src/routes/admin/tenant.routes.js",
+    "line": 9,
+    "middleware": "authorizeRoles(ROLES.SUPER_ADMIN) | audit('CREATE', 'Cluster')",
+    "handler": "controller.createCluster"
+  },
+  {
+    "method": "DELETE",
+    "path": "/clusters/:id",
+    "source": "src/routes/admin/tenant.routes.js",
+    "line": 11,
+    "middleware": "authorizeRoles(ROLES.SUPER_ADMIN) | audit('DELETE', 'Cluster')",
+    "handler": "controller.deleteCluster"
+  },
+  {
+    "method": "PUT",
+    "path": "/clusters/:id",
+    "source": "src/routes/admin/tenant.routes.js",
+    "line": 10,
+    "middleware": "authorizeRoles(ROLES.SUPER_ADMIN) | audit('UPDATE', 'Cluster')",
+    "handler": "controller.updateCluster"
+  },
+  {
+    "method": "GET",
+    "path": "/conduct",
+    "source": "src/routes/teacher/conduct.routes.js",
+    "line": 7,
+    "middleware": "authorizeRead('conduct', { personal: true })",
+    "handler": "controller.listConduct"
+  },
+  {
+    "method": "POST",
+    "path": "/conduct",
+    "source": "src/routes/teacher/conduct.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction(['create', 'update'], PERMISSIONS.MANAGE_CONDUCT) | audit('UPSERT', 'ConductRecord')",
+    "handler": "controller.upsertConduct"
+  },
+  {
+    "method": "GET",
+    "path": "/contact-books",
+    "source": "src/routes/teacher/contact-book.routes.js",
+    "line": 7,
+    "middleware": "authorizeRead('contact_books', { personal: true })",
+    "handler": "contactBooks.list"
+  },
+  {
+    "method": "POST",
+    "path": "/contact-books",
+    "source": "src/routes/teacher/contact-book.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_CONTACT_BOOKS) | audit('CREATE', 'ContactBookEntry')",
+    "handler": "contactBooks.create"
+  },
+  {
+    "method": "GET",
+    "path": "/contact-books/:id",
+    "source": "src/routes/teacher/contact-book.routes.js",
+    "line": 8,
+    "middleware": "authorizeRead('contact_books', { personal: true })",
+    "handler": "contactBooks.get"
+  },
+  {
+    "method": "PUT",
+    "path": "/contact-books/:id",
+    "source": "src/routes/teacher/contact-book.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.MANAGE_CONTACT_BOOKS) | audit('UPDATE', 'ContactBookEntry')",
+    "handler": "contactBooks.update"
+  },
+  {
+    "method": "PATCH",
+    "path": "/contact-books/:id/publish",
+    "source": "src/routes/teacher/contact-book.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_CONTACT_BOOKS) | audit('PUBLISH', 'ContactBookEntry')",
+    "handler": "contactBooks.publish"
+  },
+  {
+    "method": "PATCH",
+    "path": "/contact-books/:id/reply",
+    "source": "src/routes/teacher/contact-book.routes.js",
+    "line": 12,
+    "middleware": "authorizeRead('contact_books', { personal: true }) | audit('REPLY', 'ContactBookEntry')",
+    "handler": "contactBooks.reply"
+  },
+  {
+    "method": "GET",
+    "path": "/dashboard",
+    "source": "src/routes/common/platform/dashboard.routes.js",
+    "line": 5,
+    "middleware": "",
+    "handler": "controller.getDashboard"
+  },
+  {
+    "method": "GET",
+    "path": "/equipment",
+    "source": "src/routes/common/campus/equipment.routes.js",
+    "line": 7,
+    "middleware": "authorizeRead('equipment')",
+    "handler": "equipment.list"
+  },
+  {
+    "method": "POST",
+    "path": "/equipment",
+    "source": "src/routes/common/campus/equipment.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_EQUIPMENT) | audit('CREATE', 'EquipmentAsset')",
+    "handler": "equipment.create"
+  },
+  {
+    "method": "GET",
+    "path": "/equipment-maintenance",
+    "source": "src/routes/common/campus/equipment.routes.js",
+    "line": 10,
+    "middleware": "authorizeRead('equipment')",
+    "handler": "equipment.listMaintenance"
+  },
+  {
+    "method": "POST",
+    "path": "/equipment-maintenance",
+    "source": "src/routes/common/campus/equipment.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_EQUIPMENT) | audit('CREATE', 'EquipmentMaintenance')",
+    "handler": "equipment.createMaintenance"
+  },
+  {
+    "method": "PATCH",
+    "path": "/equipment-maintenance/:id",
+    "source": "src/routes/common/campus/equipment.routes.js",
+    "line": 12,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_EQUIPMENT) | audit('UPDATE', 'EquipmentMaintenance')",
+    "handler": "equipment.updateMaintenance"
+  },
+  {
+    "method": "PUT",
+    "path": "/equipment/:id",
+    "source": "src/routes/common/campus/equipment.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.MANAGE_EQUIPMENT) | audit('UPDATE', 'EquipmentAsset')",
+    "handler": "equipment.update"
+  },
+  {
+    "method": "GET",
+    "path": "/exam-attempts",
+    "source": "src/routes/common/academics/exam.routes.js",
+    "line": 15,
+    "middleware": "authorizeRead('exams', { personal: true })",
+    "handler": "controller.listAttempts"
+  },
+  {
+    "method": "PATCH",
+    "path": "/exam-attempts/:attemptId/draft",
+    "source": "src/routes/common/academics/exam.routes.js",
+    "line": 13,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.TAKE_EXAMS)",
+    "handler": "controller.saveAttemptDraft"
+  },
+  {
+    "method": "POST",
+    "path": "/exam-attempts/:attemptId/grade",
+    "source": "src/routes/common/academics/exam.routes.js",
+    "line": 14,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.MANAGE_EXAMS)",
+    "handler": "controller.gradeAttempt"
+  },
+  {
+    "method": "POST",
+    "path": "/exam-attempts/:attemptId/submit",
+    "source": "src/routes/common/academics/exam.routes.js",
+    "line": 12,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.TAKE_EXAMS)",
+    "handler": "controller.submitAttempt"
+  },
+  {
+    "method": "POST",
+    "path": "/exam-attempts/:attemptId/sync-grade",
+    "source": "src/routes/teacher/grade.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_EXAMS) | authorizePermissionAction(['create', 'update'], PERMISSIONS.ENTER_GRADES) | audit('SYNC_EXAM', 'Grade')",
+    "handler": "controller.syncExamScore"
+  },
+  {
+    "method": "GET",
+    "path": "/exams",
+    "source": "src/routes/common/academics/exam.routes.js",
+    "line": 7,
+    "middleware": "authorizeRead('exams', { personal: true })",
+    "handler": "controller.listExams"
+  },
+  {
+    "method": "POST",
+    "path": "/exams",
+    "source": "src/routes/common/academics/exam.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_EXAMS) | audit('CREATE', 'Exam')",
+    "handler": "controller.createExam"
+  },
+  {
+    "method": "GET",
+    "path": "/exams/:id",
+    "source": "src/routes/common/academics/exam.routes.js",
+    "line": 8,
+    "middleware": "authorizeRead('exams', { personal: true })",
+    "handler": "controller.getExam"
+  },
+  {
+    "method": "PUT",
+    "path": "/exams/:id",
+    "source": "src/routes/common/academics/exam.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.MANAGE_EXAMS) | audit('UPDATE', 'Exam')",
+    "handler": "controller.updateExam"
+  },
+  {
+    "method": "POST",
+    "path": "/exams/:id/attempts",
+    "source": "src/routes/common/academics/exam.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.TAKE_EXAMS)",
+    "handler": "controller.startAttempt"
+  },
+  {
+    "method": "GET",
+    "path": "/export/attendance",
+    "source": "src/routes/common/files/export.routes.js",
+    "line": 7,
+    "middleware": "",
+    "handler": "controller.exportAttendance"
+  },
+  {
+    "method": "GET",
+    "path": "/export/fees",
+    "source": "src/routes/common/files/export.routes.js",
+    "line": 6,
+    "middleware": "",
+    "handler": "controller.exportFees"
+  },
+  {
+    "method": "GET",
+    "path": "/export/grades",
+    "source": "src/routes/common/files/export.routes.js",
+    "line": 5,
+    "middleware": "",
+    "handler": "controller.exportGrades"
+  },
+  {
+    "method": "GET",
+    "path": "/facilities",
+    "source": "src/routes/common/campus/facility.routes.js",
+    "line": 8,
+    "middleware": "authorizeRead('facilities', { personal: false })",
+    "handler": "controller.listFacilities"
+  },
+  {
+    "method": "POST",
+    "path": "/facilities",
+    "source": "src/routes/common/campus/facility.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_FACILITIES) | audit('CREATE', 'FacilityRequest')",
+    "handler": "controller.createFacility"
+  },
+  {
+    "method": "PATCH",
+    "path": "/facilities/:id/review",
+    "source": "src/routes/common/campus/facility.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_FACILITIES) | authorizeRoles(ROLES.LIBRARIAN, ROLES.SCHOOL_ADMIN, ROLES.ACADEMIC_AFFAIRS) | audit('REVIEW', 'FacilityRequest')",
+    "handler": "controller.reviewFacility"
+  },
+  {
+    "method": "GET",
+    "path": "/fees",
+    "source": "src/routes/finance/fee.routes.js",
+    "line": 7,
+    "middleware": "",
+    "handler": "controller.listInvoices"
+  },
+  {
+    "method": "POST",
+    "path": "/fees",
+    "source": "src/routes/finance/fee.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_FEES) | audit('CREATE', 'FeeInvoice')",
+    "handler": "controller.createInvoice"
+  },
+  {
+    "method": "GET",
+    "path": "/fees/debtors",
+    "source": "src/routes/finance/payroll.routes.js",
+    "line": 7,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_FEES)",
+    "handler": "payroll.debtors"
+  },
+  {
+    "method": "POST",
+    "path": "/fees/reminders/run",
+    "source": "src/routes/finance/payroll.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_FEES) | audit('RUN_REMINDERS', 'FeeInvoice')",
+    "handler": "payroll.reminders"
+  },
+  {
+    "method": "GET",
+    "path": "/files/:id",
+    "source": "src/routes/common/files/file.routes.js",
+    "line": 9,
+    "middleware": "authorizeRead('materials', { personal: true })",
+    "handler": "files.metadata"
+  },
+  {
+    "method": "GET",
+    "path": "/files/:id/download",
+    "source": "src/routes/common/files/file.routes.js",
+    "line": 10,
+    "middleware": "authorizeRead('materials', { personal: true })",
+    "handler": "files.download"
+  },
+  {
+    "method": "GET",
+    "path": "/files/usage",
+    "source": "src/routes/common/files/file.routes.js",
+    "line": 8,
+    "middleware": "authorizeRead('materials')",
+    "handler": "files.usage"
+  },
+  {
+    "method": "GET",
+    "path": "/grades",
+    "source": "src/routes/teacher/grade.routes.js",
+    "line": 7,
+    "middleware": "",
+    "handler": "controller.listGrades"
+  },
+  {
+    "method": "POST",
+    "path": "/grades",
+    "source": "src/routes/teacher/grade.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction(['create', 'update'], PERMISSIONS.ENTER_GRADES) | audit('UPSERT', 'Grade')",
+    "handler": "controller.upsertGrade"
+  },
+  {
+    "method": "POST",
+    "path": "/grades/:id/scores",
+    "source": "src/routes/teacher/grade.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.ENTER_GRADES)",
+    "handler": "controller.addScore"
+  },
+  {
+    "method": "GET",
+    "path": "/health",
+    "source": "src/routes/common/platform/system.routes.js",
+    "line": 4,
+    "middleware": "",
+    "handler": "(req, res) => { const isDbConnected = mongoose.connection.readyState === 1; res.status(isDbConnected ? 200 : 503).json({ EC: isDbConnected ? 0 : 503, EM: isDbConnected ? 'OK' : 'Database disconnected', data: { status: isDbConnected ? 'up' : 'down', database: isDbConnected ? 'connected' : 'disconnected', uptime: process.uptime(), }, }); }"
+  },
+  {
+    "method": "DELETE",
+    "path": "/homework-submission-files/:id",
+    "source": "src/routes/common/files/file.routes.js",
+    "line": 17,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.SUBMIT_ASSIGNMENTS) | audit('DELETE', 'HomeworkSubmission')",
+    "handler": "files.deleteHomeworkAttachment"
+  },
+  {
+    "method": "GET",
+    "path": "/homework-submission-files/:id/download",
+    "source": "src/routes/common/files/file.routes.js",
+    "line": 16,
+    "middleware": "authorizeRead('assignments', { personal: true })",
+    "handler": "files.downloadHomeworkAttachment"
+  },
+  {
+    "method": "GET",
+    "path": "/homeworks",
+    "source": "src/routes/common/academics/homework.routes.js",
+    "line": 7,
+    "middleware": "authorizeRead('assignments', { personal: true })",
+    "handler": "homework.list"
+  },
+  {
+    "method": "POST",
+    "path": "/homeworks",
+    "source": "src/routes/common/academics/homework.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_ASSIGNMENTS) | audit('CREATE', 'Homework')",
+    "handler": "homework.create"
+  },
+  {
+    "method": "GET",
+    "path": "/homeworks/:id",
+    "source": "src/routes/common/academics/homework.routes.js",
+    "line": 8,
+    "middleware": "authorizeRead('assignments', { personal: true })",
+    "handler": "homework.get"
+  },
+  {
+    "method": "PUT",
+    "path": "/homeworks/:id",
+    "source": "src/routes/common/academics/homework.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.MANAGE_ASSIGNMENTS) | audit('UPDATE', 'Homework')",
+    "handler": "homework.update"
+  },
+  {
+    "method": "PATCH",
+    "path": "/homeworks/:id/close",
+    "source": "src/routes/common/academics/homework.routes.js",
+    "line": 13,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_ASSIGNMENTS) | audit('CLOSE', 'Homework')",
+    "handler": "homework.close"
+  },
+  {
+    "method": "PATCH",
+    "path": "/homeworks/:id/publish",
+    "source": "src/routes/common/academics/homework.routes.js",
+    "line": 12,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_ASSIGNMENTS) | audit('PUBLISH', 'Homework')",
+    "handler": "homework.publish"
+  },
+  {
+    "method": "POST",
+    "path": "/homeworks/:id/submission-attachments",
+    "source": "src/routes/common/files/file.routes.js",
+    "line": 15,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.SUBMIT_ASSIGNMENTS) | require(\"../../../middleware/common/files/file-upload.middleware\").upload | audit('UPLOAD', 'HomeworkSubmission')",
+    "handler": "files.uploadHomeworkAttachment"
+  },
+  {
+    "method": "GET",
+    "path": "/homeworks/:id/submissions",
+    "source": "src/routes/common/academics/homework.routes.js",
+    "line": 9,
+    "middleware": "authorizeRead('assignments', { personal: true })",
+    "handler": "homework.submissions"
+  },
+  {
+    "method": "POST",
+    "path": "/homeworks/:id/submissions",
+    "source": "src/routes/common/academics/homework.routes.js",
+    "line": 14,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.SUBMIT_ASSIGNMENTS) | audit('SUBMIT', 'HomeworkSubmission')",
+    "handler": "homework.submit"
+  },
+  {
+    "method": "POST",
+    "path": "/import/attendance",
+    "source": "src/routes/common/files/import.routes.js",
+    "line": 30,
+    "middleware": "authorizePermissionAction(['create', 'update'], PERMISSIONS.TAKE_ATTENDANCE) | upload.single('file') | audit('IMPORT', 'Attendance')",
+    "handler": "imp.importAttendance"
+  },
+  {
+    "method": "POST",
+    "path": "/import/exams",
+    "source": "src/routes/common/files/import.routes.js",
+    "line": 43,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_EXAMS) | upload.single('file') | audit('IMPORT', 'Exam')",
+    "handler": "imp.importExam"
+  },
+  {
+    "method": "POST",
+    "path": "/import/exams/parse",
+    "source": "src/routes/common/files/import.routes.js",
+    "line": 37,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_EXAMS) | upload.single('file')",
+    "handler": "imp.parseExamQuestions"
+  },
+  {
+    "method": "POST",
+    "path": "/import/fees",
+    "source": "src/routes/common/files/import.routes.js",
+    "line": 23,
+    "middleware": "authorizePermissionAction(['create', 'update'], PERMISSIONS.MANAGE_FEES) | upload.single('file') | audit('IMPORT', 'FeeInvoice')",
+    "handler": "imp.importFees"
+  },
+  {
+    "method": "POST",
+    "path": "/import/grades",
+    "source": "src/routes/common/files/import.routes.js",
+    "line": 16,
+    "middleware": "authorizePermissionAction(['create', 'update'], PERMISSIONS.ENTER_GRADES) | upload.single('file') | audit('IMPORT', 'Grade')",
+    "handler": "imp.importGrades"
+  },
+  {
+    "method": "GET",
+    "path": "/import/templates/:type",
+    "source": "src/routes/common/files/import.routes.js",
+    "line": 8,
+    "middleware": "",
+    "handler": "imp.downloadTemplate"
+  },
+  {
+    "method": "POST",
+    "path": "/import/users",
+    "source": "src/routes/common/files/import.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction(['create', 'update'], PERMISSIONS.MANAGE_USERS) | upload.single('file') | audit('IMPORT', 'User')",
+    "handler": "imp.importUsers"
+  },
+  {
+    "method": "GET",
+    "path": "/jobs",
+    "source": "src/routes/admin/job.routes.js",
+    "line": 7,
+    "middleware": "authorizeRead('jobs')",
+    "handler": "jobs.list"
+  },
+  {
+    "method": "POST",
+    "path": "/jobs/:id/cancel",
+    "source": "src/routes/admin/job.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_JOBS) | audit('CANCEL', 'Job')",
+    "handler": "jobs.cancel"
+  },
+  {
+    "method": "POST",
+    "path": "/jobs/:id/retry",
+    "source": "src/routes/admin/job.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_JOBS) | audit('RETRY', 'Job')",
+    "handler": "jobs.retry"
+  },
+  {
+    "method": "GET",
+    "path": "/leave-requests",
+    "source": "src/routes/common/scheduling/leave.routes.js",
+    "line": 8,
+    "middleware": "",
+    "handler": "controller.listLeaves"
+  },
+  {
+    "method": "POST",
+    "path": "/leave-requests",
+    "source": "src/routes/common/scheduling/leave.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_LEAVE)",
+    "handler": "controller.createLeave"
+  },
+  {
+    "method": "PATCH",
+    "path": "/leave-requests/:id/cancel-makeup",
+    "source": "src/routes/common/scheduling/leave.routes.js",
+    "line": 12,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_LEAVE) | audit('CANCEL_MAKEUP', 'LeaveRequest')",
+    "handler": "controller.cancelMakeup"
+  },
+  {
+    "method": "PATCH",
+    "path": "/leave-requests/:id/review",
+    "source": "src/routes/common/scheduling/leave.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_LEAVE) | authorizeRoles(ROLES.SCHOOL_ADMIN, ROLES.ACADEMIC_AFFAIRS, ROLES.HOMEROOM_TEACHER, ROLES.CLUSTER_ADMIN) | audit('REVIEW', 'LeaveRequest')",
+    "handler": "controller.reviewLeave"
+  },
+  {
+    "method": "POST",
+    "path": "/leave-requests/makeup-availability",
+    "source": "src/routes/common/scheduling/leave.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_LEAVE)",
+    "handler": "controller.makeupAvailability"
+  },
+  {
+    "method": "GET",
+    "path": "/lesson-plans",
+    "source": "src/routes/teacher/lesson-plan.routes.js",
+    "line": 7,
+    "middleware": "authorizeRead('lesson_plans')",
+    "handler": "lessonPlans.list"
+  },
+  {
+    "method": "POST",
+    "path": "/lesson-plans",
+    "source": "src/routes/teacher/lesson-plan.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.AUTHOR_LESSON_PLANS) | audit('CREATE', 'LessonPlan')",
+    "handler": "lessonPlans.create"
+  },
+  {
+    "method": "DELETE",
+    "path": "/lesson-plans/:id",
+    "source": "src/routes/teacher/lesson-plan.routes.js",
+    "line": 13,
+    "middleware": "authorizePermissionAction('delete', PERMISSIONS.AUTHOR_LESSON_PLANS) | audit('DELETE', 'LessonPlan')",
+    "handler": "lessonPlans.remove"
+  },
+  {
+    "method": "GET",
+    "path": "/lesson-plans/:id",
+    "source": "src/routes/teacher/lesson-plan.routes.js",
+    "line": 8,
+    "middleware": "authorizeRead('lesson_plans')",
+    "handler": "lessonPlans.get"
+  },
+  {
+    "method": "PUT",
+    "path": "/lesson-plans/:id",
+    "source": "src/routes/teacher/lesson-plan.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.AUTHOR_LESSON_PLANS) | audit('UPDATE', 'LessonPlan')",
+    "handler": "lessonPlans.update"
+  },
+  {
+    "method": "PATCH",
+    "path": "/lesson-plans/:id/review",
+    "source": "src/routes/teacher/lesson-plan.routes.js",
+    "line": 12,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_LESSON_PLANS) | audit('REVIEW', 'LessonPlan')",
+    "handler": "lessonPlans.review"
+  },
+  {
+    "method": "PATCH",
+    "path": "/lesson-plans/:id/submit",
+    "source": "src/routes/teacher/lesson-plan.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.AUTHOR_LESSON_PLANS) | audit('SUBMIT', 'LessonPlan')",
+    "handler": "lessonPlans.submit"
+  },
+  {
+    "method": "GET",
+    "path": "/library/books",
+    "source": "src/routes/operations/library.routes.js",
+    "line": 7,
+    "middleware": "authorizeRead('library', { personal: true })",
+    "handler": "controller.listBooks"
+  },
+  {
+    "method": "POST",
+    "path": "/library/books",
+    "source": "src/routes/operations/library.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_LIBRARY) | audit('CREATE', 'LibraryBook')",
+    "handler": "controller.createBook"
+  },
+  {
+    "method": "PUT",
+    "path": "/library/books/:id",
+    "source": "src/routes/operations/library.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.MANAGE_LIBRARY)",
+    "handler": "controller.updateBook"
+  },
+  {
+    "method": "GET",
+    "path": "/library/loans",
+    "source": "src/routes/operations/library.routes.js",
+    "line": 10,
+    "middleware": "authorizeRead('library', { personal: true })",
+    "handler": "controller.listLoans"
+  },
+  {
+    "method": "POST",
+    "path": "/library/loans",
+    "source": "src/routes/operations/library.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_LIBRARY) | audit('CREATE', 'BookLoan')",
+    "handler": "controller.borrowBook"
+  },
+  {
+    "method": "PATCH",
+    "path": "/library/loans/:id/return",
+    "source": "src/routes/operations/library.routes.js",
+    "line": 12,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_LIBRARY)",
+    "handler": "controller.returnBook"
+  },
+  {
+    "method": "GET",
+    "path": "/materials",
+    "source": "src/routes/teacher/material.routes.js",
+    "line": 7,
+    "middleware": "authorizeRead('materials', { personal: true })",
+    "handler": "controller.listMaterials"
+  },
+  {
+    "method": "POST",
+    "path": "/materials",
+    "source": "src/routes/teacher/material.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_MATERIALS) | audit('CREATE', 'LearningMaterial')",
+    "handler": "controller.createMaterial"
+  },
+  {
+    "method": "DELETE",
+    "path": "/materials/:id",
+    "source": "src/routes/teacher/material.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('delete', PERMISSIONS.MANAGE_MATERIALS)",
+    "handler": "controller.deleteMaterial"
+  },
+  {
+    "method": "GET",
+    "path": "/materials/:id/downloads",
+    "source": "src/routes/common/files/file.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.MANAGE_MATERIALS)",
+    "handler": "files.materialDownloads"
+  },
+  {
+    "method": "POST",
+    "path": "/materials/upload",
+    "source": "src/routes/common/files/file.routes.js",
+    "line": 7,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_MATERIALS) | require(\"../../../middleware/common/files/file-upload.middleware\").upload | audit('CREATE', 'FileAsset')",
+    "handler": "files.upload"
+  },
+  {
+    "method": "GET",
+    "path": "/messages",
+    "source": "src/routes/common/communication/message.routes.js",
+    "line": 5,
+    "middleware": "",
+    "handler": "controller.listMessages"
+  },
+  {
+    "method": "POST",
+    "path": "/messages",
+    "source": "src/routes/common/communication/message.routes.js",
+    "line": 6,
+    "middleware": "audit('CREATE', 'Message')",
+    "handler": "controller.sendMessage"
+  },
+  {
+    "method": "PATCH",
+    "path": "/messages/:id/read",
+    "source": "src/routes/common/communication/message.routes.js",
+    "line": 7,
+    "middleware": "",
+    "handler": "controller.markMessageRead"
+  },
+  {
+    "method": "POST",
+    "path": "/messages/realtime-ticket",
+    "source": "src/routes/common/communication/message.routes.js",
+    "line": 8,
+    "middleware": "",
+    "handler": "controller.realtimeTicket"
+  },
+  {
+    "method": "GET",
+    "path": "/monitoring",
+    "source": "src/routes/admin/monitoring.routes.js",
+    "line": 6,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.VIEW_MONITORING)",
+    "handler": "monitoringController.metrics"
+  },
+  {
+    "method": "GET",
+    "path": "/notifications",
+    "source": "src/routes/common/platform/dashboard.routes.js",
+    "line": 6,
+    "middleware": "",
+    "handler": "controller.listNotifications"
+  },
+  {
+    "method": "POST",
+    "path": "/notifications/:id/deliver",
+    "source": "src/routes/common/communication/notification.routes.js",
+    "line": 5,
+    "middleware": "",
+    "handler": "notificationController.deliver"
+  },
+  {
+    "method": "PATCH",
+    "path": "/notifications/:id/read",
+    "source": "src/routes/common/platform/dashboard.routes.js",
+    "line": 11,
+    "middleware": "",
+    "handler": "controller.markRead"
+  },
+  {
+    "method": "PATCH",
+    "path": "/notifications/read-all",
+    "source": "src/routes/common/platform/dashboard.routes.js",
+    "line": 10,
+    "middleware": "",
+    "handler": "controller.markAllRead"
+  },
+  {
+    "method": "GET",
+    "path": "/notifications/stream",
+    "source": "src/routes/common/communication/notification.routes.js",
+    "line": 4,
+    "middleware": "",
+    "handler": "notificationController.stream"
+  },
+  {
+    "method": "GET",
+    "path": "/online-payments",
+    "source": "src/routes/common/payments/online-payment.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.PAY_ONLINE, PERMISSIONS.MANAGE_FEES)",
+    "handler": "onlinePayments.list"
+  },
+  {
+    "method": "POST",
+    "path": "/online-payments",
+    "source": "src/routes/common/payments/online-payment.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.PAY_ONLINE)",
+    "handler": "onlinePayments.create"
+  },
+  {
+    "method": "GET",
+    "path": "/online-payments/:id",
+    "source": "src/routes/common/payments/online-payment.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.PAY_ONLINE, PERMISSIONS.MANAGE_FEES)",
+    "handler": "onlinePayments.get"
+  },
+  {
+    "method": "GET",
+    "path": "/online-payments/vnpay/ipn",
+    "source": "src/routes/common/payments/online-payment.routes.js",
+    "line": 6,
+    "middleware": "",
+    "handler": "onlinePayments.vnpayIpn"
+  },
+  {
+    "method": "GET",
+    "path": "/online-payments/vnpay/return",
+    "source": "src/routes/common/payments/online-payment.routes.js",
+    "line": 7,
+    "middleware": "",
+    "handler": "onlinePayments.vnpayReturn"
+  },
+  {
+    "method": "POST",
+    "path": "/online-payments/webhook/:provider",
+    "source": "src/routes/common/payments/online-payment.routes.js",
+    "line": 8,
+    "middleware": "",
+    "handler": "onlinePayments.webhook"
+  },
+  {
+    "method": "GET",
+    "path": "/parent-meetings",
+    "source": "src/routes/teacher/class-life.routes.js",
+    "line": 10,
+    "middleware": "authorizeRead('parent_meetings', { personal: true })",
+    "handler": "classLife.listMeetings"
+  },
+  {
+    "method": "POST",
+    "path": "/parent-meetings",
+    "source": "src/routes/teacher/class-life.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_PARENT_MEETINGS) | audit('CREATE', 'ParentMeeting')",
+    "handler": "classLife.createMeeting"
+  },
+  {
+    "method": "PATCH",
+    "path": "/parent-meetings/:id/cancel",
+    "source": "src/routes/teacher/class-life.routes.js",
+    "line": 12,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_PARENT_MEETINGS) | audit('CANCEL', 'ParentMeeting')",
+    "handler": "classLife.cancelMeeting"
+  },
+  {
+    "method": "PATCH",
+    "path": "/parent-meetings/:id/rsvp",
+    "source": "src/routes/teacher/class-life.routes.js",
+    "line": 13,
+    "middleware": "authorizeRead('parent_meetings', { personal: true }) | audit('RSVP', 'ParentMeetingResponse')",
+    "handler": "classLife.rsvp"
+  },
+  {
+    "method": "GET",
+    "path": "/payments",
+    "source": "src/routes/finance/fee.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_FEES)",
+    "handler": "controller.listPayments"
+  },
+  {
+    "method": "POST",
+    "path": "/payments",
+    "source": "src/routes/finance/fee.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_FEES) | audit('CREATE', 'Payment')",
+    "handler": "controller.recordPayment"
+  },
+  {
+    "method": "GET",
+    "path": "/payroll",
+    "source": "src/routes/finance/payroll.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_PAYROLL)",
+    "handler": "payroll.list"
+  },
+  {
+    "method": "POST",
+    "path": "/payroll",
+    "source": "src/routes/finance/payroll.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_PAYROLL) | audit('CREATE', 'PayrollRecord')",
+    "handler": "payroll.create"
+  },
+  {
+    "method": "PATCH",
+    "path": "/payroll/:id/status",
+    "source": "src/routes/finance/payroll.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_PAYROLL) | audit('UPDATE_STATUS', 'PayrollRecord')",
+    "handler": "payroll.status"
+  },
+  {
+    "method": "GET",
+    "path": "/reports/schools/compare",
+    "source": "src/routes/common/platform/platform.routes.js",
+    "line": 6,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.VIEW_REPORTS)",
+    "handler": "platformController.compareSchools"
+  },
+  {
+    "method": "GET",
+    "path": "/reports/schools/compare/export.pdf",
+    "source": "src/routes/common/platform/platform.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.VIEW_REPORTS)",
+    "handler": "platformController.exportSchoolsPdf"
+  },
+  {
+    "method": "GET",
+    "path": "/reports/schools/compare/export.xlsx",
+    "source": "src/routes/common/platform/platform.routes.js",
+    "line": 7,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.VIEW_REPORTS)",
+    "handler": "platformController.exportSchoolsExcel"
+  },
+  {
+    "method": "GET",
+    "path": "/retake-requests",
+    "source": "src/routes/common/campus/club.routes.js",
+    "line": 12,
+    "middleware": "authorizeRead('retakes', { personal: true })",
+    "handler": "clubs.retakes"
+  },
+  {
+    "method": "POST",
+    "path": "/retake-requests",
+    "source": "src/routes/common/campus/club.routes.js",
+    "line": 13,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.REQUEST_RETAKES) | audit('CREATE', 'RetakeRequest')",
+    "handler": "clubs.createRetake"
+  },
+  {
+    "method": "PATCH",
+    "path": "/retake-requests/:id/review",
+    "source": "src/routes/common/campus/club.routes.js",
+    "line": 14,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_RETAKES) | audit('REVIEW', 'RetakeRequest')",
+    "handler": "clubs.reviewRetake"
+  },
+  {
+    "method": "GET",
+    "path": "/rewards",
+    "source": "src/routes/teacher/reward.routes.js",
+    "line": 7,
+    "middleware": "authorizeRead('rewards', { personal: true })",
+    "handler": "rewards.list"
+  },
+  {
+    "method": "POST",
+    "path": "/rewards",
+    "source": "src/routes/teacher/reward.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction(['create', 'update'], PERMISSIONS.MANAGE_REWARDS) | audit('CREATE', 'RewardDisciplineRecord')",
+    "handler": "rewards.create"
+  },
+  {
+    "method": "PATCH",
+    "path": "/rewards/:id/review",
+    "source": "src/routes/teacher/reward.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_REWARDS)",
+    "handler": "rewards.review"
+  },
+  {
+    "method": "GET",
+    "path": "/roles",
+    "source": "src/routes/admin/role.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_ROLES)",
+    "handler": "roleController.listRoles"
+  },
+  {
+    "method": "POST",
+    "path": "/roles",
+    "source": "src/routes/admin/role.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_ROLES) | audit('CREATE', 'Role')",
+    "handler": "roleController.createRole"
+  },
+  {
+    "method": "DELETE",
+    "path": "/roles/:id",
+    "source": "src/routes/admin/role.routes.js",
+    "line": 12,
+    "middleware": "authorizePermissionAction('delete', PERMISSIONS.MANAGE_ROLES) | audit('DELETE', 'Role')",
+    "handler": "roleController.deleteRole"
+  },
+  {
+    "method": "PUT",
+    "path": "/roles/:id",
+    "source": "src/routes/admin/role.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.MANAGE_ROLES) | audit('UPDATE', 'Role')",
+    "handler": "roleController.updateRole"
+  },
+  {
+    "method": "GET",
+    "path": "/roles/assignable",
+    "source": "src/routes/admin/role.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_USERS, PERMISSIONS.MANAGE_ROLES)",
+    "handler": "roleController.listAssignable"
+  },
+  {
+    "method": "GET",
+    "path": "/roles/permission-catalog",
+    "source": "src/routes/admin/role.routes.js",
+    "line": 7,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_ROLES)",
+    "handler": "roleController.permissionCatalog"
+  },
+  {
+    "method": "DELETE",
+    "path": "/school-payment-settings/vnpay",
+    "source": "src/routes/common/payments/school-payment-settings.routes.js",
+    "line": 10,
+    "middleware": "authorizeRoles(ROLES.SCHOOL_ADMIN) | authorizePermissionAction('update', PERMISSIONS.MANAGE_PAYMENT_SETTINGS) | audit('DISABLE', 'SchoolPaymentSettings')",
+    "handler": "controller.disableVnpay"
+  },
+  {
+    "method": "GET",
+    "path": "/school-payment-settings/vnpay",
+    "source": "src/routes/common/payments/school-payment-settings.routes.js",
+    "line": 8,
+    "middleware": "authorizeRoles(ROLES.SCHOOL_ADMIN) | authorizePermissionAction('view', PERMISSIONS.MANAGE_PAYMENT_SETTINGS)",
+    "handler": "controller.getVnpay"
+  },
+  {
+    "method": "PUT",
+    "path": "/school-payment-settings/vnpay",
+    "source": "src/routes/common/payments/school-payment-settings.routes.js",
+    "line": 9,
+    "middleware": "authorizeRoles(ROLES.SCHOOL_ADMIN) | authorizePermissionAction('update', PERMISSIONS.MANAGE_PAYMENT_SETTINGS) | audit('UPDATE', 'SchoolPaymentSettings')",
+    "handler": "controller.saveVnpay"
+  },
+  {
+    "method": "GET",
+    "path": "/school-transfers",
+    "source": "src/routes/admin/school-transfer.routes.js",
+    "line": 8,
+    "middleware": "permission('view')",
+    "handler": "controller.list"
+  },
+  {
+    "method": "POST",
+    "path": "/school-transfers",
+    "source": "src/routes/admin/school-transfer.routes.js",
+    "line": 10,
+    "middleware": "permission('create') | audit('CREATE', 'SchoolTransfer')",
+    "handler": "controller.create"
+  },
+  {
+    "method": "GET",
+    "path": "/school-transfers/:id",
+    "source": "src/routes/admin/school-transfer.routes.js",
+    "line": 9,
+    "middleware": "permission('view')",
+    "handler": "controller.detail"
+  },
+  {
+    "method": "POST",
+    "path": "/school-transfers/:id/decision",
+    "source": "src/routes/admin/school-transfer.routes.js",
+    "line": 11,
+    "middleware": "permission('update') | audit('UPDATE', 'SchoolTransfer')",
+    "handler": "controller.decide"
+  },
+  {
+    "method": "GET",
+    "path": "/school-transfers/schools",
+    "source": "src/routes/admin/school-transfer.routes.js",
+    "line": 7,
+    "middleware": "permission('view')",
+    "handler": "controller.schools"
+  },
+  {
+    "method": "GET",
+    "path": "/schools",
+    "source": "src/routes/admin/tenant.routes.js",
+    "line": 12,
+    "middleware": "",
+    "handler": "controller.listSchools"
+  },
+  {
+    "method": "POST",
+    "path": "/schools",
+    "source": "src/routes/admin/tenant.routes.js",
+    "line": 13,
+    "middleware": "authorizeRoles(ROLES.SUPER_ADMIN, ROLES.CLUSTER_ADMIN) | audit('CREATE', 'School')",
+    "handler": "controller.createSchool"
+  },
+  {
+    "method": "DELETE",
+    "path": "/schools/:id",
+    "source": "src/routes/admin/tenant.routes.js",
+    "line": 15,
+    "middleware": "authorizeRoles(ROLES.SUPER_ADMIN) | audit('DELETE', 'School')",
+    "handler": "controller.deleteSchool"
+  },
+  {
+    "method": "PUT",
+    "path": "/schools/:id",
+    "source": "src/routes/admin/tenant.routes.js",
+    "line": 14,
+    "middleware": "authorizeRoles(ROLES.SUPER_ADMIN, ROLES.CLUSTER_ADMIN, ROLES.SCHOOL_ADMIN) | audit('UPDATE', 'School')",
+    "handler": "controller.updateSchool"
+  },
+  {
+    "method": "POST",
+    "path": "/schools/:schoolId/apply-template",
+    "source": "src/routes/admin/template.routes.js",
+    "line": 14,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_TEMPLATES)",
+    "handler": "controller.applyTemplate"
+  },
+  {
+    "method": "GET",
+    "path": "/search",
+    "source": "src/routes/common/platform/search.routes.js",
+    "line": 5,
+    "middleware": "",
+    "handler": "controller.search"
+  },
+  {
+    "method": "GET",
+    "path": "/student-documents",
+    "source": "src/routes/admin/student-document.routes.js",
+    "line": 8,
+    "middleware": "authorizeRead('student_documents', { personal: true })",
+    "handler": "studentDocuments.list"
+  },
+  {
+    "method": "GET",
+    "path": "/student-documents/:id/download",
+    "source": "src/routes/admin/student-document.routes.js",
+    "line": 9,
+    "middleware": "authorizeRead('student_documents', { personal: true })",
+    "handler": "studentDocuments.download"
+  },
+  {
+    "method": "POST",
+    "path": "/student-documents/upload",
+    "source": "src/routes/admin/student-document.routes.js",
+    "line": 7,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_DOCUMENTS) | require(\"../../middleware/common/files/file-upload.middleware\").upload | audit('CREATE', 'StudentDocument')",
+    "handler": "studentDocuments.upload"
+  },
+  {
+    "method": "GET",
+    "path": "/students/:studentId/certificate/:format",
+    "source": "src/routes/admin/student-document.routes.js",
+    "line": 12,
+    "middleware": "authorizeRead('student_documents', { personal: true }) | audit('EXPORT', 'StudentTranscript')",
+    "handler": "studentDocuments.certificate"
+  },
+  {
+    "method": "GET",
+    "path": "/students/:studentId/transcript-history",
+    "source": "src/routes/admin/student-document.routes.js",
+    "line": 10,
+    "middleware": "authorizeRead('student_documents', { personal: true })",
+    "handler": "studentDocuments.history"
+  },
+  {
+    "method": "GET",
+    "path": "/students/:studentId/transcript-history/:snapshotId/:format",
+    "source": "src/routes/admin/student-document.routes.js",
+    "line": 11,
+    "middleware": "authorizeRead('student_documents', { personal: true }) | audit('EXPORT', 'StudentTranscriptSnapshot')",
+    "handler": "studentDocuments.historicalCertificate"
+  },
+  {
+    "method": "GET",
+    "path": "/subjects",
+    "source": "src/routes/admin/academic.routes.js",
+    "line": 13,
+    "middleware": "",
+    "handler": "controller.listSubjects"
+  },
+  {
+    "method": "POST",
+    "path": "/subjects",
+    "source": "src/routes/admin/academic.routes.js",
+    "line": 14,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_STRUCTURE)",
+    "handler": "controller.createSubject"
+  },
+  {
+    "method": "PUT",
+    "path": "/subjects/:id",
+    "source": "src/routes/admin/academic.routes.js",
+    "line": 15,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.MANAGE_STRUCTURE)",
+    "handler": "controller.updateSubject"
+  },
+  {
+    "method": "GET",
+    "path": "/subscription-invoices",
+    "source": "src/routes/admin/subscription.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_SUBSCRIPTIONS)",
+    "handler": "controller.listSubInvoices"
+  },
+  {
+    "method": "POST",
+    "path": "/subscription-invoices",
+    "source": "src/routes/admin/subscription.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_SUBSCRIPTIONS) | audit('CREATE', 'SubscriptionInvoice')",
+    "handler": "controller.createSubInvoice"
+  },
+  {
+    "method": "PATCH",
+    "path": "/subscription-invoices/:id/paid",
+    "source": "src/routes/admin/subscription.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_SUBSCRIPTIONS)",
+    "handler": "controller.markSubInvoicePaid"
+  },
+  {
+    "method": "GET",
+    "path": "/subscriptions",
+    "source": "src/routes/admin/subscription.routes.js",
+    "line": 7,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_SUBSCRIPTIONS, PERMISSIONS.VIEW_REPORTS)",
+    "handler": "controller.listSubscriptions"
+  },
+  {
+    "method": "POST",
+    "path": "/subscriptions",
+    "source": "src/routes/admin/subscription.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction(['create', 'update'], PERMISSIONS.MANAGE_SUBSCRIPTIONS) | audit('UPSERT', 'Subscription')",
+    "handler": "controller.upsertSubscription"
+  },
+  {
+    "method": "GET",
+    "path": "/support-tickets",
+    "source": "src/routes/admin/support.routes.js",
+    "line": 7,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_SUPPORT)",
+    "handler": "controller.listTickets"
+  },
+  {
+    "method": "POST",
+    "path": "/support-tickets",
+    "source": "src/routes/admin/support.routes.js",
+    "line": 8,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_SUPPORT) | audit('CREATE', 'SupportTicket')",
+    "handler": "controller.createTicket"
+  },
+  {
+    "method": "PATCH",
+    "path": "/support-tickets/:id",
+    "source": "src/routes/admin/support.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.MANAGE_SUPPORT)",
+    "handler": "controller.updateTicket"
+  },
+  {
+    "method": "GET",
+    "path": "/surveys",
+    "source": "src/routes/common/scheduling/appointment.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_APPOINTMENTS, PERMISSIONS.SUBMIT_SURVEYS)",
+    "handler": "appointments.surveys"
+  },
+  {
+    "method": "GET",
+    "path": "/template-deployments",
+    "source": "src/routes/admin/template.routes.js",
+    "line": 7,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_TEMPLATES)",
+    "handler": "controller.listTemplateDeployments"
+  },
+  {
+    "method": "GET",
+    "path": "/templates",
+    "source": "src/routes/admin/template.routes.js",
+    "line": 11,
+    "middleware": "authorizeRead('templates', { personal: false })",
+    "handler": "controller.listTemplates"
+  },
+  {
+    "method": "POST",
+    "path": "/templates",
+    "source": "src/routes/admin/template.routes.js",
+    "line": 12,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_TEMPLATES) | audit('CREATE', 'SharedTemplate')",
+    "handler": "controller.createTemplate"
+  },
+  {
+    "method": "PUT",
+    "path": "/templates/:id",
+    "source": "src/routes/admin/template.routes.js",
+    "line": 13,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.MANAGE_TEMPLATES)",
+    "handler": "controller.updateTemplate"
+  },
+  {
+    "method": "GET",
+    "path": "/timetables",
+    "source": "src/routes/admin/timetable.routes.js",
+    "line": 8,
+    "middleware": "",
+    "handler": "controller.listTimetables"
+  },
+  {
+    "method": "POST",
+    "path": "/timetables",
+    "source": "src/routes/admin/timetable.routes.js",
+    "line": 10,
+    "middleware": "authorizePermissionAction(['create', 'update'], PERMISSIONS.MANAGE_TIMETABLE) | audit('UPSERT', 'Timetable')",
+    "handler": "controller.upsertTimetable"
+  },
+  {
+    "method": "PATCH",
+    "path": "/timetables/:id/approve",
+    "source": "src/routes/admin/timetable.routes.js",
+    "line": 11,
+    "middleware": "authorizePermissionAction('execute', PERMISSIONS.MANAGE_TIMETABLE) | authorizeRoles(ROLES.SCHOOL_ADMIN)",
+    "handler": "controller.approveTimetable"
+  },
+  {
+    "method": "POST",
+    "path": "/timetables/preview",
+    "source": "src/routes/admin/timetable.routes.js",
+    "line": 9,
+    "middleware": "authorizePermissionAction(['create', 'update'], PERMISSIONS.MANAGE_TIMETABLE)",
+    "handler": "controller.previewTimetable"
+  },
+  {
+    "method": "GET",
+    "path": "/timetables/schedule",
+    "source": "src/routes/common/scheduling/teaching-schedule.routes.js",
+    "line": 6,
+    "middleware": "authorizeRead('timetable', { personal: true, personalRoles: [ROLES.STUDENT, ROLES.PARENT, ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER] })",
+    "handler": "controller.datedSchedule"
+  },
+  {
+    "method": "GET",
+    "path": "/users",
+    "source": "src/routes/admin/user.routes.js",
+    "line": 7,
+    "middleware": "authorizePermissionAction('view', PERMISSIONS.MANAGE_USERS)",
+    "handler": "controller.listUsers"
+  },
+  {
+    "method": "POST",
+    "path": "/users",
+    "source": "src/routes/admin/user.routes.js",
+    "line": 12,
+    "middleware": "authorizePermissionAction('create', PERMISSIONS.MANAGE_USERS) | audit('CREATE', 'User')",
+    "handler": "controller.createUser"
+  },
+  {
+    "method": "DELETE",
+    "path": "/users/:id",
+    "source": "src/routes/admin/user.routes.js",
+    "line": 20,
+    "middleware": "authorizePermissionAction('delete', PERMISSIONS.MANAGE_USERS) | audit('DELETE', 'User')",
+    "handler": "controller.deleteUser"
+  },
+  {
+    "method": "PUT",
+    "path": "/users/:id",
+    "source": "src/routes/admin/user.routes.js",
+    "line": 13,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.MANAGE_USERS) | audit('UPDATE', 'User')",
+    "handler": "controller.updateUser"
+  },
+  {
+    "method": "POST",
+    "path": "/users/:id/reset-password",
+    "source": "src/routes/admin/user.routes.js",
+    "line": 14,
+    "middleware": "authorizePermissionAction('update', PERMISSIONS.MANAGE_USERS) | audit('RESET_PASSWORD', 'User')",
+    "handler": "controller.resetUserPassword"
+  },
+  {
+    "method": "GET",
+    "path": "/users/directory",
+    "source": "src/routes/admin/user.routes.js",
+    "line": 8,
+    "middleware": "(req, _res, next) => { req.query.scope = 'directory'; next(); }",
+    "handler": "controller.listUsers"
+  }
+]

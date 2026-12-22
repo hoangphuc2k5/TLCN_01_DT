@@ -15,7 +15,7 @@ class TeachingScheduleRepository {
   }
 
   absencesFind(arg1) {
-    return this.models["leave-request"].find(arg1).select('requesterId fromDate toDate').lean();
+    return this.models["leave-request"].find(arg1).select('requesterId fromDate toDate absenceScope absenceSlots').lean();
   }
 
   absenceFindOne(arg1, arg2) {
@@ -52,10 +52,6 @@ class TeachingScheduleRepository {
 
   makeupsFind2(arg1, arg2) {
     return this.models["leave-request"].find(arg1).session(arg2).lean();
-  }
-
-  conflictExists(arg1, arg2) {
-    return this.models["leave-request"].exists(arg1).session(arg2);
   }
 
   yearFindOne2(arg1, arg2) {
