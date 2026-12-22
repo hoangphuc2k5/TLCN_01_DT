@@ -2,6 +2,8 @@
 
 **Cập nhật sau sửa:** nhóm F1 đã được sửa trên nhánh local `fix/user-reference-privacy`; xem [phạm vi sửa và kiểm thử hồi quy](../user-reference-privacy.md). Các phát hiện và số liệu bên dưới ghi nhận snapshot trước sửa. Script kiểm tra hồ sơ hiện đã chuyển từ xác nhận rò rỉ sang yêu cầu chỉ trả trường hiển thị.
 
+**Rà lại sau bản sửa F1:** đã tái hiện hai lỗi khác về thu hồi SSE và liên kết phụ huynh trong thư viện; xem [bằng chứng và các trường hợp đối chứng](../post-privacy-authorization-audit.md).
+
 Kết quả: còn **một nhóm lỗi kỹ thuật đã tái hiện: trả thừa dữ liệu hồ sơ qua tham chiếu User (F1)**. Nhóm này ảnh hưởng nhiều API, gồm cả trường hợp đọc hồ sơ tác giả thông báo SYSTEM từ trường khác. Hai hành vi B1/B2 dưới đây cần chốt quy tắc nghiệp vụ trước khi đổi quyền. Chưa phát hiện thêm thao tác ghi trái quyền trong các ca đã chạy; kết quả này không chứng minh mọi tổ hợp dữ liệu đều an toàn.
 
 Đây là báo cáo kiểm tra, chưa sửa mã ứng dụng. Không push, tạo PR hay merge. Dữ liệu kiểm tra nằm trong MongoDB replica set tạm do fixture tạo; không dùng hoặc reset CSDL demo đang chạy.
