@@ -42,8 +42,8 @@ class RoleRepository {
     return this.models["role"].findByIdAndDelete(arg1);
   }
 
-  existingFindOne(arg1) {
-    return this.models["role"].findOne(arg1);
+  findSystemRoleCandidates(codes) {
+    return this.models["role"].find({ code: { $in: codes } });
   }
 
   seedSystemRolesSave(document) {
