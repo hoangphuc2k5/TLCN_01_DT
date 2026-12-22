@@ -11,6 +11,14 @@ test('public validation and tenant scope are enforced', async () => { assert.equ
 const accepted = label => Admission.create({ schoolId: school._id, trackingCode: `ADM-BOUNDARY-${label}`, applicantName: label, dateOfBirth: '2012-05-10', guardianName: 'Guardian', guardianPhone: '0900000000', requestedGrade: 7, status: 'ACCEPTED' });
 const enrollment = (label, classId) => ({ email: `${label}@admission.invalid`, classId });
 
+test('public admission lookup exposes only the school name for an exact school code', async () => {
+  const found = await req('GET', '/admissions/public/schools/ads');
+  assert.equal(found.status, 200);
+  assert.deepEqual(found.data, { name: school.name });
+  const missing = await req('GET', '/admissions/public/schools/UNKNOWN');
+  assert.equal(missing.status, 404);
+});
+
 test('the public form routes each school code to its own school even when a subdomain matches', async () => {
   const other = await School.create({ name: 'Other Admissions School', code: 'OTHER-ADS', subdomain: 'admissions-other' });
   await School.create({ name: 'Matching Subdomain', code: 'MATCH-ADS', subdomain: 'other-ads' });

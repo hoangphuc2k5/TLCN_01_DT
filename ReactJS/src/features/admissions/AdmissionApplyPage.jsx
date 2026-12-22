@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Form, Input, InputNumber, Typography, message } from 'antd';
 import { useSearchParams } from 'react-router-dom';
-import { createAdmissionApi, getAdmissionStatusApi } from '../../services/api.service';
+import { createAdmissionApi, getAdmissionSchoolApi, getAdmissionStatusApi } from '../../services/api.service';
 
 const statusLabels = {
   SUBMITTED: 'Đã nộp',
@@ -14,9 +14,27 @@ const statusLabels = {
 export default function AdmissionApplyPage() {
   const [result, setResult] = useState(null);
   const [status, setStatus] = useState(null);
+  const [schoolInfo, setSchoolInfo] = useState(null);
   const [form] = Form.useForm();
   const [searchParams] = useSearchParams();
   const schoolCode = searchParams.get('schoolCode')?.trim().toUpperCase() || '';
+  const lookup = schoolInfo?.code === schoolCode ? schoolInfo : null;
+
+  useEffect(() => {
+    if (!schoolCode) return;
+    let active = true;
+    getAdmissionSchoolApi(schoolCode).then(response => {
+      if (!active) return;
+      if (response?.EC === 0 && response.data?.name) {
+        setSchoolInfo({ code: schoolCode, name: response.data.name });
+      } else {
+        setSchoolInfo({ code: schoolCode, error: response?.EM || 'Không tìm thấy tên trường' });
+      }
+    }).catch(() => {
+      if (active) setSchoolInfo({ code: schoolCode, error: 'Không tải được tên trường' });
+    });
+    return () => { active = false; };
+  }, [schoolCode]);
 
   async function submit(values) {
     const response = await createAdmissionApi(values);
@@ -44,6 +62,12 @@ export default function AdmissionApplyPage() {
           extra={schoolCode ? 'Mã được điền từ liên kết của trường.' : 'Nhập mã riêng do trường bạn muốn đăng ký cung cấp.'}>
           <Input placeholder="Nhập mã do trường cung cấp" readOnly={Boolean(schoolCode)} />
         </Form.Item>
+        {schoolCode && (
+          <Form.Item label="Tên trường" htmlFor="admissions-school-name" extra={lookup?.error}>
+            <Input id="admissions-school-name" value={lookup?.name || ''} readOnly
+              placeholder={lookup?.error ? 'Chưa xác định được trường' : 'Đang tải tên trường…'} />
+          </Form.Item>
+        )}
         <Form.Item name="applicantName" label="Họ tên học sinh" rules={[{ required: true, whitespace: true }]}><Input placeholder="Ví dụ Nguyễn Minh Anh" /></Form.Item>
         <Form.Item name="dateOfBirth" label="Ngày sinh" rules={[{ required: true }]} extra="Chọn ngày sinh theo giấy khai sinh."><Input type="date" /></Form.Item>
         <Form.Item name="guardianName" label="Họ tên phụ huynh" rules={[{ required: true, whitespace: true }]}><Input placeholder="Nhập họ tên cha, mẹ hoặc người giám hộ" /></Form.Item>

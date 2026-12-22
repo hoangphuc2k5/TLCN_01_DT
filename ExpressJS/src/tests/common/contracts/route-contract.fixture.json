@@ -120,6 +120,7 @@
   "router.patch('/rewards/:id/review', authorizePermissionAction('execute', PERMISSIONS.MANAGE_REWARDS), rewards.review);\r",
   "router.post('/admissions/public', admissions.createPublic);\r",
   "router.get('/admissions/public/:code', admissions.getPublic);\r",
+  "router.get('/admissions/public/schools/:code', admissions.getPublicSchool);\r",
   "router.get('/admissions', authorizePermissionAction('view', PERMISSIONS.MANAGE_ADMISSIONS), admissions.list);\r",
   "router.patch('/admissions/:id/review', authorizePermissionAction('execute', PERMISSIONS.MANAGE_ADMISSIONS), admissions.review);\r",
   "router.post('/admissions/:id/enroll', authorizePermissionAction('execute', PERMISSIONS.MANAGE_ADMISSIONS), admissions.enroll);\r",

@@ -119,7 +119,12 @@ function createAdmissionService(dependencies) {
     }
   };
   
-  return { createPublic, getPublic, list, review, enroll };
+  const getPublicSchool = async schoolCode => {
+    const school = await resolveSchool({ schoolCode });
+    return { name: school.name };
+  };
+
+  return { createPublic, getPublic, getPublicSchool, list, review, enroll };
   
 }
 

@@ -19,6 +19,7 @@ test('staff can open the public form and download its QR code', async ({ page })
   await expect(publicPage).toHaveURL(/\/admissions\/apply\?schoolCode=QA0$/);
   await expect(publicPage.getByLabel('Mã trường', { exact: true })).toHaveValue('QA0');
   await expect(publicPage.getByLabel('Mã trường', { exact: true })).not.toBeEditable();
+  await expect(publicPage.getByLabel('Tên trường', { exact: true })).toHaveValue('QA School 0');
   await expect(publicPage.getByRole('button', { name: 'Nộp hồ sơ' })).toBeVisible();
   await publicPage.close();
 

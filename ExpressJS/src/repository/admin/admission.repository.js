@@ -11,7 +11,7 @@ class AdmissionRepository {
   }
 
   schoolFindOne(arg1) {
-    return this.models["school"].findOne(arg1).select('_id');
+    return this.models["school"].findOne(arg1).select('_id name');
   }
 
   createPublicCreate(arg1) {
