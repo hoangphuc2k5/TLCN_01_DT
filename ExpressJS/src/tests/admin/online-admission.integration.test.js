@@ -11,6 +11,24 @@ test('public validation and tenant scope are enforced', async () => { assert.equ
 const accepted = label => Admission.create({ schoolId: school._id, trackingCode: `ADM-BOUNDARY-${label}`, applicantName: label, dateOfBirth: '2012-05-10', guardianName: 'Guardian', guardianPhone: '0900000000', requestedGrade: 7, status: 'ACCEPTED' });
 const enrollment = (label, classId) => ({ email: `${label}@admission.invalid`, classId });
 
+test('the public form routes each school code to its own school even when a subdomain matches', async () => {
+  const other = await School.create({ name: 'Other Admissions School', code: 'OTHER-ADS', subdomain: 'admissions-other' });
+  await School.create({ name: 'Matching Subdomain', code: 'MATCH-ADS', subdomain: 'other-ads' });
+  for (const target of [school, other]) {
+    const result = await req('POST', '/admissions/public', null, {
+      schoolCode: target.code.toLowerCase(),
+      applicantName: 'School Code Applicant',
+      dateOfBirth: '2012-05-10',
+      guardianName: 'Guardian',
+      guardianPhone: '0900000000',
+      requestedGrade: 7,
+    });
+    assert.equal(result.status, 201);
+    const saved = await Admission.findOne({ trackingCode: result.data.trackingCode });
+    assert.equal(String(saved.schoolId), String(target._id));
+  }
+});
+
 test('enrollment rejects missing, inactive, wrong-grade, foreign, inactive-year and full classes without creating accounts', async () => {
   const year = await Year.findOne({ schoolId: school._id });
   const inactiveYear = await Year.create({ schoolId: school._id, name: 'Inactive', startDate: '2025-01-01', endDate: '2025-12-31', status: 'INACTIVE' });
