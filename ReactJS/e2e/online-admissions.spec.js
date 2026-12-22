@@ -1,6 +1,33 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 
+test('staff can open the public form and download its QR code', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email', { exact: true }).fill('admin0@test.invalid');
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('Phase0@Test123');
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto('/admissions');
+  await page.getByRole('button', { name: 'Trang đăng ký tuyển sinh' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Trang đăng ký tuyển sinh' });
+  await expect(dialog.locator('canvas')).toBeVisible();
+
+  const [publicPage] = await Promise.all([
+    page.waitForEvent('popup'),
+    dialog.getByRole('link', { name: 'Mở trang đăng ký' }).click(),
+  ]);
+  await expect(publicPage).toHaveURL(/\/admissions\/apply$/);
+  await expect(publicPage.getByRole('button', { name: 'Nộp hồ sơ' })).toBeVisible();
+  await publicPage.close();
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('button', { name: 'Tải mã QR (PNG)' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('edumoet-tuyen-sinh.png');
+  expect(await download.failure()).toBeNull();
+});
+
 test('public applicant can submit and track an admission application', async ({ page }) => {
   await page.goto('/admissions/apply');
   await page.getByLabel('Mã trường hoặc tên miền phụ').fill('QA0');
