@@ -19,6 +19,20 @@ test('public admission lookup exposes only the school name for an exact school c
   assert.equal(missing.status, 404);
 });
 
+test('public submissions still accept an explicit legacy school subdomain', async () => {
+  const result = await req('POST', '/admissions/public', null, {
+    subdomain: school.subdomain,
+    applicantName: 'Legacy Applicant',
+    dateOfBirth: '2012-05-10',
+    guardianName: 'Guardian',
+    guardianPhone: '0900000000',
+    requestedGrade: 7,
+  });
+  assert.equal(result.status, 201);
+  const saved = await Admission.findOne({ trackingCode: result.data.trackingCode });
+  assert.equal(String(saved.schoolId), String(school._id));
+});
+
 test('the public form routes each school code to its own school even when a subdomain matches', async () => {
   const other = await School.create({ name: 'Other Admissions School', code: 'OTHER-ADS', subdomain: 'admissions-other' });
   await School.create({ name: 'Matching Subdomain', code: 'MATCH-ADS', subdomain: 'other-ads' });
