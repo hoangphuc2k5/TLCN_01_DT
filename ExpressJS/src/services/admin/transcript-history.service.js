@@ -38,7 +38,7 @@ function createTranscriptHistoryService(dependencies) {
         });
       } catch (error) {
         if (error.code !== 11000) throw error;
-        const duplicate = await persistence.duplicateFindOne({ studentId: transcript.student._id, contentHash });
+        const duplicate = await persistence.existingFindOne({ studentId: transcript.student._id, contentHash });
         if (duplicate) return duplicate;
       }
     }

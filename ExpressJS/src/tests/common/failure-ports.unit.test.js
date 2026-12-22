@@ -100,7 +100,7 @@ test('role fallback remains tenant-filtered and missing update/delete permission
 test('transcript version allocation stops after bounded duplicate-key retries', async () => {
   let attempts = 0;
   const service = new TranscriptHistory({ persistence: {
-    existingFindOne: async () => null, latestFindOne: async () => ({ version: 4 }), duplicateFindOne: async () => null,
+    existingFindOne: async () => null, latestFindOne: async () => ({ version: 4 }),
     captureCreate: async data => { attempts += 1; assert.equal(data.version, 5); throw Object.assign(new Error('concurrent version'), { code: 11000 }); },
   }, services: { certificate: { getTranscript: async () => ({ student: { _id: 'student', schoolId: 'school' }, grades: [], generatedAt: '2026-12-20' }) }, 'data-scope': {} } });
   await assert.rejects(() => service.capture({ _id: 'actor' }, 'student'), error => error.statusCode === 409);
