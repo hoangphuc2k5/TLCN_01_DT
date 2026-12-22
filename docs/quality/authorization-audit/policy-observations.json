@@ -1,0 +1,11 @@
+{
+  "contactBook": {
+    "outsideHomeroomButAssignedClass": "create 201 / publish 200",
+    "classification": "business rule requires decision"
+  },
+  "appointment": {
+    "unrelatedSameSchoolTeacher": "create 201 / assigned recipient confirms 200",
+    "otherTeacher": 403,
+    "classification": "business rule requires decision"
+  }
+}
