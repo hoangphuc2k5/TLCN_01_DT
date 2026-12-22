@@ -21,20 +21,29 @@ const DashboardPage = () => {
       setLoading(true);
       setError('');
       try {
-        const [response, auditResponse] = await Promise.all([
-          getDashboardApi(),
-          user?.role === ROLES.SUPER_ADMIN ? getAuditLogsApi({ limit: 8 }).catch(() => null) : Promise.resolve(null),
-        ]);
+        const response = await getDashboardApi();
         if (!active) return;
         if (response?.EC === 0) setData(response.data);
         else setError(response?.EM || 'Không tải được dashboard');
-        if (auditResponse?.EC === 0) setActivities(Array.isArray(auditResponse.data) ? auditResponse.data : []);
       } catch {
         if (active) setError('Không tải được dashboard. Vui lòng thử lại.');
       } finally {
         if (active) setLoading(false);
       }
     })();
+    return () => { active = false; };
+  }, [user?.role]);
+
+  useEffect(() => {
+    let active = true;
+    setActivities([]);
+    if (user?.role === ROLES.SUPER_ADMIN) {
+      getAuditLogsApi({ limit: 8 }).then(response => {
+        if (active && response?.EC === 0) {
+          setActivities(Array.isArray(response.data) ? response.data : []);
+        }
+      }).catch(() => {});
+    }
     return () => { active = false; };
   }, [user?.role]);
 

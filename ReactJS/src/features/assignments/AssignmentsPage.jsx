@@ -74,8 +74,7 @@ export default function AssignmentsPage() {
         requests.push(getSubjectsApi().then(result => setSubjects(result?.data || [])));
         requests.push(getAcademicYearsApi().then(result => setYears(result?.data || [])));
       }
-      await Promise.all(requests);
-      await Promise.all([loadHomeworks(), loadRetakes()]);
+      await Promise.allSettled([...requests, loadHomeworks(), loadRetakes()]);
     })();
   }, [isTeacher, loadHomeworks, loadRetakes, manage, seeRetakes]);
 

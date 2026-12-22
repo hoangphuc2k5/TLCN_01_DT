@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { clearError, loginGoogleThunk, loginThunk } from '../../store/auth.slice';
+import { clearError, fetchAppConfigThunk, loginGoogleThunk, loginThunk } from '../../store/auth.slice';
 import LoginPanel from './LoginPanel';
 import { loadGoogleIdentity } from '../../services/google-identity';
 
@@ -15,6 +15,10 @@ const LoginPage = () => {
   const [googleRenderError, setGoogleRenderError] = useState('');
   const [phoneMode, setPhoneMode] = useState(false);
   const googleBtnRef = useRef(null);
+
+  useEffect(() => {
+    dispatch(fetchAppConfigThunk());
+  }, [dispatch]);
 
   const onGoogleCredential = useCallback(
     async (response) => {
