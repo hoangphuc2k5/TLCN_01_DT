@@ -54,10 +54,6 @@ class TeachingScheduleRepository {
     return this.models["leave-request"].find(arg1).session(arg2).lean();
   }
 
-  conflictExists(arg1, arg2) {
-    return this.models["leave-request"].exists(arg1).session(arg2);
-  }
-
   yearFindOne2(arg1, arg2) {
     return this.models["academic-year"].findOne(arg1).session(arg2);
   }

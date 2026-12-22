@@ -1,5 +1,7 @@
 # Rà phân quyền sau bản sửa User reference
 
+**Cập nhật sau sửa:** S1/S2 đã được sửa trên nhánh local `fix/sse-revocation-guardian-loans`; xem [bản sửa và kiểm thử hồi quy](sse-guardian-scope.md). Phần bên dưới ghi nhận hành vi trước sửa; script hiện đã chuyển sang kiểm tra kết quả an toàn.
+
 **Còn hai lỗi kỹ thuật tái hiện được: S1 — không thu hồi luồng SSE; S2 — dùng liên kết phụ huynh cũ để đọc phiếu mượn của người đã chuyển sang vai trò nhân viên.** Đây là hai nguyên nhân, không đếm ba tình huống khóa/reset/khóa vai trò thành ba lỗi riêng. Lượt này chỉ kiểm tra, không sửa chức năng.
 
 ## Snapshot và phạm vi

@@ -6,6 +6,17 @@ const oral = score => ({ type: 'ORAL', score, weight: 1 });
 const payload = (scores, extra = {}) => ({ studentId: f.student._id, classId: f.cls._id, subjectId: f.subject._id, academicYearId: f.year._id, semester: 1, scores, ...extra });
 const rejected = (work, status) => assert.rejects(work, reason => reason.statusCode === status);
 
+test('invalid grade identities and score payloads leave existing scores and the student revision unchanged', async () => {
+  const grade = await f.services.grade.upsertGrade(f.teacher, payload([oral(8)]));
+  const before = JSON.stringify(grade.scores);
+  const revision = (await f.models.user.findById(f.student._id).select('+academicRevision')).academicRevision;
+  for (const invalid of [payload(undefined), payload({}), payload([null]), payload([8]), payload([], { academicYearId: null })]) {
+    await rejected(() => f.services.grade.upsertGrade(f.teacher, invalid), 400);
+    assert.equal(JSON.stringify((await f.models.grade.findById(grade._id)).scores), before);
+    assert.equal((await f.models.user.findById(f.student._id).select('+academicRevision')).academicRevision, revision);
+  }
+});
+
 test('three oral scores contribute independently to the weighted semester average', async () => {
   const grade = await f.services.grade.upsertGrade(f.teacher, payload([
     oral(6), oral(8), oral(10), { type: 'QUIZ_15', score: 7, weight: 1 },

@@ -139,8 +139,8 @@ function createResourceService(dependencies) {
   const listLoans = async (actor, query = {}) => {
     const filter = await schoolScope(actor);
     if (query.status) filter.status = query.status;
-    if (actor.role === ROLES.STUDENT) filter.borrowerId = actor._id;
-    if (actor.role === ROLES.PARENT) filter.borrowerId = { $in: actor.parentOf || [] };
+    const studentIds = await personalStudentIds(actor);
+    if (studentIds !== null) filter.borrowerId = { $in: studentIds };
     return persistence.listLoansFind(filter, { createdAt: -1 });
   };
   

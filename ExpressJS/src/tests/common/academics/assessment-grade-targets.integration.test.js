@@ -48,6 +48,22 @@ test('an occupied manual column is preserved, grading succeeds and failed sync c
   await f.services.grade.syncHomeworkScore(f.teacher, submission._id);
   assert.equal((await f.models['homework-submission'].findById(submission._id)).gradeSyncStatus, 'SYNCED');
 });
+test('syncing an assessment preserves legacy oral scores and reserves their positions before choosing a free column', async () => {
+  await f.models.grade.create({ ...refs(), schoolId: f.school._id, studentId: f.student._id, teacherId: f.teacher._id, semester: 2,
+    scores: [{ type: 'ORAL', oralSlot: 2, score: 6 }, { type: 'ORAL', score: 7 }] });
+  const { submission } = await homeworkResult(target('ORAL', 3), 18);
+  assert.equal(submission.gradeSyncStatus, 'SYNCED');
+  const grade = await f.models.grade.findOne({ studentId: f.student._id });
+  assert.deepEqual(grade.scores.map(item => [item.oralSlot, item.score]), [[2, 6], [1, 7], [3, 9]]);
+});
+test('a full legacy oral gradebook rejects assessment synchronization without changing saved manual scores', async () => {
+  const grade = await f.models.grade.create({ ...refs(), schoolId: f.school._id, studentId: f.student._id, teacherId: f.teacher._id, semester: 2,
+    scores: [6, 7, 8].map(score => ({ type: 'ORAL', score })) });
+  const before = JSON.stringify(grade.scores);
+  const { submission } = await homeworkResult(target('ORAL', 2));
+  assert.equal(submission.gradeSyncStatus, 'FAILED'); assert.match(submission.gradeSyncError, /đã có điểm khác/);
+  assert.equal(JSON.stringify((await f.models.grade.findById(grade._id)).scores), before);
+});
 test('assessment targets reject invalid slots, semesters, missing exam identity and actors without grade permission', async () => {
   for (const config of [{ semester: 3, type: 'FINAL' }, { semester: 1, type: 'ORAL' }, { semester: 1, type: 'UNKNOWN' }]) await rejects(() => createHomework(config), 400);
   await rejects(() => createExam({ subjectId: null }), 400);

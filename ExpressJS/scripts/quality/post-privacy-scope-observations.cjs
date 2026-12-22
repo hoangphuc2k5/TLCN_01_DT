@@ -1,5 +1,5 @@
-// Audit observations, deliberately outside npm test. OBSERVED cases reproduce
-// existing defects; a passing observation is not a security acceptance pass.
+// Regression checks for the remediated SSE and guardian boundaries. Permanent
+// session/guardian coverage also runs in the normal src/tests suite.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { setTimeout: pause } = require('node:timers/promises');
@@ -61,6 +61,11 @@ const streamFor = async actor => {
   const stream = {
     text: () => received,
     ended: () => ended,
+    closed: async () => {
+      const deadline = Date.now() + 2000;
+      while (!ended && Date.now() < deadline) await pause(10);
+      assert.equal(ended, true, 'revoked SSE connection must close');
+    },
     waitFor: async marker => {
       const deadline = Date.now() + 1500;
       while (!received.includes(marker) && !ended && Date.now() < deadline) await pause(10);
@@ -85,30 +90,30 @@ test('CONTROL: SSE delivers own notifications and excludes a different recipient
   } finally { await stream.close(); }
 });
 
-test('OBSERVED S1/lock: a suspended account still receives notification content on its existing SSE connection', async () => {
+test('REGRESSION S1/lock: suspension closes the SSE connection without new notification content', async () => {
   const stream = await streamFor(f.teacher);
   try {
     assert.equal((await call(f.admin, 'PUT', `/users/${f.teacher._id}`, { status: 'SUSPENDED' })).status, 200);
     assert.equal((await call(f.teacher, 'GET', '/notifications')).status, 401);
     await send(f.teacher, 'SYNTHETIC_CONTENT_AFTER_ACCOUNT_LOCK');
-    await stream.waitFor('SYNTHETIC_CONTENT_AFTER_ACCOUNT_LOCK');
-    assert.equal(stream.ended(), false);
+    await stream.closed();
+    assert.ok(!stream.text().includes('SYNTHETIC_CONTENT_AFTER_ACCOUNT_LOCK'));
   } finally { await stream.close(); }
 });
 
-test('OBSERVED S1/reset: a revoked password session still receives notification content on SSE', async () => {
+test('REGRESSION S1/reset: password reset closes SSE without new notification content', async () => {
   const stream = await streamFor(f.teacher);
   try {
     const reset = await call(f.admin, 'POST', `/users/${f.teacher._id}/reset-password`, {});
     assert.equal(reset.status, 200, reset.EM);
     assert.equal((await call(f.teacher, 'GET', '/notifications')).status, 401);
     await send(f.teacher, 'SYNTHETIC_CONTENT_AFTER_SESSION_RESET');
-    await stream.waitFor('SYNTHETIC_CONTENT_AFTER_SESSION_RESET');
-    assert.equal(stream.ended(), false);
+    await stream.closed();
+    assert.ok(!stream.text().includes('SYNTHETIC_CONTENT_AFTER_SESSION_RESET'));
   } finally { await stream.close(); }
 });
 
-test('OBSERVED S1/role: disabling the custom role rejects new HTTP requests but not an open SSE stream', async () => {
+test('REGRESSION S1/role: disabling a custom role also closes its existing SSE stream', async () => {
   const role = await call(f.superAdmin, 'POST', '/roles', { code: 'AUDIT_SSE_DISABLED', name: 'Synthetic stream role', level: 70, permissions: [] });
   assert.equal(role.status, 201, role.EM);
   const actor = await f.user('stream-custom-role', 'AUDIT_SSE_DISABLED');
@@ -117,12 +122,12 @@ test('OBSERVED S1/role: disabling the custom role rejects new HTTP requests but 
     const disabled = await call(f.superAdmin, 'PUT', `/roles/${role.data._id}`, { status: 'INACTIVE' }); assert.equal(disabled.status, 200, disabled.EM);
     assert.equal((await call(actor, 'GET', '/notifications')).status, 403);
     await send(actor, 'SYNTHETIC_CONTENT_AFTER_ROLE_DISABLED');
-    await stream.waitFor('SYNTHETIC_CONTENT_AFTER_ROLE_DISABLED');
-    assert.equal(stream.ended(), false);
+    await stream.closed();
+    assert.ok(!stream.text().includes('SYNTHETIC_CONTENT_AFTER_ROLE_DISABLED'));
   } finally { await stream.close(); }
 });
 
-test('OBSERVED S2: stale parent links reveal new staff library loans after the former student changes role', async () => {
+test('REGRESSION S2: stale parent links cannot reveal staff library loans after a child changes role', async () => {
   const librarian = await f.user('audit-librarian', 'LIBRARIAN');
   const book = await call(librarian, 'POST', '/library/books', { title: 'Synthetic staff material', quantity: 4 }); assert.equal(book.status, 201, book.EM);
   const borrow = note => call(librarian, 'POST', '/library/loans', { bookId: book.data._id, borrowerId: String(f.student._id), dueAt: '2027-06-01', note });
@@ -133,7 +138,9 @@ test('OBSERVED S2: stale parent links reveal new staff library loans after the f
   const roster = await call(f.parent, 'GET', `/classes/${f.cls._id}/students`); assert.equal(roster.status, 200); assert.deepEqual(roster.data, []);
   const staff = await borrow('SYNTHETIC_STAFF_LOAN_AFTER_ROLE_CHANGE'); assert.equal(staff.status, 201, staff.EM);
   const after = await call(f.parent, 'GET', '/library/loans'); assert.equal(after.status, 200);
-  assert.ok(after.data.some(row => row._id === staff.data._id && row.note === 'SYNTHETIC_STAFF_LOAN_AFTER_ROLE_CHANGE'));
+  assert.deepEqual(after.data, []);
+  const staffList = await call(librarian, 'GET', '/library/loans'); assert.equal(staffList.status, 200);
+  assert.ok(staffList.data.some(row => row._id === staff.data._id));
   assert.equal(String((await f.models.user.findById(f.student._id)).role), 'SUBJECT_TEACHER');
 });
 

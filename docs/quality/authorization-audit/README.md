@@ -4,6 +4,8 @@
 
 **Rà lại sau bản sửa F1:** đã tái hiện hai lỗi khác về thu hồi SSE và liên kết phụ huynh trong thư viện; xem [bằng chứng và các trường hợp đối chứng](../post-privacy-authorization-audit.md).
 
+**Bản sửa tiếp theo:** đã xử lý S1/S2 trên nhánh local; xem [thu hồi SSE và phạm vi phiếu mượn phụ huynh](../sse-guardian-scope.md).
+
 Kết quả: còn **một nhóm lỗi kỹ thuật đã tái hiện: trả thừa dữ liệu hồ sơ qua tham chiếu User (F1)**. Nhóm này ảnh hưởng nhiều API, gồm cả trường hợp đọc hồ sơ tác giả thông báo SYSTEM từ trường khác. Hai hành vi B1/B2 dưới đây cần chốt quy tắc nghiệp vụ trước khi đổi quyền. Chưa phát hiện thêm thao tác ghi trái quyền trong các ca đã chạy; kết quả này không chứng minh mọi tổ hợp dữ liệu đều an toàn.
 
 Đây là báo cáo kiểm tra, chưa sửa mã ứng dụng. Không push, tạo PR hay merge. Dữ liệu kiểm tra nằm trong MongoDB replica set tạm do fixture tạo; không dùng hoặc reset CSDL demo đang chạy.

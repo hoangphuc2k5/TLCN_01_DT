@@ -11,10 +11,7 @@ function createMessageRealtimeService(dependencies) {
   const TICKET_ISSUER = 'school-management-api';
   const TICKET_TTL_SECONDS = 60;
 
-  const sessionFor = user => Object.freeze({
-    userId: String(user._id), sessionVersion: user.security?.sessionVersion || 0,
-    role: user.role, schoolId: String(user.schoolId || ''), clusterId: String(user.clusterId || ''),
-  });
+  const { sessionFor } = require('../../../utils/common/identity/session-snapshot.util');
   const authenticateSession = async session => {
     const user = await persistence.userFindById2(session.userId);
     if (!user || user.status !== STATUS.ACTIVE || user.security?.mustChangePassword
