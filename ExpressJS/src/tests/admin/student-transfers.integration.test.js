@@ -36,6 +36,13 @@ test('rejects missing metadata and full destinations without moving grades or st
   await Class.updateOne({ _id: target._id }, { maxStudents: 45 });
 });
 test('carries selected semester atomically and preserves grade snapshots and class history', async () => {
+  const historicalClass = await Class.create({
+    name: '10C',
+    schoolId: school._id,
+    academicYearId: year._id,
+    gradeLevel: 10,
+  });
+  await Grade.updateOne({ studentId: student._id, semester: 2 }, { classId: historicalClass._id });
   const moved = await transfers.transfer(actor, student, update(), metadata);
   assert.equal(String(moved.classId), String(target._id));
   assert.equal(moved.classHistory.length, 1);
@@ -45,6 +52,7 @@ test('carries selected semester atomically and preserves grade snapshots and cla
   const second = await Grade.findOne({ semester: 2 });
   assert.equal(String(first.classId), String(source._id));
   assert.equal(String(second.classId), String(target._id));
+  assert.equal(second.transferHistory[0].className, '10C');
   assert.equal(second.transferHistory[0].scores[0].score, 8);
   assert.equal(second.transferHistory[0].average, 8);
   assert.equal(await Grade.countDocuments(), 2);

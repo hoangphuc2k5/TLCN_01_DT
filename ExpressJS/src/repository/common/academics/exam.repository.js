@@ -70,10 +70,6 @@ class ExamRepository {
     return this.models["exam-attempt"].find(arg1).populate('studentId', 'name code').populate('examId', 'title showResults').sort(arg2).limit(100);
   }
 
-  examFindById(arg1) {
-    return this.models["exam"].findById(arg1).select('durationMinutes questions showResults');
-  }
-
   examsByIdsFind(ids) {
     return this.models["exam"].find({ _id: { $in: ids } }).select('durationMinutes questions showResults');
   }

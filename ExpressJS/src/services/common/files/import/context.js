@@ -183,9 +183,6 @@ class ImportContext {
       }
       const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
       if (!rows.length) throw new ApiError(400, 'Không có dòng dữ liệu trong file');
-      if (rows.length > MAX_IMPORT_ROWS) {
-        throw new ApiError(413, `File vượt quá giới hạn ${MAX_IMPORT_ROWS} dòng dữ liệu`);
-      }
       return rows;
     };
 
