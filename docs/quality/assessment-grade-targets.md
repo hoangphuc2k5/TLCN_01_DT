@@ -6,7 +6,7 @@ Khi giao bài tập, tạo đề hoặc import đề Excel, chọn **Ghi kết q
 - Bài kiểm tra: chỉ tự ghi sau khi hoàn tất chấm tự luận và kết quả được công bố. Nếu công bố sau lúc nộp bài, thao tác công bố sẽ đồng bộ các kết quả đã hoàn tất. Với nhiều lượt làm, dùng lượt cuối đã hoàn tất; một đề chỉ tạo một điểm cho mỗi học sinh.
 - Cột đã có điểm nhập tay hoặc kết quả từ bài khác: giữ nguyên điểm cũ và báo lỗi. Kết quả chấm bài vẫn được lưu, có trạng thái và nút thử ghi lại sau khi giáo viên kiểm tra xung đột.
 - Đồng bộ lại cùng bài làm cập nhật liên kết hiện có, không cộng thêm điểm hoặc ghi lặp. Điểm và học sinh được xác định từ dữ liệu bài làm đã lưu, không nhận số điểm do trình duyệt tự gửi vào API đồng bộ.
-- Các điểm này xuất hiện ngay tại cột đã chọn trên bảng nhập trực tiếp. Ô được đánh dấu chỉ xem và không nhận dán đè từ Excel; nhập tay các ô khác vẫn giữ nguyên điểm liên kết. Điểm đồng bộ trước tính năng này vẫn ở mục **Điểm khác** để giữ tương thích.
+- Các điểm này xuất hiện ngay tại cột đã chọn trên bảng nhập trực tiếp. Ô được đánh dấu chỉ xem và không nhận dán đè từ Excel; nhập tay các ô khác vẫn giữ nguyên điểm liên kết. Điểm đồng bộ cũ và các điểm bổ sung nằm trong phần **Xem thêm … điểm** dưới tên học sinh, không còn cột **Điểm khác**. Những điểm này vẫn tính vào ĐTB và được giữ nguyên khi lưu.
 - Quyền ghi sổ điểm, phân công môn/lớp/năm học, trường và trạng thái giáo viên được kiểm tra lại khi đồng bộ. Bảng điểm đã chuyển lớp không bị ghi đè từ bài làm của lớp cũ.
 
 ## Thay đổi cấu hình

@@ -26,8 +26,13 @@
 .grade-entry-table input[aria-invalid="true"] { border: 2px solid #b42318; background: #fff5f4; }
 .grade-row-dirty td, .grade-row-dirty .grade-student-heading { background: #fffbeb; }
 .grade-average { color: #07598e; font-weight: 600; }
-.grade-other-scores { min-width: 100px; }
-.grade-other-scores small { display: block; white-space: nowrap; color: #46545c; }
+.grade-score-details { margin-top: 6px; font-size: 12px; font-weight: 400; color: #46545c; text-align: left; overflow-wrap: anywhere; }
+.grade-score-details summary { cursor: pointer; padding: 6px 0; color: #07598e; }
+.grade-score-details summary:focus-visible { outline: 2px solid #07598e; outline-offset: 2px; }
+.grade-score-details ul { margin: 4px 0; padding-left: 18px; }
+.grade-score-details li { margin-bottom: 6px; }
+.grade-score-details small { display: block; color: #46545c; }
+@media (pointer: coarse) { .grade-score-details summary { min-height: 44px; } }
 .grade-row-status { min-width: 105px; font-size: 12px; }
 .grade-row-error { display: block; margin-top: 6px; color: #b42318; font-size: 12px; font-weight: 400; }
 .grade-entry-empty { min-height: 160px; padding: 50px; text-align: center; }

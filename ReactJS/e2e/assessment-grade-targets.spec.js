@@ -26,6 +26,7 @@ async function choose(page, parent, label, option) {
 async function gradebook(page) {
   await page.goto('/grades');
   const panel = page.getByRole('region', { name: 'Sổ điểm nhập trực tiếp', exact: true });
+  await expect(panel.locator('.grade-entry-table input').first()).toBeVisible();
   await choose(page, panel, 'Lớp', 'QA Class 0');
   await choose(page, panel, 'Môn', 'QA Math');
   await choose(page, panel, 'Học kỳ', 'Học kỳ II');
@@ -74,7 +75,8 @@ for (const [index, width] of [360, 768, 1280].entries()) {
     const panel = await gradebook(page);
     const input = panel.getByLabel(`Miệng ${index + 1} — student 0`, { exact: true });
     await expect(input).toHaveValue('7,5'); await expect(input).toHaveAttribute('readonly', '');
-    await expect(panel.getByRole('row').filter({ hasText: 'student 0' }).locator('.grade-other-scores')).toHaveText('—');
+    await expect(panel.getByRole('columnheader', { name: /Điểm khác/ })).toHaveCount(0);
+    await expect(panel.getByRole('row').filter({ hasText: 'student 0' }).locator('.grade-score-details')).toHaveCount(0);
   });
 }
 test('exam builder target persists and a completed exam fills the selected final column', async ({ page, request }) => {

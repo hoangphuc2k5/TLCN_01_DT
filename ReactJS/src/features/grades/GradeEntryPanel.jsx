@@ -4,7 +4,8 @@ import { getClassStudentsApi, getGradesApi, upsertGradeApi } from '../../service
 import useTeachingScope from '../../hooks/useTeachingScope';
 import ImportExcelButton from '../../components/ImportExcelButton';
 import { teachingId } from '../../utils/teaching-options';
-import { GRADE_COLUMNS, cellError, createGridRow, isDirty, manualScores, pasteGradeCells, previewAverage, lockedGradeCell, otherScores } from './grade-grid';
+import { GRADE_COLUMNS, cellError, createGridRow, isDirty, manualScores, pasteGradeCells, previewAverage, lockedGradeCell } from './grade-grid';
+import GradeScoreDetails from './GradeScoreDetails';
 import './grade-entry.css';
 
 const numberFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
@@ -141,18 +142,16 @@ const GradeEntryPanel = ({ form, years, classes, subjects, load, onShowAll, onEx
     {error && <Alert type="error" showIcon message={error} />}
     {loading ? <div className="grade-entry-empty"><Spin tip="Đang tải học sinh và điểm…"><div /></Spin></div> : !ready ? <Empty description="Chọn năm học, lớp, môn và học kỳ để bắt đầu nhập điểm." /> : !error && !rows.length ? <Empty description="Lớp chưa có học sinh." /> : !error && <div className="grade-entry-scroll" role="region" aria-label="Bảng nhập điểm học sinh" aria-describedby="grade-grid-help" tabIndex={0}>
       <table className="grade-entry-table">
-        <thead><tr><th scope="col" className="grade-student-heading">Học sinh <span>({rows.length})</span></th>{GRADE_COLUMNS.map(c => <th key={c.key} scope="col">{c.label}<small>Hệ số {c.weight}</small></th>)}<th scope="col">Điểm khác<small>Giữ nguyên</small></th><th scope="col">ĐTB<small>Tạm tính</small></th><th scope="col">Xếp loại</th><th scope="col">Trạng thái</th></tr></thead>
+        <thead><tr><th scope="col" className="grade-student-heading">Học sinh <span>({rows.length})</span></th>{GRADE_COLUMNS.map(c => <th key={c.key} scope="col">{c.label}<small>Hệ số {c.weight}</small></th>)}<th scope="col">ĐTB<small>Tạm tính</small></th><th scope="col">Xếp loại</th><th scope="col">Trạng thái</th></tr></thead>
         <tbody>{rows.map((row, i) => {
           const average = previewAverage(row);
-          const others = otherScores(row);
           return <tr key={row.student._id} className={isDirty(row) ? 'grade-row-dirty' : ''}>
-            <th scope="row" className="grade-student-heading"><span className="grade-student-name">{i + 1}. {row.student.name}</span><small>{row.student.code || 'Chưa có mã học sinh'}</small>{row.error && <span className="grade-row-error" role="alert">{row.error}</span>}</th>
+            <th scope="row" className="grade-student-heading"><span className="grade-student-name">{i + 1}. {row.student.name}</span><small>{row.student.code || 'Chưa có mã học sinh'}</small><GradeScoreDetails row={row} />{row.error && <span className="grade-row-error" role="alert">{row.error}</span>}</th>
             {GRADE_COLUMNS.map((column, j) => {
               const invalidCell = cellError(row.values[column.key]);
               const locked = lockedGradeCell(row, column.key);
               return <td key={column.key}><input ref={element => { cellRefs.current[`${i}:${j}`] = element; }} aria-label={`${column.label} — ${row.student.name}`} aria-invalid={!!invalidCell} readOnly={locked} title={locked ? `${row.originals[column.key].note}. Điểm đồng bộ; sửa tại bài làm gốc.` : invalidCell || column.label} type="text" inputMode="decimal" autoComplete="off" value={row.values[column.key]} disabled={saving} onChange={event => { if (!locked) changeCell(row.student._id, column.key, event.target.value); }} onKeyDown={event => moveCell(event, i, j)} onPaste={event => paste(event, i, j)} /></td>;
             })}
-            <td className="grade-other-scores">{others.length ? others.map((score, index) => <small key={score._id || index}>{score.sourceSubmissionId ? 'Bài tập' : GRADE_COLUMNS.find(c => c.type === score.type)?.label || score.type}: {numberFormat.format(score.score)}</small>) : '—'}</td>
             <td className="grade-average">{average == null ? '—' : numberFormat.format(average)}</td>
             <td>{getClassificationTag(average == null ? null : average >= 8 ? 'Giỏi' : average >= 6.5 ? 'Khá' : average >= 5 ? 'Trung bình' : 'Yếu')}</td>
             <td className="grade-row-status">{row.error ? 'Chưa lưu được' : isDirty(row) ? 'Chưa lưu' : row.saved ? 'Đã lưu' : row.grade ? 'Đã có điểm' : 'Chưa có điểm'}</td>
