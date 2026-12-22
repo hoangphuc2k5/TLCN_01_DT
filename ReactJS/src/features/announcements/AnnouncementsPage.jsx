@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Button, Form, Input, Modal, Popconfirm, Space, Table, Tag, message } from 'antd';
+import { Alert, Button, Form, Input, List, Modal, Popconfirm, Space, Table, Tag, message } from 'antd';
+import { useOutletContext } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import { createAnnouncementApi, deleteAnnouncementApi, getAnnouncementsApi } from '../../services/api.service';
@@ -12,6 +13,7 @@ const AnnouncementsPage = () => {
   const [rows, setRows] = useState([]);
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm();
+  const notifications = useOutletContext();
 
   const load = async () => {
     const res = await getAnnouncementsApi();
@@ -24,6 +26,25 @@ const AnnouncementsPage = () => {
 
   return (
     <div>
+      <section aria-label="Thông báo cá nhân" style={{ marginBottom: 24 }}>
+        <h2>Thông báo cá nhân</h2>
+        {notifications.error && <Alert type="error" message={notifications.error} />}
+        <List
+          dataSource={notifications.rows}
+          pagination={notifications.rows.length > 5 ? { pageSize: 5 } : false}
+          locale={{ emptyText: 'Chưa có thông báo cá nhân' }}
+          renderItem={row => (
+            <List.Item actions={row.isRead ? [] : [
+              <Button key="read" onClick={() => notifications.markRead(row).catch(error => message.error(error.message))}>
+                Đánh dấu đã đọc
+              </Button>,
+            ]}>
+              <List.Item.Meta title={row.title} description={<span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{row.message}</span>} />
+            </List.Item>
+          )}
+        />
+      </section>
+      <h2>Thông báo chung</h2>
       {canCreate && (
         <Button type="primary" style={{ marginBottom: 16 }} onClick={() => setOpen(true)}>
           Soạn thông báo
