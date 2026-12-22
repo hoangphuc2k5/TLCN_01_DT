@@ -9,6 +9,7 @@ export const reviewRewardApi = (id, data) => axios.patch(`/v1/api/rewards/${id}/
 export const createAdmissionApi = (data) => axios.post('/v1/api/admissions/public', data);
 
 export const getAdmissionStatusApi = (code) => axios.get(`/v1/api/admissions/public/${encodeURIComponent(code)}`);
+export const getAdmissionSchoolApi = (code) => axios.get(`/v1/api/admissions/public/schools/${encodeURIComponent(code)}`);
 
 export const getAdmissionsApi = (params) => axios.get('/v1/api/admissions', { params });
 
