@@ -69,13 +69,16 @@ const ExamsPage = () => {
   }, []);
 
   useEffect(() => {
+    load();
+    if (!canManage) return;
     (async () => {
-      if (canManage) {
-        const [c, s] = await Promise.all([getClassesApi(), getSubjectsApi()]);
-        if (c?.EC === 0) setClasses(c.data || []);
-        if (s?.EC === 0) setSubjects(s.data || []);
+      const [classesResult, subjectsResult] = await Promise.allSettled([getClassesApi(), getSubjectsApi()]);
+      if (classesResult.status === 'fulfilled' && classesResult.value?.EC === 0) {
+        setClasses(classesResult.value.data || []);
       }
-      load();
+      if (subjectsResult.status === 'fulfilled' && subjectsResult.value?.EC === 0) {
+        setSubjects(subjectsResult.value.data || []);
+      }
     })();
   }, [canManage, load]);
 
