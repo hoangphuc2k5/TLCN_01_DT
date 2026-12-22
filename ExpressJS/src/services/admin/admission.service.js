@@ -12,9 +12,12 @@ function createAdmissionService(dependencies) {
       const school = await persistence.schoolFindById(data.schoolId);
       if (school) return school;
     }
-    const code = String(data.schoolCode || data.subdomain || '').trim();
-    if (!code) throw new ApiError(400, 'Cần schoolId hoặc schoolCode');
-    const school = await persistence.schoolFindOne({ $or: [{ code: code.toUpperCase() }, { subdomain: code.toLowerCase() }] });
+    const code = String(data.schoolCode || '').trim();
+    const subdomain = String(data.subdomain || '').trim();
+    if (!code && !subdomain) throw new ApiError(400, 'Vui lòng nhập mã trường');
+    const school = await persistence.schoolFindOne(code
+      ? { code: code.toUpperCase() }
+      : { subdomain: subdomain.toLowerCase() });
     if (!school) throw new ApiError(404, 'Không tìm thấy trường tuyển sinh');
     return school;
   };
