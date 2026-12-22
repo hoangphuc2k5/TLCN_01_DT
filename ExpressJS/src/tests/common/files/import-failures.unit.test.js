@@ -8,6 +8,29 @@ const Users = require('../../../services/common/files/import/users.handlers');
 const Exams = require('../../../services/common/files/import/exams.handlers');
 const actor = { _id: 'actor', schoolId: 'school' };
 
+test('an Excel workbook beyond the row limit is rejected before import', () => {
+  const XLSX = require('xlsx');
+  const context = new ImportContext({ persistence: {}, services: {} });
+  const workbook = XLSX.utils.book_new();
+  const rows = Array.from({ length: Number(process.env.IMPORT_MAX_ROWS || 5000) + 1 }, () => ['ST1']);
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([['studentCode'], ...rows]), 'Students');
+  const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+  assert.throws(() => context.parseWorkbook(buffer), { statusCode: 413 });
+});
+
+test('an uncached student lookup trims the code and restricts the lookup to students in the school', async () => {
+  const context = new ImportContext({
+    persistence: {
+      findStudentByCodeFindOne: async filter => {
+        assert.deepEqual(filter, { schoolId: 'school', code: 'ST1', role: 'STUDENT' });
+        return { _id: 'student' };
+      },
+    },
+    services: {},
+  });
+  assert.deepEqual(await context.findStudentByCode('school', ' ST1 '), { _id: 'student' });
+});
+
 function setup(rows, options = {}) {
   const writes = [];
   const context = new ImportContext({ persistence: {

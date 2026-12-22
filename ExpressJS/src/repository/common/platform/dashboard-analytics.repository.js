@@ -14,16 +14,8 @@ class DashboardAnalyticsRepository {
     return this.models["attendance"].aggregate(arg1);
   }
 
-  trendAggregate(arg1) {
-    return this.models["attendance"].aggregate(arg1);
-  }
-
   rowsAggregate(arg1) {
     return this.models["fee-invoice"].aggregate(arg1);
-  }
-
-  rowsFind(arg1) {
-    return this.models["grade"].find(arg1).select('average scores').lean();
   }
 
   rowsAggregateGrades(arg1) {
