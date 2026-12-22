@@ -67,12 +67,17 @@ function createExamService(dependencies) {
       const ordered = questions.sort((a, b) => (a.order || 0) - (b.order || 0));
       return (exam.shuffleQuestions ? shuffle(ordered) : ordered).map(question => question._id);
     }
-    const grouped = sections.map(section => questions
-      .filter(question => question.sectionKey === section.key)
-      .sort((a, b) => (a.order || 0) - (b.order || 0)));
-    const unsectioned = questions.filter(question => !sections.some(section => section.key === question.sectionKey))
-      .sort((a, b) => (a.order || 0) - (b.order || 0));
-    return [...grouped, unsectioned].flatMap(group => (exam.shuffleQuestions ? shuffle(group) : group).map(question => question._id));
+    const bySection = new Map(sections.map(s => [s.key, []]));
+    const unsectioned = [];
+    for (const q of questions) {
+      const bucket = bySection.get(q.sectionKey);
+      if (bucket) bucket.push(q);
+      else unsectioned.push(q);
+    }
+    const sortByOrder = (a, b) => (a.order || 0) - (b.order || 0);
+    const groups = sections.map(s => bySection.get(s.key).sort(sortByOrder));
+    unsectioned.sort(sortByOrder);
+    return [...groups, unsectioned].flatMap(group => (exam.shuffleQuestions ? shuffle(group) : group).map(question => question._id));
   };
   
   const attemptDeadline = (attempt, exam) => attempt.expiresAt || new Date(new Date(attempt.startedAt).getTime() + (exam.durationMinutes || 45) * 60 * 1000);
@@ -85,15 +90,15 @@ function createExamService(dependencies) {
   };
   const validateAttemptAnswers = (exam, answers) => {
     if (!Array.isArray(answers)) throw new ApiError(400, 'answers phải là danh sách');
+    const questionById = new Map((exam.questions || []).map(q => [String(q._id), q]));
     const questionIds = new Set();
-    for (const answer of answers) {
-      if (!answer?.questionId || questionIds.has(String(answer.questionId)) || !exam.questions.some(q => String(q._id) === String(answer.questionId))) {
+    return answers.map(answer => {
+      const qid = String(answer?.questionId || '');
+      const question = questionById.get(qid);
+      if (!qid || questionIds.has(qid) || !question) {
         throw new ApiError(400, 'Câu trả lời bị trùng hoặc không thuộc đề');
       }
-      questionIds.add(String(answer.questionId));
-    }
-    return answers.map(answer => {
-      const question = exam.questions.find(item => String(item._id) === String(answer.questionId));
+      questionIds.add(qid);
       const safe = { questionId: answer.questionId };
       if (question.type === 'MCQ') {
         const answerKey = answer.answerKey || '';
@@ -303,15 +308,17 @@ function createExamService(dependencies) {
     await validateExamRefs(actor, exam, exam.schoolId);
     if (!['SUBMITTED', 'GRADED'].includes(attempt.status)) throw new ApiError(409, 'Bài chưa nộp');
     if (!Array.isArray(grades)) throw new ApiError(400, 'grades phải là danh sách');
-    const seen = new Set();
+    const questionById = new Map((exam.questions || []).map(q => [String(q._id), q]));
+    const gradeByQuestionId = new Map();
     for (const g of grades) {
-      const question = exam.questions.find(q => String(q._id) === String(g.questionId));
-      if (!question || question.type !== 'ESSAY' || seen.has(String(g.questionId)) || typeof g.pointsAwarded !== 'number' || !Number.isFinite(g.pointsAwarded) || g.pointsAwarded < 0 || g.pointsAwarded > question.points) throw new ApiError(400, 'Điểm/câu tự luận không hợp lệ');
-      seen.add(String(g.questionId));
+      const qid = String(g.questionId);
+      const question = questionById.get(qid);
+      if (!question || question.type !== 'ESSAY' || gradeByQuestionId.has(qid) || typeof g.pointsAwarded !== 'number' || !Number.isFinite(g.pointsAwarded) || g.pointsAwarded < 0 || g.pointsAwarded > question.points) throw new ApiError(400, 'Điểm/câu tự luận không hợp lệ');
+      gradeByQuestionId.set(qid, g);
     }
   
     attempt.answers = attempt.answers.map((a) => {
-      const g = grades.find((x) => String(x.questionId) === String(a.questionId));
+      const g = gradeByQuestionId.get(String(a.questionId));
       if (!g) return a;
       return {
         ...(a.toObject ? a.toObject() : a),
@@ -335,15 +342,25 @@ function createExamService(dependencies) {
     if (actor.role === ROLES.PARENT) filter.studentId = { $in: actor.parentOf || [] };
     const attempts = await persistence.attemptsFind(filter, { createdAt: -1 });
     const now = new Date();
-    const refreshed = [];
-    for (const attempt of attempts) {
+    const inProgressExamIds = [...new Set(
+      attempts
+        .filter(a => a.status === 'IN_PROGRESS' && a.examId)
+        .map(a => String(a.examId._id || a.examId))
+    )];
+    const examById = inProgressExamIds.length
+      ? new Map((await persistence.examsByIdsFind(inProgressExamIds)).map(e => [String(e._id), e]))
+      : new Map();
+    const refreshed = await Promise.all(attempts.map(async (attempt) => {
       if (attempt.status === 'IN_PROGRESS' && attempt.examId) {
-        const exam = await persistence.examFindById(attempt.examId._id || attempt.examId);
+        const exam = examById.get(String(attempt.examId._id || attempt.examId));
         const expired = exam && await expireAttempt(attempt, exam, now);
-        if (expired) await persistence.listAttemptsPopulate(expired, [{ path: 'studentId', select: 'name code' }, { path: 'examId', select: 'title showResults' }]);
-        refreshed.push(expired || attempt);
-      } else refreshed.push(attempt);
-    }
+        if (expired && expired !== attempt) {
+          await persistence.listAttemptsPopulate(expired, [{ path: 'studentId', select: 'name code' }, { path: 'examId', select: 'title showResults' }]);
+        }
+        return expired || attempt;
+      }
+      return attempt;
+    }));
     return refreshed.map(a => presentAttempt(actor, a, a.examId?.showResults));
   };
   

@@ -26,12 +26,21 @@ const errorHandler = (err, req, res, next) => {
     errorCode = 409;
   }
 
-  if (process.env.NODE_ENV === 'production' && statusCode >= 500) {
-    message = 'Internal Server Error';
-    errorCode = 1;
-  }
-
-  if (process.env.NODE_ENV !== 'production') {
+  if (process.env.NODE_ENV === 'production') {
+    if (statusCode >= 500) {
+      logger.error(JSON.stringify({
+        type: 'error',
+        reqId: req.id,
+        method: req.method,
+        path: req.originalUrl?.split('?')[0],
+        status: statusCode,
+        name: err.name,
+        message: err.message,
+      }));
+      message = 'Internal Server Error';
+      errorCode = 1;
+    }
+  } else {
     logger.error('[Error]', err);
   }
 

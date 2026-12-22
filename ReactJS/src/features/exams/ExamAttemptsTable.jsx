@@ -1,7 +1,10 @@
+import { memo, useMemo } from 'react';
 import { Button, Table } from 'antd';
 
+const scoreTenFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
+
 const ExamAttemptsTable = ({ attempts, loading, canGrade, onGradeAttempt }) => {
-  const columns = [
+  const columns = useMemo(() => [
     { title: 'Đề', render: (_, attempt) => attempt.examId?.title || '—' },
     { title: 'Học sinh', render: (_, attempt) => attempt.studentId?.name || '—' },
     {
@@ -11,7 +14,7 @@ const ExamAttemptsTable = ({ attempts, loading, canGrade, onGradeAttempt }) => {
           ? 'Chờ chấm tự luận'
           : attempt.score == null
             ? 'Chưa công bố'
-            : `${attempt.score}/${attempt.maxScore}${attempt.scoreOutOfTen != null ? ` · ${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(attempt.scoreOutOfTen)}/10` : ''}`
+            : `${attempt.score}/${attempt.maxScore}${attempt.scoreOutOfTen != null ? ` · ${scoreTenFormatter.format(attempt.scoreOutOfTen)}/10` : ''}`
       ),
     },
     { title: 'Trạng thái', dataIndex: 'status' },
@@ -21,7 +24,7 @@ const ExamAttemptsTable = ({ attempts, loading, canGrade, onGradeAttempt }) => {
         ? <Button size="small" onClick={() => onGradeAttempt(attempt)}>{attempt.status === 'GRADED' ? 'Xem / sửa điểm' : 'Chấm tự luận'}</Button>
         : null,
     },
-  ];
+  ], [canGrade, onGradeAttempt]);
 
   return (
     <Table
@@ -36,4 +39,4 @@ const ExamAttemptsTable = ({ attempts, loading, canGrade, onGradeAttempt }) => {
   );
 };
 
-export default ExamAttemptsTable;
+export default memo(ExamAttemptsTable);

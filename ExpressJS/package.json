@@ -11,6 +11,7 @@
     "start": "node ./src/server.js",
     "worker": "node scripts/job-worker.js",
     "backup": "node scripts/backup.js",
+    "sync-indexes": "node scripts/sync-indexes.js",
     "seed": "node ./src/config/seed/seed.config.js",
     "fixture:vnpay-sandbox": "node scripts/vnpay-sandbox-fixture.js",
     "lint": "eslint src --max-warnings 0",
@@ -29,6 +30,7 @@
   "license": "ISC",
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1127.0",
+    "@smithy/node-http-handler": "^4.12.1",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
     "docx": "^9.7.1",

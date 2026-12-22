@@ -36,5 +36,7 @@ const examAttemptSchema = new mongoose.Schema(
 
 examAttemptSchema.index({ examId: 1, studentId: 1 });
 examAttemptSchema.index({ examId: 1, studentId: 1, attemptNumber: 1 }, { unique: true, partialFilterExpression: { attemptNumber: { $exists: true } } });
+examAttemptSchema.index({ schoolId: 1, createdAt: -1 });
+examAttemptSchema.index({ schoolId: 1, examId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('ExamAttempt', examAttemptSchema);

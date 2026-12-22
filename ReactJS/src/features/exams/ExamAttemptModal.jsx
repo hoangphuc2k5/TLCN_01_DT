@@ -1,16 +1,76 @@
+import { memo, useMemo } from 'react';
 import { Checkbox, Input, Modal, Radio, Typography } from 'antd';
+import { useEffect, useState } from 'react';
 
-const ExamAttemptModal = ({ taking, setTaking, setAttemptId, setDeadlineAt, submit, submitting, remainingSeconds, formatRemaining, answers, setAnswers }) => {
-  const sections = taking?.sections?.length
-    ? [...taking.sections].sort((a, b) => a.order - b.order).map(section => ({
-      ...section,
-      questions: (taking.questions || []).filter(question => question.sectionKey === section.key),
-    }))
-    : [{ key: 'default', title: '', instructions: '', questions: taking?.questions || [] }];
-  const unsectioned = taking?.sections?.length
-    ? (taking.questions || []).filter(question => !taking.sections.some(section => section.key === question.sectionKey))
-    : [];
-  if (unsectioned.length) sections.push({ key: 'unsectioned', title: 'Câu hỏi khác', instructions: '', questions: unsectioned });
+const formatRemaining = (seconds) => {
+  if (seconds == null) return '--:--';
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
+};
+
+const ExamCountdown = ({ deadlineAt, onExpire }) => {
+  const [remainingSeconds, setRemainingSeconds] = useState(() =>
+    deadlineAt ? Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000)) : null
+  );
+
+  useEffect(() => {
+    if (!deadlineAt) {
+      setRemainingSeconds(null);
+      return undefined;
+    }
+    let expired = false;
+    const tick = () => {
+      const seconds = Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000));
+      setRemainingSeconds(seconds);
+      if (seconds === 0 && !expired) {
+        expired = true;
+        onExpire?.();
+        return true;
+      }
+      return false;
+    };
+    if (tick()) return undefined;
+    const timer = window.setInterval(() => {
+      if (tick()) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [deadlineAt, onExpire]);
+
+  return (
+    <div
+      style={{
+        marginBottom: 16,
+        fontWeight: 600,
+        color: remainingSeconds != null && remainingSeconds <= 60 ? '#cf1322' : undefined,
+        fontVariantNumeric: 'tabular-nums',
+      }}
+    >
+      Thời gian còn lại: {formatRemaining(remainingSeconds)}
+    </div>
+  );
+};
+
+const ExamAttemptModal = ({ taking, setTaking, setAttemptId, setDeadlineAt, deadlineAt, submit, submitting, onExpire, answers, setAnswers }) => {
+  const sections = useMemo(() => {
+    if (!taking) return [];
+    const questions = taking.questions || [];
+    if (!taking.sections?.length) {
+      return [{ key: 'default', title: '', instructions: '', questions }];
+    }
+    const sectionKeys = new Set(taking.sections.map(s => s.key));
+    const grouped = [...taking.sections]
+      .sort((a, b) => a.order - b.order)
+      .map(section => ({
+        ...section,
+        questions: questions.filter(question => question.sectionKey === section.key),
+      }));
+    const unsectioned = questions.filter(question => !sectionKeys.has(question.sectionKey));
+    if (unsectioned.length) {
+      grouped.push({ key: 'unsectioned', title: 'Câu hỏi khác', instructions: '', questions: unsectioned });
+    }
+    return grouped;
+  }, [taking]);
 
   const updateAnswer = (questionId, patch) => setAnswers(previous => ({
     ...previous,
@@ -21,6 +81,7 @@ const ExamAttemptModal = ({ taking, setTaking, setAttemptId, setDeadlineAt, subm
     <Modal
       open={Boolean(taking)}
       title={taking?.title}
+      destroyOnHidden
       onCancel={() => {
         setTaking(null);
         setAttemptId(null);
@@ -31,16 +92,7 @@ const ExamAttemptModal = ({ taking, setTaking, setAttemptId, setDeadlineAt, subm
       okText="Nộp bài"
       width={760}
     >
-      <div
-        style={{
-          marginBottom: 16,
-          fontWeight: 600,
-          color: remainingSeconds != null && remainingSeconds <= 60 ? '#cf1322' : undefined,
-          fontVariantNumeric: 'tabular-nums',
-        }}
-      >
-        Thời gian còn lại: {formatRemaining(remainingSeconds)}
-      </div>
+      {taking && <ExamCountdown deadlineAt={deadlineAt} onExpire={onExpire} />}
       {sections.map(section => (
         <section key={section.key} aria-label={section.title || 'Câu hỏi'} className="exam-attempt-section">
           {section.title && <Typography.Title level={5}>{section.title}</Typography.Title>}
@@ -108,4 +160,4 @@ const ExamAttemptModal = ({ taking, setTaking, setAttemptId, setDeadlineAt, subm
   );
 };
 
-export default ExamAttemptModal;
+export default memo(ExamAttemptModal);

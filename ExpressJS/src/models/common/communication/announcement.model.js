@@ -22,5 +22,6 @@ const announcementSchema = new mongoose.Schema(
 
 announcementSchema.index({ schoolId: 1, createdAt: -1 });
 announcementSchema.index({ clusterId: 1, createdAt: -1 });
+announcementSchema.index({ scope: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Announcement', announcementSchema);

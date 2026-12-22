@@ -1,17 +1,21 @@
 function createCertificateService(dependencies) {
   const persistence = dependencies.persistence;
-  const {
-    AlignmentType, BorderStyle, Document, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType,
-  } = require('docx');
+  const fs = require('node:fs');
   const path = require('node:path');
-  const PDFDocument = require('pdfkit');
+  let _docx = null;
+  let _PDFDocument = null;
+  let _fontBuffer = null;
+  const getDocx = () => (_docx ||= require('docx'));
+  const getPDFDocument = () => (_PDFDocument ||= require('pdfkit'));
+  const getFontBuffer = () => (_fontBuffer ||= fs.readFileSync(path.resolve(__dirname, '../../config/resources/fonts/NotoSans.ttf')));
+  const dateFormatter = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
   const ApiError = require("../../utils/common/http/api-error.util");
   const { schoolScope, personalStudentIds, objectId } = dependencies.services["data-scope"];
   
   const dateText = value => {
     if (!value) return '';
     const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+    return Number.isNaN(date.getTime()) ? '' : dateFormatter.format(date);
   };
   
   const assertStudentAccess = async (actor, studentId) => {
@@ -80,13 +84,13 @@ function createCertificateService(dependencies) {
   };
   
   const createPdf = transcript => new Promise((resolve, reject) => {
+    const PDFDocument = getPDFDocument();
     const doc = new PDFDocument({ size: 'A4', margin: 48 });
     const chunks = [];
-    const fontPath = path.join(require('node:path').resolve(__dirname, ".."), '../config/resources/fonts/NotoSans.ttf');
     doc.on('data', chunk => chunks.push(chunk));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
-    doc.font(fontPath);
+    doc.font(getFontBuffer());
     const section = title => doc.moveDown(0.8).fontSize(13).text(title, { underline: true });
     const line = (value, options = {}) => doc.fontSize(options.size || 9).text(String(value ?? '-'), { paragraphGap: options.gap ?? 3 });
     doc.fontSize(18).text(transcript.school.name || 'TRƯỜNG HỌC', { align: 'center' });
@@ -119,14 +123,17 @@ function createCertificateService(dependencies) {
     doc.end();
   });
   
-  const cell = (value, bold = false) => new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: String(value ?? ''), bold })] })] });
-  const table = (headers, rows, widths) => new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE }, columnWidths: widths,
-    borders: { top: { style: BorderStyle.SINGLE, size: 1, color: 'D9D9D9' }, bottom: { style: BorderStyle.SINGLE, size: 1, color: 'D9D9D9' }, left: { style: BorderStyle.SINGLE, size: 1, color: 'D9D9D9' }, right: { style: BorderStyle.SINGLE, size: 1, color: 'D9D9D9' }, insideHorizontal: { style: BorderStyle.SINGLE, size: 1, color: 'D9D9D9' }, insideVertical: { style: BorderStyle.SINGLE, size: 1, color: 'D9D9D9' } },
-    rows: [new TableRow({ tableHeader: true, children: headers.map(header => cell(header, true)) }), ...rows.map(row => new TableRow({ children: row.map(value => cell(value)) }))],
-  });
-  const heading = text => new Paragraph({ children: [new TextRun({ text, bold: true, color: '000000', size: 24 })], spacing: { before: 280, after: 120 } });
   const createDocx = async transcript => {
+    const {
+      AlignmentType, BorderStyle, Document, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType,
+    } = getDocx();
+    const cell = (value, bold = false) => new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: String(value ?? ''), bold })] })] });
+    const table = (headers, rows, widths) => new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE }, columnWidths: widths,
+      borders: { top: { style: BorderStyle.SINGLE, size: 1, color: 'D9D9D9' }, bottom: { style: BorderStyle.SINGLE, size: 1, color: 'D9D9D9' }, left: { style: BorderStyle.SINGLE, size: 1, color: 'D9D9D9' }, right: { style: BorderStyle.SINGLE, size: 1, color: 'D9D9D9' }, insideHorizontal: { style: BorderStyle.SINGLE, size: 1, color: 'D9D9D9' }, insideVertical: { style: BorderStyle.SINGLE, size: 1, color: 'D9D9D9' } },
+      rows: [new TableRow({ tableHeader: true, children: headers.map(header => cell(header, true)) }), ...rows.map(row => new TableRow({ children: row.map(value => cell(value)) }))],
+    });
+    const heading = text => new Paragraph({ children: [new TextRun({ text, bold: true, color: '000000', size: 24 })], spacing: { before: 280, after: 120 } });
     const { school, student, grades, conduct, records, generatedAt } = transcript;
     const transferSnapshots = grades.flatMap(item => item.transferHistory.map(snapshot => [item.year, item.semester, item.subject, snapshot.className || '-', scoreText(snapshot.scores || []), snapshot.average ?? '-']));
     const children = [

@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Form, Popconfirm, Space, Table, Typography, message } from 'antd';
 import { EyeOutlined } from '@ant-design/icons';
 import { useSelector } from 'react-redux';
-import {  deleteMaterialApi,
+import {
+  deleteMaterialApi,
   getClassesApi,
   getMaterialsApi,
-  getSubjectsApi,  downloadFileAssetApi,
+  getSubjectsApi,
+  downloadFileAssetApi,
   fetchFileAssetBlobApi,
   getFileUsageApi,
   getMaterialDownloadsApi,
@@ -15,7 +17,7 @@ import { ROLES } from '../../constants/roles';
 import MaterialsDialogs from './MaterialsDialogs';
 
 const MaterialsPage = () => {
-  const { user } = useSelector((s) => s.auth);
+  const user = useSelector((s) => s.auth.user);
   const canManage = can(user, 'materials', 'create');
   const canViewDownloads = can(user, 'materials', 'update');
   const canViewDownloadHistory = row => canViewDownloads && row.fileAssetId && (
@@ -43,8 +45,22 @@ const MaterialsPage = () => {
     onDownload: null,
   });
   const [form] = Form.useForm();
+  const previewUrlRef = useRef('');
+  const previewRequestRef = useRef(0);
+
+  const revokeActivePreview = useCallback(() => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = '';
+    }
+  }, []);
+
+  useEffect(() => () => revokeActivePreview(), [revokeActivePreview]);
 
   const handlePreviewMaterial = async (row) => {
+    const requestId = previewRequestRef.current + 1;
+    previewRequestRef.current = requestId;
+    revokeActivePreview();
     setPreview({
       open: true,
       loading: true,
@@ -54,10 +70,15 @@ const MaterialsPage = () => {
       fileUrl: '',
       mimeType: '',
       sizeBytes: null,
-      onDownload: () => downloadFileAssetApi(row.fileAssetId).catch(e => message.error(e.message)),
+      onDownload: () => downloadFileAssetApi(row.fileAssetId, row.title).catch(e => message.error(e.message)),
     });
     try {
-      const res = await fetchFileAssetBlobApi(row.fileAssetId);
+      const res = await fetchFileAssetBlobApi(row.fileAssetId, row.title);
+      if (previewRequestRef.current !== requestId) {
+        URL.revokeObjectURL(res.url);
+        return;
+      }
+      previewUrlRef.current = res.url;
       setPreview((prev) => ({
         ...prev,
         loading: false,
@@ -67,6 +88,7 @@ const MaterialsPage = () => {
         sizeBytes: res.sizeBytes,
       }));
     } catch (err) {
+      if (previewRequestRef.current !== requestId) return;
       setPreview((prev) => ({
         ...prev,
         loading: false,
@@ -76,9 +98,8 @@ const MaterialsPage = () => {
   };
 
   const closePreview = () => {
-    if (preview.fileUrl) {
-      URL.revokeObjectURL(preview.fileUrl);
-    }
+    previewRequestRef.current += 1;
+    revokeActivePreview();
     setPreview({
       open: false,
       loading: false,
@@ -94,23 +115,24 @@ const MaterialsPage = () => {
 
 
   const load = useCallback(async () => {
-    const res = await getMaterialsApi();
+    const tasks = [getMaterialsApi()];
+    if (canManage && user?.schoolId) tasks.push(getFileUsageApi());
+    const [res, storage] = await Promise.all(tasks);
     if (res?.EC === 0) setRows(res.data || []);
-    if (canManage && user?.schoolId) {
-      const storage = await getFileUsageApi();
-      if (storage?.EC === 0) setUsage(storage.data);
-    }
+    if (storage?.EC === 0) setUsage(storage.data);
   }, [canManage, user?.schoolId]);
 
   useEffect(() => {
-    (async () => {
-      if (canManage) {
-        const [c, s] = await Promise.all([getClassesApi(), getSubjectsApi()]);
-        if (c?.EC === 0) setClasses(c.data || []);
-        if (s?.EC === 0) setSubjects(s.data || []);
-      }
-      load();
-    })();
+    const tasks = [load()];
+    if (canManage) {
+      tasks.push(
+        Promise.all([getClassesApi(), getSubjectsApi()]).then(([c, s]) => {
+          if (c?.EC === 0) setClasses(c.data || []);
+          if (s?.EC === 0) setSubjects(s.data || []);
+        }).catch(() => { })
+      );
+    }
+    void Promise.all(tasks);
   }, [canManage, load]);
 
   return (
@@ -161,47 +183,47 @@ const MaterialsPage = () => {
           { title: 'Người đăng', render: (_, r) => r.uploadedBy?.name },
           canViewDownloads
             ? {
-                title: 'Theo dõi',
-                render: (_, r) => canViewDownloadHistory(r) && (
-                  <Button size="small" onClick={async () => {
-                    setDownloads({ open: true, loading: true, data: null });
-                    try {
-                      const res = await getMaterialDownloadsApi(r._id);
-                      if (res?.EC === 0) setDownloads({ open: true, loading: false, data: res.data });
-                      else {
-                        message.error(res?.EM || 'Không tải được lịch sử');
-                        setDownloads({ open: false, loading: false, data: null });
-                      }
-                    } catch (error) {
-                      message.error(error.message || 'Không tải được lịch sử');
+              title: 'Theo dõi',
+              render: (_, r) => canViewDownloadHistory(r) && (
+                <Button size="small" onClick={async () => {
+                  setDownloads({ open: true, loading: true, data: null });
+                  try {
+                    const res = await getMaterialDownloadsApi(r._id);
+                    if (res?.EC === 0) setDownloads({ open: true, loading: false, data: res.data });
+                    else {
+                      message.error(res?.EM || 'Không tải được lịch sử');
                       setDownloads({ open: false, loading: false, data: null });
                     }
-                  }}>
-                    Lượt tải
-                  </Button>
-                ),
-              }
+                  } catch (error) {
+                    message.error(error.message || 'Không tải được lịch sử');
+                    setDownloads({ open: false, loading: false, data: null });
+                  }
+                }}>
+                  Lượt tải
+                </Button>
+              ),
+            }
             : {},
           can(user, 'materials', 'delete')
             ? {
-                title: 'Xóa',
-                render: (_, r) => ((r.uploadedBy?._id || r.uploadedBy) === user?._id || ['SCHOOL_ADMIN', 'SUPER_ADMIN'].includes(user?.role)) && (
-                  <Popconfirm
-                    title="Xóa học liệu?"
-                    onConfirm={async () => {
-                      const res = await deleteMaterialApi(r._id);
-                      if (res?.EC === 0) {
-                        message.success(res.EM);
-                        load();
-                      } else message.error(res?.EM);
-                    }}
-                  >
-                    <Button size="small" danger>
-                      Xóa
-                    </Button>
-                  </Popconfirm>
-                ),
-              }
+              title: 'Xóa',
+              render: (_, r) => ((r.uploadedBy?._id || r.uploadedBy) === user?._id || ['SCHOOL_ADMIN', 'SUPER_ADMIN'].includes(user?.role)) && (
+                <Popconfirm
+                  title="Xóa học liệu?"
+                  onConfirm={async () => {
+                    const res = await deleteMaterialApi(r._id);
+                    if (res?.EC === 0) {
+                      message.success(res.EM);
+                      load();
+                    } else message.error(res?.EM);
+                  }}
+                >
+                  <Button size="small" danger>
+                    Xóa
+                  </Button>
+                </Popconfirm>
+              ),
+            }
             : {},
         ].filter((c) => c.title)}
       />

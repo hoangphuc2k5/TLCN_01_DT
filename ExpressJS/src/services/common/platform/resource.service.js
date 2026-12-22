@@ -1,6 +1,7 @@
 function createResourceService(dependencies) {
   const persistence = dependencies.persistence;
   const ApiError = require("../../../utils/common/http/api-error.util");
+  const { safeSearchRegex } = require("../../../utils/common/http/regex.util");
   const LearningMaterial = "learning-material";
   const LibraryBook = "library-book";
   const BookLoan = "book-loan";
@@ -66,7 +67,10 @@ function createResourceService(dependencies) {
   // Library
   const listBooks = async (actor, query = {}) => {
     const filter = await schoolScope(actor);
-    if (query.q) filter.title = new RegExp(query.q, 'i');
+    if (query.q) {
+      const pattern = safeSearchRegex(query.q);
+      if (pattern) filter.title = pattern;
+    }
     return persistence.listBooksFind(filter, { title: 1 });
   };
   
@@ -97,24 +101,28 @@ function createResourceService(dependencies) {
     if (!book) throw new ApiError(404, 'Không tìm thấy sách');
     await reference(User, borrowerId, book.schoolId);
     if (!Number.isFinite(new Date(dueAt).getTime())) throw new ApiError(400, 'Hạn trả không hợp lệ');
-    if (book.available < 1) throw new ApiError(400, 'Sách đã hết');
-    book.available -= 1;
-    await persistence.borrowBookSave(book);
-    return persistence.borrowBookCreate({
-      schoolId: book.schoolId,
-      bookId,
-      borrowerId,
-      dueAt,
-      processedBy: actor._id,
-      status: 'BORROWED',
-      note: data.note || '',
-    });
+    const reserved = await persistence.reserveAvailableBook(book._id, book.schoolId);
+    if (!reserved) throw new ApiError(400, 'Sách đã hết');
+    try {
+      return await persistence.borrowBookCreate({
+        schoolId: book.schoolId,
+        bookId,
+        borrowerId,
+        dueAt,
+        processedBy: actor._id,
+        status: 'BORROWED',
+        note: data.note || '',
+      });
+    } catch (error) {
+      await persistence.returnBookFindByIdAndUpdate(book._id, { $inc: { available: 1 } }).catch(() => {});
+      throw error;
+    }
   };
   
   const returnBook = async (actor, loanId) => {
     const loan = await scopedDocument(BookLoan, actor, loanId);
-    await reference(LibraryBook, loan.bookId, loan.schoolId);
     if (!loan) throw new ApiError(404, 'Không tìm thấy phiếu mượn');
+    await reference(LibraryBook, loan.bookId, loan.schoolId);
     if (loan.status === 'RETURNED') throw new ApiError(400, 'Đã trả rồi');
     loan.status = 'RETURNED';
     loan.returnedAt = new Date();

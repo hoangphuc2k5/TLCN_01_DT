@@ -15,5 +15,7 @@ teacherAssignmentSchema.index(
   { teacherId: 1, classId: 1, subjectId: 1, academicYearId: 1 },
   { unique: true }
 );
+teacherAssignmentSchema.index({ schoolId: 1, teacherId: 1, academicYearId: 1, classId: 1, subjectId: 1 });
+teacherAssignmentSchema.index({ schoolId: 1, classId: 1 });
 
 module.exports = mongoose.model('TeacherAssignment', teacherAssignmentSchema);

@@ -21,10 +21,18 @@ function createStudentTransferService(dependencies) {
       const now = new Date();
       const history = { fromClassId: student.classId, toClassId: target._id, fromClassName: previous?.name || '', toClassName: target.name, academicYearId: year._id, academicYearName: year.name, semester: metadata.transferSemester, reason, effectiveAt: now, changedBy: actor._id };
       const grades = await persistence.gradesFind({ schoolId: student.schoolId, studentId: student._id, academicYearId: year._id, semester: metadata.transferSemester }, session);
+      const classNameById = new Map();
+      if (previous) classNameById.set(String(previous._id), previous.name || '');
       for (const grade of grades) {
         if (String(grade.classId) === String(target._id)) continue;
-        const oldClass = await persistence.oldClassFindById(grade.classId, session);
-        grade.transferHistory.push({ classId: grade.classId, className: oldClass?.name || '', transferredAt: now, scores: grade.scores, average: grade.average });
+        const oldClassKey = String(grade.classId);
+        let oldClassName = classNameById.get(oldClassKey);
+        if (oldClassName === undefined) {
+          const oldClass = await persistence.oldClassFindById(grade.classId, session);
+          oldClassName = oldClass?.name || '';
+          classNameById.set(oldClassKey, oldClassName);
+        }
+        grade.transferHistory.push({ classId: grade.classId, className: oldClassName, transferredAt: now, scores: grade.scores, average: grade.average });
         grade.classId = target._id;
         await persistence.transferSave(grade, { session });
       }

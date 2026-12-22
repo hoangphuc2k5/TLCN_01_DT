@@ -1,6 +1,8 @@
 function createTenantService(dependencies) {
   const persistence = dependencies.persistence;
   const ApiError = require("../../utils/common/http/api-error.util");
+  const { safeSearchRegex } = require("../../utils/common/http/regex.util");
+  const { invalidateSubdomainCache } = require("../../middleware/common/security/tenant.middleware");
   const { ROLES } = require("../../config/constants/roles.config");
   const { pick } = dependencies.services["write-scope"];
   const { objectId } = dependencies.services["data-scope"];
@@ -10,7 +12,10 @@ function createTenantService(dependencies) {
     if (actor.role !== ROLES.SUPER_ADMIN) {
       filter._id = actor.clusterId;
     }
-    if (query.q) filter.name = new RegExp(query.q, 'i');
+    if (query.q) {
+      const pattern = safeSearchRegex(query.q);
+      if (pattern) filter.name = pattern;
+    }
     return persistence.listClustersFind(filter);
   };
   
@@ -47,7 +52,10 @@ function createTenantService(dependencies) {
     } else {
       filter._id = actor.schoolId;
     }
-    if (query.q) filter.name = new RegExp(query.q, 'i');
+    if (query.q) {
+      const pattern = safeSearchRegex(query.q);
+      if (pattern) filter.name = pattern;
+    }
     if (query.status) filter.status = query.status;
     return persistence.listSchoolsFind(filter, { populate: 'clusterId', limit: 100 });
   };
@@ -61,7 +69,9 @@ function createTenantService(dependencies) {
       clusterId = actor.clusterId;
     }
     if (clusterId && !(await persistence.createSchoolFindById(objectId(clusterId)))) throw new ApiError(400, 'Cụm không tồn tại');
-    return persistence.createSchoolCreate({ ...pick(data, ['name', 'code', 'subdomain', 'address', 'phone', 'email', 'logo', 'schoolType', 'status']), clusterId });
+    const created = await persistence.createSchoolCreate({ ...pick(data, ['name', 'code', 'subdomain', 'address', 'phone', 'email', 'logo', 'schoolType', 'status']), clusterId });
+    invalidateSubdomainCache(created?.subdomain || data.subdomain);
+    return created;
   };
   
     const updateSchool = async (actor, id, data) => {
@@ -104,11 +114,14 @@ function createTenantService(dependencies) {
     }
   
     const updated = await persistence.updatedUpdateById(id, allowed);
+    invalidateSubdomainCache(school.subdomain);
+    if (allowed.subdomain) invalidateSubdomainCache(allowed.subdomain);
     return persistence.updateSchoolFindById(updated._id);
   };
   
   const deleteSchool = async (id) => {
     await persistence.deleteSchoolDeleteById(id);
+    invalidateSubdomainCache();
     return true;
   };
   

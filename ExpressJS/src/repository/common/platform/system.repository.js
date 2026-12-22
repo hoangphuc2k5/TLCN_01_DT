@@ -1,8 +1,13 @@
 class SystemRepository {
   constructor({ models, eventBus }) { this.models = models; this.eventBus = eventBus; }
-  findAuthUser(id) { return this.models.user.findById(id).select('+security'); }
+  findAuthUser(id) {
+    return this.models.user
+      .findById(id)
+      .select('name email role status schoolId clusterId parentOf classId phone gender avatar dateOfBirth bio address code authProvider googleId ssoSubject security.sessionVersion security.mustChangePassword')
+      .lean();
+  }
   createAudit(data) { return this.models['audit-log'].create(data); }
-  findSchoolBySubdomain(subdomain) { return this.models.school.findOne({ subdomain }).select('_id clusterId status subdomain'); }
+  findSchoolBySubdomain(subdomain) { return this.models.school.findOne({ subdomain }).select('_id clusterId status subdomain').lean(); }
   findNotification(filter) { return this.models.notification.findOne(filter); }
   findUserById(id, select) {
     const query = this.models.user.findById(id);
@@ -25,7 +30,7 @@ class SystemRepository {
     return documents;
   }
   async initializeModels(names) {
-    for (const name of names) await this.models[name].init();
+    await Promise.all(names.map(name => this.models[name].init()));
   }
 }
 

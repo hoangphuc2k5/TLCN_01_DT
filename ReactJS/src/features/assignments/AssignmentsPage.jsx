@@ -19,7 +19,7 @@ const modeLabels = { WEB: 'Làm trực tuyến', FILE: 'Nộp file', MIXED: 'Tr�
 const requestTypeLabels = { RETAKE_EXAM: 'Xin thi lại', REPEAT_COURSE: 'Xin học lại' };
 
 export default function AssignmentsPage() {
-  const { user } = useSelector(state => state.auth);
+  const user = useSelector(state => state.auth.user);
   const manage = can(user, 'assignments', 'execute');
   const grade = can(user, 'assignments', 'update');
   const student = user?.role === ROLES.STUDENT;
@@ -57,25 +57,23 @@ export default function AssignmentsPage() {
   }, [seeRetakes]);
 
   useEffect(() => {
-    (async () => {
-      const requests = [];
-      if (manage) {
-        requests.push(getClassesApi().then(result => setClasses(result?.data || [])));
-        if (!isTeacher) {
-          requests.push(
-            Promise.all([
-              getUserDirectoryApi({ role: ROLES.SUBJECT_TEACHER }),
-              getUserDirectoryApi({ role: ROLES.HOMEROOM_TEACHER }),
-            ]).then(([t, h]) => setTeachers([...(t?.data || []), ...(h?.data || [])]))
-          );
-        }
+    const requests = [loadHomeworks(), loadRetakes()];
+    if (manage) {
+      requests.push(getClassesApi().then(result => setClasses(result?.data || [])));
+      if (!isTeacher) {
+        requests.push(
+          Promise.all([
+            getUserDirectoryApi({ role: ROLES.SUBJECT_TEACHER }),
+            getUserDirectoryApi({ role: ROLES.HOMEROOM_TEACHER }),
+          ]).then(([t, h]) => setTeachers([...(t?.data || []), ...(h?.data || [])]))
+        );
       }
-      if (manage || seeRetakes) {
-        requests.push(getSubjectsApi().then(result => setSubjects(result?.data || [])));
-        requests.push(getAcademicYearsApi().then(result => setYears(result?.data || [])));
-      }
-      await Promise.allSettled([...requests, loadHomeworks(), loadRetakes()]);
-    })();
+    }
+    if (manage || seeRetakes) {
+      requests.push(getSubjectsApi().then(result => setSubjects(result?.data || [])));
+      requests.push(getAcademicYearsApi().then(result => setYears(result?.data || [])));
+    }
+    void Promise.allSettled(requests);
   }, [isTeacher, loadHomeworks, loadRetakes, manage, seeRetakes]);
 
   const startSubmission = row => {

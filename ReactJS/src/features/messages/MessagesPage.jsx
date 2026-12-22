@@ -10,40 +10,63 @@ const MessagesPage = () => {
   const [open, setOpen] = useState(false);
   const [realtimeStatus, setRealtimeStatus] = useState('CONNECTING');
   const cursorRef = useRef('');
+  const seenIdsRef = useRef(new Set());
   const [form] = Form.useForm();
+
+  const advanceCursor = useCallback((candidate) => {
+    if (!candidate) return;
+    const next = String(candidate);
+    const current = cursorRef.current ? String(cursorRef.current) : '';
+    if (!current || (next.length === 24 && current.length === 24 ? next > current : next !== current)) {
+      cursorRef.current = next;
+    }
+  }, []);
 
   const load = useCallback(async () => {
     const [i, s] = await Promise.all([
       getMessagesApi({ box: 'inbox' }),
       getMessagesApi({ box: 'sent' }),
     ]);
-    if (i?.EC === 0) setInbox(i.data || []);
-    if (s?.EC === 0) setSent(s.data || []);
-    const newest = [...(i?.data || []), ...(s?.data || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
-    if (newest?._id) cursorRef.current = newest._id;
-  }, []);
+    const inboxRows = i?.EC === 0 ? (i.data || []) : [];
+    const sentRows = s?.EC === 0 ? (s.data || []) : [];
+    if (i?.EC === 0) setInbox(inboxRows);
+    if (s?.EC === 0) setSent(sentRows);
+    const seen = new Set();
+    let newest = null;
+    for (const m of [...inboxRows, ...sentRows]) {
+      if (m?._id) seen.add(String(m._id));
+      if (!newest || new Date(m.createdAt) > new Date(newest.createdAt)) newest = m;
+    }
+    seenIdsRef.current = seen;
+    if (newest?._id) advanceCursor(newest._id);
+  }, [advanceCursor]);
 
   useEffect(() => {
     let stopRealtime; let disposed = false;
     (async () => {
-      const u = await getUserDirectoryApi();
+      const [u] = await Promise.all([
+        getUserDirectoryApi(),
+        load(),
+      ]);
       if (disposed) return;
       if (u?.EC === 0) setUsers(u.data || []);
-      await load();
-      if (disposed) return;
       stopRealtime = openMessageRealtime({
         getCursor: () => cursorRef.current,
         onStatus: setRealtimeStatus,
         onEvent: event => {
-          if (event.type === 'ready' && event.cursor) cursorRef.current = event.cursor;
+          if (event.type === 'ready' && event.cursor) advanceCursor(event.cursor);
           if (!['message.created', 'resync.required'].includes(event.type)) return;
-          if (event.message?._id) cursorRef.current = event.message._id;
+          if (event.message?._id) {
+            const id = String(event.message._id);
+            advanceCursor(event.message._id);
+            if (event.type === 'message.created' && seenIdsRef.current.has(id)) return;
+          }
           load();
         },
       });
     })();
     return () => { disposed = true; stopRealtime?.(); };
-  }, [load]);
+  }, [load, advanceCursor]);
 
   const columnsInbox = [
     {
@@ -82,8 +105,10 @@ const MessagesPage = () => {
                 onRow={(r) => ({
                   onClick: async () => {
                     if (!r.isRead) {
-                      await markMessageReadApi(r._id);
-                      load();
+                      const readRes = await markMessageReadApi(r._id);
+                      if (readRes?.EC === 0) {
+                        setInbox(prev => prev.map(item => String(item._id) === String(r._id) ? { ...item, isRead: true } : item));
+                      }
                     }
                     Modal.info({
                       title: r.subject || 'Tin nhắn',

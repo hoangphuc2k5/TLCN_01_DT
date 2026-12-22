@@ -18,4 +18,7 @@ const sharedTemplateSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+sharedTemplateSchema.index({ isActive: 1, scope: 1, clusterId: 1, type: 1, createdAt: -1 });
+sharedTemplateSchema.index({ type: 1, createdAt: -1 });
+
 module.exports = mongoose.model('SharedTemplate', sharedTemplateSchema);

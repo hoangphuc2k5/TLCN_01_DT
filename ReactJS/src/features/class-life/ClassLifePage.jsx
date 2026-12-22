@@ -20,7 +20,7 @@ const RSVP_STATUS_LABELS = {
 };
 
 export default function ClassLifePage() {
-  const { user } = useSelector((s) => s.auth);
+  const user = useSelector((s) => s.auth.user);
   const manage = can(user, 'class_activities', 'execute');
   const parent = user?.role === 'PARENT';
   const homeroomTeacherId = user?.role === 'HOMEROOM_TEACHER' ? user._id : null;
@@ -43,17 +43,19 @@ export default function ClassLifePage() {
   }, []);
 
   useEffect(() => {
-    (async () => {
-      if (manage) {
-        const [c, y] = await Promise.all([getClassesApi(), getAcademicYearsApi()]);
-        const available = c?.data || [];
-        setClasses(homeroomTeacherId
-          ? available.filter(row => sameId(row.homeroomTeacherId, homeroomTeacherId))
-          : available);
-        setYears(y?.data || []);
-      }
-      await load();
-    })();
+    const tasks = [load()];
+    if (manage) {
+      tasks.push(
+        Promise.all([getClassesApi(), getAcademicYearsApi()]).then(([c, y]) => {
+          const available = c?.data || [];
+          setClasses(homeroomTeacherId
+            ? available.filter(row => sameId(row.homeroomTeacherId, homeroomTeacherId))
+            : available);
+          setYears(y?.data || []);
+        }).catch(() => { })
+      );
+    }
+    void Promise.all(tasks);
   }, [load, manage, homeroomTeacherId]);
 
   const activityColumns = [

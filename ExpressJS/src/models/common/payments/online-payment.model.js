@@ -23,6 +23,9 @@ const onlinePaymentSchema = new mongoose.Schema(
 
 onlinePaymentSchema.index({ provider: 1, providerOrderId: 1 }, { unique: true });
 onlinePaymentSchema.index({ schoolId: 1, invoiceId: 1, status: 1 });
+onlinePaymentSchema.index({ schoolId: 1, invoiceId: 1, provider: 1, status: 1, expiresAt: 1 });
+onlinePaymentSchema.index({ schoolId: 1, createdAt: -1 });
+onlinePaymentSchema.index({ schoolId: 1, studentId: 1, createdAt: -1 });
 onlinePaymentSchema.index({ requestKey: 1 }, { unique: true, partialFilterExpression: { requestKey: { $type: 'string' } } });
 
 module.exports = mongoose.model('OnlinePayment', onlinePaymentSchema);

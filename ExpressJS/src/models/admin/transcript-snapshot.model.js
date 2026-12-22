@@ -1,8 +1,8 @@
 const mongoose = require('mongoose');
 
 const schema = new mongoose.Schema({
-  schoolId: { type: mongoose.Schema.Types.ObjectId, ref: 'School', required: true, index: true },
-  studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  schoolId: { type: mongoose.Schema.Types.ObjectId, ref: 'School', required: true },
+  studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   version: { type: Number, required: true, min: 1 },
   contentHash: { type: String, required: true, minlength: 64, maxlength: 64 },
   transcript: { type: mongoose.Schema.Types.Mixed, required: true },

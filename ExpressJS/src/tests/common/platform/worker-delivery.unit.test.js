@@ -37,12 +37,14 @@ for (const failedHeartbeat of [false, true]) test(`worker never completes a job 
   assert.deepEqual(outcomes, []);
 });
 
-test('worker run processes work, stops on abort and logs dispatch failure without swallowing unrelated timer errors', async () => {
+test('worker run processes work, stops on abort and logs dispatch failure without swallowing unrelated timer errors', async t => {
+  env(t, { JOB_POLL_MS: '100' });
   const controller = new AbortController();
   const completed = [];
   let dispatches = 0;
+  let claimed = 0;
   const worker = new JobWorker({ services: {
-    job: { dispatch: async () => { if (++dispatches === 2) controller.abort(); }, claim: async () => ({ kind: 'WORK' }), complete: async (job, result) => completed.push(result), fail: async () => assert.fail('job should complete') },
+    job: { dispatch: async () => { if (++dispatches === 2) controller.abort(); }, claim: async () => (++claimed === 1 ? { kind: 'WORK' } : null), complete: async (job, result) => completed.push(result), fail: async () => assert.fail('job should complete') },
     'job-handler': { WORK: async () => ({ outcome: 'DONE' }) },
   }, logger: { error: () => assert.fail('no dispatch error expected') } });
   await worker.run({ signal: controller.signal });

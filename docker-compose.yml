@@ -3,11 +3,25 @@ services:
     image: mongo:7.0
     container_name: edumoet-mongo
     restart: unless-stopped
-    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    command:
+      - "--replSet"
+      - "rs0"
+      - "--bind_ip_all"
+      - "--port"
+      - "27017"
+      - "--wiredTigerCacheSizeGB"
+      - "${MONGO_WIREDTIGER_CACHE_GB:-0.5}"
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongo_data:/data/db
+    mem_limit: ${MONGO_MEM_LIMIT:-1g}
+    cpus: ${MONGO_CPUS:-1.0}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: >
         mongosh --port 27017 --quiet --eval "
@@ -20,8 +34,10 @@ services:
         "
       interval: 5s
       timeout: 5s
-      retries: 10
-      start_period: 5s
+      retries: 15
+      start_period: 10s
+    networks:
+      - edumoet
 
   backend:
     image: edumoet-api:local
@@ -31,62 +47,116 @@ services:
     container_name: edumoet-backend
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - private_files:/app/storage/private
     environment: &api-environment
       NODE_ENV: production
       PORT: 8080
-      APP_NAME: EduMoet
-      MONGO_DB_URL: mongodb://mongo:27017/school_management?replicaSet=rs0
-      # Demo default only. Set JWT_SECRET in the root .env before public deployment.
-      JWT_SECRET: ${JWT_SECRET:-edumoet-local-compose-secret-change-me}
-      JWT_EXPIRE: 1d
-      ALLOW_PASSWORD_LOGIN: "true"
-      AUTH_GMAIL_ONLY: "false"
+      APP_NAME: ${APP_NAME:-EduMoet}
+      MONGO_DB_URL: ${MONGO_DB_URL:-mongodb://mongo:27017/school_management?replicaSet=rs0}
+      MONGO_MAX_POOL_SIZE: ${MONGO_MAX_POOL_SIZE:-25}
+      MONGO_MIN_POOL_SIZE: ${MONGO_MIN_POOL_SIZE:-2}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in environment or .env before starting Docker Compose}
+      JWT_EXPIRE: ${JWT_EXPIRE:-1d}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      ALLOW_PASSWORD_LOGIN: ${ALLOW_PASSWORD_LOGIN:-true}
+      AUTH_GMAIL_ONLY: ${AUTH_GMAIL_ONLY:-false}
       DEFAULT_PASSWORD: ${DEFAULT_PASSWORD:-}
-      FRONTEND_URL: http://localhost:3000
-      FILE_STORAGE_DRIVER: local
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      FILE_STORAGE_DRIVER: ${FILE_STORAGE_DRIVER:-local}
       FILE_LOCAL_ROOT: /app/storage/private
       GMAIL_USER: ${GMAIL_USER:-}
       GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
       AUTH_MFA_ENCRYPTION_KEY: ${AUTH_MFA_ENCRYPTION_KEY:-}
       PAYMENT_CONFIG_ENCRYPTION_KEY: ${PAYMENT_CONFIG_ENCRYPTION_KEY:-}
-    volumes:
-      - private_files:/app/storage/private
-    networks:
-      default:
-        aliases:
-          - api
+      UV_THREADPOOL_SIZE: ${UV_THREADPOOL_SIZE:-8}
+      NODE_OPTIONS: ${NODE_OPTIONS:---max-old-space-size=512}
+    mem_limit: ${BACKEND_MEM_LIMIT:-768m}
+    cpus: ${BACKEND_CPUS:-1.0}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/v1/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     depends_on:
       mongo:
         condition: service_healthy
+    networks:
+      edumoet:
+        aliases:
+          - api
 
   worker:
     image: edumoet-api:local
     build:
       context: ./ExpressJS
       dockerfile: Dockerfile
+    container_name: edumoet-worker
     restart: unless-stopped
     command: ["npm", "run", "worker"]
-    environment: *api-environment
     volumes:
       - private_files:/app/storage/private
+    environment:
+      <<: *api-environment
+      MONGO_MAX_POOL_SIZE: ${WORKER_MONGO_MAX_POOL_SIZE:-5}
+      UV_THREADPOOL_SIZE: ${WORKER_UV_THREADPOOL_SIZE:-4}
+      NODE_OPTIONS: ${WORKER_NODE_OPTIONS:---max-old-space-size=256}
+    mem_limit: ${WORKER_MEM_LIMIT:-384m}
+    cpus: ${WORKER_CPUS:-0.5}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       mongo:
         condition: service_healthy
+      backend:
+        condition: service_healthy
+    networks:
+      - edumoet
 
   frontend:
     build:
       context: ./ReactJS
       dockerfile: Dockerfile
       args:
-        VITE_ALLOW_PASSWORD_LOGIN: "true"
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+        VITE_ALLOW_PASSWORD_LOGIN: ${VITE_ALLOW_PASSWORD_LOGIN:-true}
     container_name: edumoet-frontend
     restart: unless-stopped
     ports:
       - "3000:80"
+    mem_limit: ${FRONTEND_MEM_LIMIT:-128m}
+    cpus: ${FRONTEND_CPUS:-0.5}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    networks:
+      - edumoet
 
 volumes:
   mongo_data:
   private_files:
+
+networks:
+  edumoet:
+    driver: bridge

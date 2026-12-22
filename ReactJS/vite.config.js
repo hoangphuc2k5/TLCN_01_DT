@@ -9,23 +9,17 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          const normalizedId = id.replaceAll('\\', '/');
-          if (normalizedId.includes('/node_modules/')) {
-            if (normalizedId.includes('/node_modules/axios/')) return 'vendor-http';
-            if (normalizedId.includes('/node_modules/antd/es/config-provider/') ||
-                normalizedId.includes('/node_modules/antd/es/spin/') ||
-                normalizedId.includes('/node_modules/antd/locale/') ||
-                normalizedId.includes('/node_modules/@ant-design/cssinjs/')) return 'vendor-antd-core';
-            if (
-              normalizedId.includes('/node_modules/react/') ||
-              normalizedId.includes('/node_modules/react-dom/') ||
-              normalizedId.includes('/node_modules/react-router-dom/') ||
-              normalizedId.includes('/node_modules/@reduxjs/') ||
-              normalizedId.includes('/node_modules/react-redux/')
-            ) {
-              return 'vendor-react';
-            }
+          if (!id.includes('node_modules')) return undefined;
+          if (/[/\\]node_modules[/\\](react|react-dom|scheduler|react-router|react-router-dom|@remix-run|@reduxjs|react-redux|immer|reselect|use-sync-external-store)[/\\]/.test(id)) {
+            return 'vendor-react';
           }
+          if (/[/\\]node_modules[/\\](axios|dayjs)[/\\]/.test(id)) {
+            return 'vendor-utils';
+          }
+          if (/[/\\]node_modules[/\\](antd[/\\]es[/\\](config-provider|spin)|antd[/\\]locale|@ant-design[/\\]cssinjs)[/\\]/.test(id)) {
+            return 'vendor-antd-core';
+          }
+          return undefined;
         },
       },
     },

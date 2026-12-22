@@ -12,4 +12,6 @@ const libraryBookSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+libraryBookSchema.index({ schoolId: 1, title: 1 });
+
 module.exports = mongoose.model('LibraryBook', libraryBookSchema);

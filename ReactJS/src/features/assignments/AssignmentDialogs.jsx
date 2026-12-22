@@ -12,12 +12,15 @@ const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects
     let success = 0;
     const errors = [];
     try {
-      for (const item of items) {
-        try {
-          const result = await syncHomeworkGradeApi(item._id, syncSemester);
-          if (result?.EC === 0) success += 1;
-          else errors.push(result?.EM || 'Không thể đồng bộ điểm');
-        } catch { errors.push('Mất kết nối khi đồng bộ điểm'); }
+      const BATCH_SIZE = 5;
+      for (let i = 0; i < items.length; i += BATCH_SIZE) {
+        const chunk = items.slice(i, i + BATCH_SIZE);
+        const results = await Promise.allSettled(chunk.map(item => syncHomeworkGradeApi(item._id, syncSemester)));
+        for (const r of results) {
+          if (r.status === 'fulfilled' && r.value?.EC === 0) success += 1;
+          else if (r.status === 'fulfilled') errors.push(r.value?.EM || 'Không thể đồng bộ điểm');
+          else errors.push('Mất kết nối khi đồng bộ điểm');
+        }
       }
       if (errors.length) message.warning(`Đã đồng bộ ${success}/${items.length} bài. ${errors[0]}`);
       else message.success(`Đã đồng bộ ${success}/${items.length} bài vào học kỳ ${syncSemester} (thang 10)`);

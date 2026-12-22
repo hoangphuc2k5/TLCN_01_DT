@@ -38,6 +38,14 @@ class ResourceRepository {
     return document.save();
   }
 
+  reserveAvailableBook(bookId, schoolId) {
+    return this.models["library-book"].findOneAndUpdate(
+      { _id: bookId, schoolId, available: { $gte: 1 } },
+      { $inc: { available: -1 } },
+      { new: true },
+    );
+  }
+
   borrowBookCreate(arg1) {
     return this.models["book-loan"].create(arg1);
   }
