@@ -37,7 +37,7 @@ function createOnlinePaymentService(dependencies) {
         return previous;
       }
     }
-    const active = await persistence.activeFindOne({ invoiceId: invoice._id, provider, status: 'PENDING', expiresAt: { $gt: new Date() } });
+    const active = await persistence.activeFindOne({ schoolId: invoice.schoolId, invoiceId: invoice._id, provider, status: 'PENDING', expiresAt: { $gt: new Date() } });
     if (active) return active;
   
     const orderId = `${provider}${persistence.newObjectId()}`;

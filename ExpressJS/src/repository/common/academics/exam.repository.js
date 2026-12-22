@@ -19,7 +19,7 @@ class ExamRepository {
   }
 
   listExamsFind(arg1, arg2, arg3) {
-    return this.models["exam"].find(arg1).populate('subjectId', 'name code').populate('classId', 'name').populate('createdBy', 'name').select(arg2).sort(arg3);
+    return this.models["exam"].find(arg1).populate('subjectId', 'name code').populate('classId', 'name').populate('createdBy', 'name').select(arg2).sort(arg3).limit(200);
   }
 
   getExamPopulate(document, arg2) {
@@ -72,6 +72,10 @@ class ExamRepository {
 
   examFindById(arg1) {
     return this.models["exam"].findById(arg1).select('durationMinutes questions showResults');
+  }
+
+  examsByIdsFind(ids) {
+    return this.models["exam"].find({ _id: { $in: ids } }).select('durationMinutes questions showResults');
   }
 
   listAttemptsPopulate(document, arg2) {

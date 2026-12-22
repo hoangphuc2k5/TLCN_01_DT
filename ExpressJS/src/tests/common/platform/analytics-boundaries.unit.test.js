@@ -6,13 +6,24 @@ test('school analytics count late/absent records and calculate weighted legacy g
   const filters = [];
   const scope = { schoolId: 'own-school' };
   const service = new Analytics({ persistence: {
-    statusRowsAggregate: async pipeline => { filters.push(pipeline[0].$match); return ['PRESENT', 'LATE', 'ABSENT_EXCUSED'].map(_id => ({ _id, value: 1 })); },
-    trendAggregate: async () => [
-      { _id: { date: '2026-12-19', status: 'PRESENT' }, value: 1 },
-      { _id: { date: '2026-12-19', status: 'LATE' }, value: 1 },
-      { _id: { date: '2026-12-20', status: 'ABSENT_EXCUSED' }, value: 1 },
-    ],
-    rowsFind: async filter => { filters.push(filter); return [{ scores: [{ type: 'ORAL', score: 8 }, { type: 'FINAL', score: 6 }] }]; },
+    statusRowsAggregate: async pipeline => {
+      filters.push(pipeline[0].$match);
+      return [{
+        statuses: ['PRESENT', 'LATE', 'ABSENT_EXCUSED'].map(_id => ({ _id, value: 1 })),
+        trend: [
+          { _id: { date: '2026-12-19', status: 'PRESENT' }, value: 1 },
+          { _id: { date: '2026-12-19', status: 'LATE' }, value: 1 },
+          { _id: { date: '2026-12-20', status: 'ABSENT_EXCUSED' }, value: 1 },
+        ],
+      }];
+    },
+    rowsAggregateGrades: async pipeline => {
+      filters.push(pipeline[0].$match);
+      const branches = pipeline[1].$project.computed.$cond[2].$let.in.$cond[2].$let.vars.totals.$reduce.in.$let.vars.wt.$cond[2].$switch.branches;
+      assert.ok(branches.some(b => b.case.$eq[1] === 'MIDTERM' && b.then === 2));
+      assert.ok(branches.some(b => b.case.$eq[1] === 'FINAL' && b.then === 3));
+      return [{ sheetCount: 1, scoredCount: 1, scoreSum: 6.5, excellent: 0, good: 1, average: 0, needsImprovement: 0 }];
+    },
     assignmentsFind: async filter => { filters.push(filter); return []; },
   }, services: { 'data-scope': { schoolScope: async () => ({ ...scope }), personalStudentIds: async () => null } } });
   const result = await service.buildDashboardAnalytics({ role: 'SCHOOL_ADMIN' }, { attendance: true, grades: true, assignments: true });

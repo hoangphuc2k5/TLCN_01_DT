@@ -28,7 +28,11 @@ function createAnnouncementService(dependencies) {
     if (query.scope) filter.scope = query.scope;
   
     return persistence.listAnnouncementsFind(filter, {
-      populate: 'createdBy schoolId classId',
+      populate: [
+        { path: 'createdBy', select: 'name role email' },
+        { path: 'schoolId', select: 'name code' },
+        { path: 'classId', select: 'name gradeLevel' },
+      ],
       limit: 50,
     });
   };

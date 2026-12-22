@@ -6,6 +6,8 @@ class ImportFeeHandlers {
       requireSchoolActor(actor);
       const rows = parseWorkbook(buffer);
       const result = { success: 0, failed: 0, errors: [] };
+      const studentCache = new Map();
+      const yearCache = new Map();
 
       for (let i = 0; i < rows.length; i += 1) {
         const row = rows[i];
@@ -18,9 +20,9 @@ class ImportFeeHandlers {
           const dueDate = pick(row, 'dueDate', 'Han');
           const note = String(pick(row, 'note', 'GhiChu') || '').trim();
 
-          const student = await findStudentByCode(actor.schoolId, studentCode);
+          const student = await findStudentByCode(actor.schoolId, studentCode, studentCache);
           if (!student) throw new Error(`Không tìm thấy HS mã ${studentCode}`);
-          const year = await findYearByName(actor.schoolId, yearName);
+          const year = await findYearByName(actor.schoolId, yearName, yearCache);
           if (!year) throw new Error('Không tìm thấy năm học');
           if (!title || Number.isNaN(amount) || !dueDate) {
             throw new Error('Thiếu title/amount/dueDate');

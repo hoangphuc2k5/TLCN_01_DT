@@ -1,6 +1,7 @@
 function createRoleService(dependencies) {
   const persistence = dependencies.persistence;
   const ApiError = require("../../utils/common/http/api-error.util");
+  const { safeSearchRegex } = require("../../utils/common/http/regex.util");
   const roleCache = dependencies.services["role-permission-cache"];
   const {
     RESOURCES,
@@ -79,14 +80,17 @@ function createRoleService(dependencies) {
     const filter = {};
     if (query.status) filter.status = query.status;
     if (query.q) {
-      filter.$or = [
-        { name: new RegExp(query.q, 'i') },
-        { code: new RegExp(query.q, 'i') },
-      ];
+      const pattern = safeSearchRegex(query.q);
+      if (pattern) {
+        filter.$or = [
+          { name: pattern },
+          { code: pattern },
+        ];
+      }
     }
   
     let roles = await persistence.rolesFind(filter, { level: 1, code: 1 });
-    if (!roles.length) {
+    if (!roles.length && !query.q && !query.status) {
       roles = Array.from((await roleCache.ensureLoaded()).values());
     }
   
@@ -150,7 +154,6 @@ function createRoleService(dependencies) {
       status: data.status || STATUS.ACTIVE,
       permissions,
     });
-    roleCache.invalidate();
     await roleCache.reload();
     return roleCache.normalizeRoleDoc(role);
   };
@@ -194,7 +197,6 @@ function createRoleService(dependencies) {
     }
   
     await persistence.updateRoleSave(role);
-    roleCache.invalidate();
     await roleCache.reload();
     return roleCache.normalizeRoleDoc(role);
   };
@@ -217,7 +219,6 @@ function createRoleService(dependencies) {
     }
   
     await persistence.deleteRoleFindByIdAndDelete(id);
-    roleCache.invalidate();
     await roleCache.reload();
     return true;
   };
@@ -251,7 +252,6 @@ function createRoleService(dependencies) {
           permissions,
         }, { upsert: true, new: true, setDefaultsOnInsert: true });
     }
-    roleCache.invalidate();
     await roleCache.reload();
   };
   

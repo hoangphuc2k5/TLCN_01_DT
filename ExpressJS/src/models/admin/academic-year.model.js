@@ -14,5 +14,6 @@ const academicYearSchema = new mongoose.Schema(
 );
 
 academicYearSchema.index({ schoolId: 1, name: 1 }, { unique: true });
+academicYearSchema.index({ schoolId: 1, isCurrent: 1 }, { partialFilterExpression: { isCurrent: true } });
 
 module.exports = mongoose.model('AcademicYear', academicYearSchema);

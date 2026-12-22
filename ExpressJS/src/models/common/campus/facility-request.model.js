@@ -22,6 +22,8 @@ const facilityRequestSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-facilityRequestSchema.index({ schoolId: 1, status: 1 });
+facilityRequestSchema.index({ schoolId: 1, status: 1, createdAt: -1 });
+facilityRequestSchema.index({ schoolId: 1, requesterId: 1, createdAt: -1 });
+facilityRequestSchema.index({ schoolId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('FacilityRequest', facilityRequestSchema);

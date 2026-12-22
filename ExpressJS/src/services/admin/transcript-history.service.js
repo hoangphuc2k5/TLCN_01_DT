@@ -6,8 +6,8 @@ function createTranscriptHistoryService(dependencies) {
   const { objectId } = dependencies.services["data-scope"];
   
   const snapshotContent = transcript => {
-    const content = JSON.parse(JSON.stringify(transcript));
-    delete content.generatedAt;
+    const plain = typeof transcript?.toObject === 'function' ? transcript.toObject() : transcript;
+    const { generatedAt: _generatedAt, ...content } = plain || {};
     return content;
   };
   const assertFormat = format => {
@@ -16,8 +16,9 @@ function createTranscriptHistoryService(dependencies) {
   
   const capture = async (actor, studentId) => {
     const transcript = await certificates.getTranscript(actor, studentId);
-    const content = snapshotContent(transcript);
-    const contentHash = createHash('sha256').update(JSON.stringify(content)).digest('hex');
+    const contentJson = JSON.stringify(snapshotContent(transcript));
+    const content = JSON.parse(contentJson);
+    const contentHash = createHash('sha256').update(contentJson).digest('hex');
     const existing = await persistence.existingFindOne({ studentId: transcript.student._id, contentHash });
     if (existing) return existing;
   

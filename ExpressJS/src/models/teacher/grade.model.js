@@ -40,5 +40,9 @@ gradeSchema.index(
   { schoolId: 1, studentId: 1, subjectId: 1, academicYearId: 1, semester: 1 },
   { unique: true }
 );
+gradeSchema.index({ schoolId: 1, academicYearId: 1, semester: 1 });
+gradeSchema.index({ schoolId: 1, classId: 1, academicYearId: 1, subjectId: 1, semester: 1 });
+gradeSchema.index({ schoolId: 1, studentId: 1, academicYearId: 1, semester: 1 });
+gradeSchema.index({ schoolId: 1, teacherId: 1 });
 
 module.exports = mongoose.model('Grade', gradeSchema);

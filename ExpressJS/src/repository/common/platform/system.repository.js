@@ -1,8 +1,13 @@
 class SystemRepository {
   constructor({ models, eventBus }) { this.models = models; this.eventBus = eventBus; }
-  findAuthUser(id) { return this.models.user.findById(id).select('+security'); }
+  findAuthUser(id) {
+    return this.models.user
+      .findById(id)
+      .select('name email role status schoolId clusterId parentOf classId phone gender avatar dateOfBirth bio address code authProvider googleId ssoSubject security.sessionVersion security.mustChangePassword')
+      .lean();
+  }
   createAudit(data) { return this.models['audit-log'].create(data); }
-  findSchoolBySubdomain(subdomain) { return this.models.school.findOne({ subdomain }).select('_id clusterId status subdomain'); }
+  findSchoolBySubdomain(subdomain) { return this.models.school.findOne({ subdomain }).select('_id clusterId status subdomain').lean(); }
   findNotification(filter) { return this.models.notification.findOne(filter); }
   findUserById(id, select) {
     const query = this.models.user.findById(id);
@@ -24,8 +29,18 @@ class SystemRepository {
     }
     return documents;
   }
-  async initializeModels(names) {
-    for (const name of names) await this.models[name].init();
+  async initializeModels(names = Object.keys(this.models)) {
+    await Promise.all(names.map(async name => {
+      const model = this.models[name];
+      await model.init();
+      const autoIndex = model.schema.options.autoIndex ?? model.db.config.autoIndex;
+      if (autoIndex !== false) return;
+
+      // Production can defer performance indexes, but must enforce uniqueness before accepting writes.
+      for (const [keys, options] of model.schema.indexes()) {
+        if (options.unique) await model.collection.createIndex(keys, options);
+      }
+    }));
   }
 }
 

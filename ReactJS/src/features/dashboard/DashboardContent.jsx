@@ -125,9 +125,11 @@ const roleContent = {
   },
 };
 
+const numberFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+const moneyFormatter = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 });
 const readStat = (stats, key) => stats.find((item) => item.key === key)?.value;
-const formatNumber = (value) => (value == null ? '—' : new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(value));
-const formatMoney = (value) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(value || 0);
+const formatNumber = (value) => (value == null ? '—' : numberFormatter.format(value));
+const formatMoney = (value) => moneyFormatter.format(value || 0);
 const statusText = (status) => ({ PAID: 'Đã thanh toán', PARTIAL: 'Đã thanh toán một phần', OVERDUE: 'Quá hạn' }[status] || 'Chưa thanh toán');
 
 const metricValue = (metric, stats, analytics) => {

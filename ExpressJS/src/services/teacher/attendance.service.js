@@ -17,7 +17,12 @@ function createAttendanceService(dependencies) {
       filter.date = { $gte: d, $lt: next };
     }
     const documents = await persistence.documentsFind(filter, {
-      populate: 'classId subjectId teacherId records.studentId',
+      populate: [
+        { path: 'classId', select: 'name gradeLevel' },
+        { path: 'subjectId', select: 'name code' },
+        { path: 'teacherId', select: 'name code' },
+        { path: 'records.studentId', select: 'name code' },
+      ],
       limit: 100,
     });
     if (studentIds === null) return documents;
@@ -39,9 +44,22 @@ function createAttendanceService(dependencies) {
     if (!Array.isArray(records) || !Number.isFinite(new Date(date).getTime())) throw new ApiError(400, 'Điểm danh không hợp lệ');
     const ids = new Set();
     for (const r of records) {
-      await reference(User, r.studentId, schoolId, { classId: cls._id, role: ROLES.STUDENT });
-      if (ids.has(String(r.studentId))) throw new ApiError(400, 'Học sinh bị trùng');
-      ids.add(String(r.studentId));
+      const sid = String(r?.studentId || '').toLowerCase();
+      if (!/^[a-f\d]{24}$/.test(sid)) throw new ApiError(400, 'Mã học sinh không hợp lệ');
+      if (ids.has(sid)) throw new ApiError(400, 'Học sinh bị trùng');
+      ids.add(sid);
+    }
+    const validCount = await persistence.countValidStudents({
+      _id: { $in: [...ids] },
+      schoolId,
+      classId: cls._id,
+      role: ROLES.STUDENT,
+    });
+    if (validCount !== ids.size) {
+      // Fall back to per-student check to preserve exact error message/status code on invalid rows.
+      for (const sid of ids) {
+        await reference(User, sid, schoolId, { classId: cls._id, role: ROLES.STUDENT });
+      }
     }
   
     const payload = {

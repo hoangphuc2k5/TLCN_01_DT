@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Form, Input, Modal, QRCode, Select, Space, Table, Tag, Typography, message } from 'antd';
 import dayjs from 'dayjs';
 import { enrollAdmissionApi, getAdmissionsApi, getClassesApi, reviewAdmissionApi } from '../../services/api.service';
@@ -23,6 +23,7 @@ const STATUS_LABELS = {
 
 const AdmissionsPage = () => {
   const [rows, setRows] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [classes, setClasses] = useState([]);
   const [reviewTarget, setReviewTarget] = useState(null);
   const [reviewStatus, setReviewStatus] = useState(null);
@@ -117,6 +118,15 @@ const AdmissionsPage = () => {
     }
   };
 
+  const filteredRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter(r =>
+      (r.trackingCode || '').toLowerCase().includes(q) ||
+      (r.applicantName || '').toLowerCase().includes(q)
+    );
+  }, [rows, searchQuery]);
+
   const reviewModalTitle = {
     UNDER_REVIEW: 'Tiếp nhận hồ sơ',
     ACCEPTED: 'Nhận học',
@@ -169,24 +179,15 @@ const AdmissionsPage = () => {
           placeholder="Tìm mã hồ sơ hoặc tên học sinh..."
           style={{ width: 280 }}
           allowClear
-          onSearch={value => {
-            const q = (value || '').trim().toLowerCase();
-            if (!q) {
-              load();
-            } else {
-              setRows(prev => prev.filter(r =>
-                (r.trackingCode || '').toLowerCase().includes(q) ||
-                (r.applicantName || '').toLowerCase().includes(q)
-              ));
-            }
-          }}
+          onChange={event => setSearchQuery(event.target.value)}
+          onSearch={value => setSearchQuery(value || '')}
         />
         <Button onClick={load}>Làm mới</Button>
       </Space>
       <Table
         rowKey="_id"
         loading={loading}
-        dataSource={rows}
+        dataSource={filteredRows}
         columns={[
           { title: 'Mã hồ sơ', dataIndex: 'trackingCode' },
           { title: 'Học sinh', dataIndex: 'applicantName' },

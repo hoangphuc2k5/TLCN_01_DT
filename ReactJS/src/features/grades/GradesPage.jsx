@@ -15,7 +15,7 @@ import GradeEntryModal from './GradeEntryModal';
 import GradeSummaryPanel from './GradeSummaryPanel';
 
 const GradesPage = () => {
-  const { user } = useSelector((s) => s.auth);
+  const user = useSelector((s) => s.auth.user);
   const canEnter = can(user, 'grades', 'create') && can(user, 'grades', 'update');
   const [rows, setRows] = useState([]);
   const [open, setOpen] = useState(false);
@@ -41,6 +41,7 @@ const GradesPage = () => {
         getClassesApi(),
         getSubjectsApi(),
         getAcademicYearsApi(),
+        load(),
       ]);
       if (c?.EC === 0) {
         setClasses(c.data || []);
@@ -48,16 +49,15 @@ const GradesPage = () => {
       }
       if (s?.EC === 0) setSubjects(s.data || []);
       if (y?.EC === 0) setYears(y.data || []);
-      load();
     })();
   }, []);
 
-  const displayRows = rows.filter((r) => {
+  const displayRows = useMemo(() => rows.filter((r) => {
     if (filterClass && (r.classId?._id || r.classId) !== filterClass) return false;
     if (filterSubject && (r.subjectId?._id || r.subjectId) !== filterSubject) return false;
     if (filterSemester && r.semester !== filterSemester) return false;
     return true;
-  });
+  }), [rows, filterClass, filterSubject, filterSemester]);
 
   const getClassificationTag = (cls) => {
     if (!cls) return '—';

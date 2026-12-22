@@ -7,6 +7,8 @@ class ImportAttendanceHandlers {
       const rows = parseWorkbook(buffer);
       const groups = new Map();
       const result = { success: 0, failed: 0, errors: [] };
+      const classCache = new Map();
+      const studentCache = new Map();
 
       for (let i = 0; i < rows.length; i += 1) {
         const row = rows[i];
@@ -28,9 +30,9 @@ class ImportAttendanceHandlers {
             throw new Error(`Trạng thái không hợp lệ: ${status}`);
           }
 
-          const cls = await findClassByName(actor.schoolId, className);
+          const cls = await findClassByName(actor.schoolId, className, classCache);
           if (!cls) throw new Error(`Không tìm thấy lớp ${className}`);
-          const student = await findStudentByCode(actor.schoolId, studentCode);
+          const student = await findStudentByCode(actor.schoolId, studentCode, studentCache);
           if (!student) throw new Error(`Không tìm thấy HS mã ${studentCode}`);
 
           const date = new Date(dateRaw);

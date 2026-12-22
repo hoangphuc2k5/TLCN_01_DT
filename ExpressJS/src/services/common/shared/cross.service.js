@@ -1,9 +1,11 @@
 function createCrossService(dependencies) {
   const persistence = dependencies.persistence;
   const ApiError = require("../../../utils/common/http/api-error.util");
+  const { safeSearchRegex } = require("../../../utils/common/http/regex.util");
   const CalendarEvent = "calendar-event";
   const { ROLES } = require("../../../config/constants/roles.config");
-  const XLSX = require('xlsx');
+  let _XLSX = null;
+  const getXLSX = () => (_XLSX ||= require('xlsx'));
   const { buildExportScope } = dependencies.services["export-scope"];
   const { schoolScope, objectId } = dependencies.services["data-scope"];
   const { scopedDocument, academicReferences, targetSchool } = dependencies.services["write-scope"];
@@ -63,7 +65,7 @@ function createCrossService(dependencies) {
   };
   
   const markMessageRead = async (actor, id) => {
-    const msg = await persistence.msgFindById(id);
+    const msg = await persistence.msgFindById(objectId(id, 'messageId'));
     if (!msg) throw new ApiError(404, 'Không tìm thấy tin nhắn');
     if (String(msg.receiverId) !== String(actor._id)) {
       throw new ApiError(403, 'Không có quyền');
@@ -132,6 +134,7 @@ function createCrossService(dependencies) {
       XepLoai: g.classification,
     }));
   
+    const XLSX = getXLSX();
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(rows);
     XLSX.utils.book_append_sheet(wb, ws, 'BangDiem');
@@ -174,6 +177,7 @@ function createCrossService(dependencies) {
         DaThuTheoKhoan: item.paidAmount,
       }));
     });
+    const XLSX = getXLSX();
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(rows);
     XLSX.utils.book_append_sheet(wb, ws, 'HocPhi');
@@ -200,6 +204,7 @@ function createCrossService(dependencies) {
         });
       }
     }
+    const XLSX = getXLSX();
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(rows);
     XLSX.utils.book_append_sheet(wb, ws, 'DiemDanh');
@@ -209,12 +214,14 @@ function createCrossService(dependencies) {
   // ——— Global search ———
   const globalSearch = async (actor, q) => {
     if (!q || q.length < 2) return { users: [], classes: [] };
-    const regex = new RegExp(q, 'i');
+    const regex = safeSearchRegex(q);
+    if (!regex) return { users: [], classes: [] };
+    const scope = await schoolScope(actor);
     const userFilter = {
+      ...scope,
       $or: [{ name: regex }, { email: regex }, { code: regex }],
     };
-    Object.assign(userFilter, await schoolScope(actor));
-    const classFilter = { name: regex, ...await schoolScope(actor) };
+    const classFilter = { ...scope, name: regex };
   
     const [users, classes] = await Promise.all([
       persistence.globalSearchFind(userFilter),

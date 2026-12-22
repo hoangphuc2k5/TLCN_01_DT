@@ -33,12 +33,16 @@ function createDataScopeService(dependencies) {
   
   const teacherClassScope = async (actor, resource) => {
     if (![ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(actor.role)) return {};
-    const homeClasses = actor.role === ROLES.HOMEROOM_TEACHER
-      ? await persistence.homeClassesFind({ schoolId: actor.schoolId, homeroomTeacherId: actor._id }) : [];
     if (actor.role === ROLES.HOMEROOM_TEACHER && ['parent_meetings', 'class_activities'].includes(resource)) {
+      const homeClasses = await persistence.homeClassesFind({ schoolId: actor.schoolId, homeroomTeacherId: actor._id });
       return { classId: { $in: homeClasses.map(c => c._id) } };
     }
-    const assignments = await persistence.assignmentsFind({ schoolId: actor.schoolId, teacherId: actor._id });
+    const [assignments, homeClasses] = await Promise.all([
+      persistence.assignmentsFind({ schoolId: actor.schoolId, teacherId: actor._id }),
+      actor.role === ROLES.HOMEROOM_TEACHER
+        ? persistence.homeClassesFind({ schoolId: actor.schoolId, homeroomTeacherId: actor._id })
+        : Promise.resolve([]),
+    ]);
     const rules = [
       ...assignments.map(a => resource === 'grades'
         ? { classId: a.classId, subjectId: a.subjectId, academicYearId: a.academicYearId }

@@ -15,6 +15,8 @@ const bookLoanSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-bookLoanSchema.index({ schoolId: 1, status: 1 });
+bookLoanSchema.index({ schoolId: 1, status: 1, createdAt: -1 });
+bookLoanSchema.index({ schoolId: 1, borrowerId: 1, createdAt: -1 });
+bookLoanSchema.index({ schoolId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('BookLoan', bookLoanSchema);

@@ -34,9 +34,11 @@ export const FeeInvoiceModal = ({ openFee, setOpenFee, feeForm, targetScope, set
                 return message.warning('Lớp học này chưa có học sinh nào');
               }
               let successCount = 0;
-              for (const st of classStudents) {
-                const res = await createFeeApi({ ...v, studentId: st._id });
-                if (res?.EC === 0) successCount += 1;
+              const BATCH_SIZE = 5;
+              for (let i = 0; i < classStudents.length; i += BATCH_SIZE) {
+                const chunk = classStudents.slice(i, i + BATCH_SIZE);
+                const results = await Promise.allSettled(chunk.map(st => createFeeApi({ ...v, studentId: st._id })));
+                successCount += results.filter(r => r.status === 'fulfilled' && r.value?.EC === 0).length;
               }
               message.success(`Đã tạo hóa đơn cho ${successCount}/${classStudents.length} học sinh`);
               setOpenFee(false);

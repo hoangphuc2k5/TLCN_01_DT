@@ -9,14 +9,29 @@ const types = {
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 };
+const storage = multer.memoryStorage();
+const fileFilter = (_req, file, done) => {
+  const mime = types[path.extname(file.originalname).toLowerCase()];
+  done(mime && mime === file.mimetype ? null : new ApiError(415, 'Chỉ nhận PDF, ảnh PNG/JPG, TXT hoặc Office (.docx/.xlsx/.pptx)'), !!mime);
+};
+let cachedMaxBytes = null;
+let cachedSingleUpload = null;
+const getSingleUpload = () => {
+  const maxBytes = config().maxBytes;
+  if (!cachedSingleUpload || cachedMaxBytes !== maxBytes) {
+    cachedMaxBytes = maxBytes;
+    cachedSingleUpload = multer({
+      storage,
+      limits: { fileSize: maxBytes, files: 1, fields: 12, fieldSize: 16384 },
+      fileFilter,
+    }).single('file');
+  }
+  return cachedSingleUpload;
+};
+
 const upload = (req, res, next) => {
   try {
-    multer({ storage: multer.memoryStorage(), limits: { fileSize: config().maxBytes, files: 1, fields: 12, fieldSize: 16384 },
-      fileFilter: (_req, file, done) => {
-        const mime = types[path.extname(file.originalname).toLowerCase()];
-        done(mime && mime === file.mimetype ? null : new ApiError(415, 'Chỉ nhận PDF, ảnh PNG/JPG, TXT hoặc Office (.docx/.xlsx/.pptx)'), !!mime);
-      },
-    }).single('file')(req, res, error => {
+    getSingleUpload()(req, res, error => {
       if (error instanceof multer.MulterError) return next(new ApiError(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400,
         error.code === 'LIMIT_FILE_SIZE' ? 'File vượt giới hạn tải lên' : 'Dữ liệu upload không hợp lệ'));
       next(error);

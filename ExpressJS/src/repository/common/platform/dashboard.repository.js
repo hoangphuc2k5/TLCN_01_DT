@@ -27,20 +27,22 @@ class DashboardRepository {
   }
 
   findSchools(filter) {
-    return this.models.school.find(filter);
+    return this.models.school.find(filter).select('_id name code status').lean();
   }
 
-  findGrades(filter, populations = []) {
-    let query = this.models.grade.find(filter);
+  findGrades(filter, populations = [], options = {}) {
+    let query = this.models.grade.find(filter).select('subjectId studentId average classification semester scores updatedAt');
     for (const [path, select] of populations) query = query.populate(path, select);
-    return query;
+    if (options.sort) query = query.sort(options.sort);
+    if (options.limit) query = query.limit(options.limit);
+    return query.lean();
   }
 
   findInvoices(filter, options = {}) {
-    let query = this.models['fee-invoice'].find(filter).populate('studentId', 'name code');
+    let query = this.models['fee-invoice'].find(filter).select('studentId title amount paidAmount status dueDate createdAt').populate('studentId', 'name code');
     if (options.sort) query = query.sort(options.sort);
     if (options.limit) query = query.limit(options.limit);
-    return query;
+    return query.lean();
   }
 }
 

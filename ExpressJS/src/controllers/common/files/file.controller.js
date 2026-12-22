@@ -11,12 +11,18 @@ exports.usage = asyncHandler(async (req, res) => success(res, responseDto.fromSe
 exports.metadata = asyncHandler(async (req, res) => success(res, responseDto.fromService(files.metadata(await files.accessibleAsset(req.user, requestDto.params(req).id)))));
 exports.download = asyncHandler(async (req, res) => {
   const asset = await files.accessibleAsset(req.user, requestDto.params(req).id);
-  const stream = await files.download(asset);
   const event = await materialDownloads.start(req.user, asset, {
     ip: req.ip,
     userAgent: req.get('user-agent'),
   });
-  res.set({ 'Content-Type': 'application/octet-stream', 'Content-Length': String(asset.sizeBytes),
+  let stream;
+  try {
+    stream = await files.download(asset);
+  } catch (error) {
+    await materialDownloads.fail(event._id).catch(() => {});
+    throw error;
+  }
+  res.set({ 'Content-Type': asset.mimeType || 'application/octet-stream', 'Content-Length': String(asset.sizeBytes),
     'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
     'Content-Disposition': `attachment; filename="download"; filename*=UTF-8''${encodeURIComponent(asset.originalName).replace(/'/g, '%27')}` });
   let finalChunk = null;
@@ -37,6 +43,7 @@ exports.download = asyncHandler(async (req, res) => {
     // Finalize the audit before ending the HTTP body so a following report request sees the new event.
     await pipeline(stream, auditBarrier, res);
   } catch (error) {
+    stream.destroy?.();
     await materialDownloads.fail(event._id).catch(() => {});
     throw error;
   }
@@ -48,7 +55,7 @@ exports.deleteHomeworkAttachment = asyncHandler(async (req, res) => success(res,
 exports.downloadHomeworkAttachment = asyncHandler(async (req, res) => {
   const asset = await files.accessibleHomeworkAttachment(req.user, requestDto.params(req).id);
   const stream = await files.download(asset);
-  res.set({ 'Content-Type': 'application/octet-stream', 'Content-Length': String(asset.sizeBytes), 'Cache-Control': 'private, no-store',
+  res.set({ 'Content-Type': asset.mimeType || 'application/octet-stream', 'Content-Length': String(asset.sizeBytes), 'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff', 'Content-Disposition': `attachment; filename="download"; filename*=UTF-8''${encodeURIComponent(asset.originalName).replace(/'/g, '%27')}` });
   await pipeline(stream, res);
 });

@@ -11,7 +11,7 @@ import { can } from '../../utils/permissions';
 import { ROLES } from '../../constants/roles';
 
 const TemplatesPage = () => {
-  const { user } = useSelector((s) => s.auth);
+  const user = useSelector((s) => s.auth.user);
   const canCreate = can(user, 'templates', 'create') && [ROLES.SUPER_ADMIN, ROLES.CLUSTER_ADMIN].includes(user?.role);
   const canApply = can(user, 'templates', 'execute');
   const [rows, setRows] = useState([]);
@@ -28,13 +28,15 @@ const TemplatesPage = () => {
   }, []);
 
   useEffect(() => {
-    (async () => {
-      if (canApply) {
-        const s = await getSchoolsApi();
-        if (s?.EC === 0) setSchools(s.data || []);
-      }
-      load();
-    })();
+    const tasks = [load()];
+    if (canApply) {
+      tasks.push(
+        getSchoolsApi().then(s => {
+          if (s?.EC === 0) setSchools(s.data || []);
+        }).catch(() => {})
+      );
+    }
+    void Promise.all(tasks);
   }, [canApply, load]);
 
   return (

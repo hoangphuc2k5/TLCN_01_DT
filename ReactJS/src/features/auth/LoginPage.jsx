@@ -8,8 +8,11 @@ import { loadGoogleIdentity } from '../../services/google-identity';
 const LoginPage = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { loading, error, challenge, loginConfig: config } = useSelector((s) => s.auth);
+  const loading = useSelector((s) => s.auth.loading);
+  const error = useSelector((s) => s.auth.error);
+  const challenge = useSelector((s) => s.auth.challenge);
   const phoneChallenge = useSelector((s) => s.auth.phoneChallenge);
+  const config = useSelector((s) => s.auth.loginConfig);
   const [localError, setLocalError] = useState('');
   const [googleReady, setGoogleReady] = useState(false);
   const [googleRenderError, setGoogleRenderError] = useState('');
@@ -37,19 +40,26 @@ const LoginPage = () => {
   );
 
   useEffect(() => {
-    const clientId = config.googleClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (config?.appName) {
+      document.title = `${config.appName} — Quản lý trường học đa trường`;
+    }
+  }, [config?.appName]);
+
+  const clientId = config.googleClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID;
+
+  useEffect(() => {
     if (!clientId) {
       setGoogleReady(false);
       return undefined;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
     setGoogleRenderError('');
 
     (async () => {
       try {
         const identity = await loadGoogleIdentity();
-        if (cancelled || !googleBtnRef.current) return;
+        if (controller.signal.aborted || !googleBtnRef.current) return;
 
         identity.initialize({
           client_id: clientId,
@@ -66,19 +76,17 @@ const LoginPage = () => {
           shape: 'rectangular',
           logo_alignment: 'left',
         });
-        if (!cancelled) setGoogleReady(true);
+        if (!controller.signal.aborted) setGoogleReady(true);
       } catch (err) {
-        if (!cancelled) {
+        if (!controller.signal.aborted) {
           setGoogleReady(false);
           setGoogleRenderError(err.message || 'Không tải được Google Sign-In');
         }
       }
     })();
 
-    return () => {
-      cancelled = true;
-    };
-  }, [config.googleClientId, onGoogleCredential]);
+    return () => controller.abort();
+  }, [clientId, onGoogleCredential]);
 
   const onFinish = async (values) => {
     setLocalError('');
@@ -89,7 +97,6 @@ const LoginPage = () => {
     }
   };
 
-  const clientId = config.googleClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID;
   const allowPassword = config.allowPasswordLogin !== false;
 
   return <LoginPanel config={config} localError={localError} error={error} challenge={challenge} loading={loading} phoneChallenge={phoneChallenge} phoneMode={phoneMode} setPhoneMode={setPhoneMode} setLocalError={setLocalError} dispatch={dispatch} navigate={navigate} onFinish={onFinish} googleBtnRef={googleBtnRef} clientId={clientId} allowPassword={allowPassword} googleReady={googleReady} googleRenderError={googleRenderError} />;

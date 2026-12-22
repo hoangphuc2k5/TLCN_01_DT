@@ -2,6 +2,7 @@ function createFileStorageService(_dependencies) {
   const fs = require('node:fs/promises');
   const path = require('node:path');
   const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } = require('@aws-sdk/client-s3');
+  const { NodeHttpHandler } = require('@smithy/node-http-handler');
   const config = require("../../../config/file-storage/file-storage.config");
   
   const localPath = key => {
@@ -35,9 +36,16 @@ function createFileStorageService(_dependencies) {
       remove: async asset => { await fs.rm(localPath(asset.key), { force: true }); },
     };
     if (driver !== 's3') throw new Error('Unknown storage driver');
-    s3 ||= createS3Storage(new S3Client({ region: process.env.AWS_REGION || 'us-east-1',
+    s3 ||= createS3Storage(new S3Client({
+      region: process.env.AWS_REGION || 'us-east-1',
       ...(process.env.FILE_S3_ENDPOINT ? { endpoint: process.env.FILE_S3_ENDPOINT } : {}),
-      forcePathStyle: process.env.FILE_S3_FORCE_PATH_STYLE === 'true' }));
+      forcePathStyle: process.env.FILE_S3_FORCE_PATH_STYLE === 'true',
+      maxAttempts: 3,
+      requestHandler: new NodeHttpHandler({
+        connectionTimeout: Number(process.env.FILE_S3_CONNECT_TIMEOUT_MS || 5000),
+        requestTimeout: Number(process.env.FILE_S3_REQUEST_TIMEOUT_MS || 30000),
+      }),
+    }));
     return s3;
   };
   return { adapter, createS3Storage, localPath };

@@ -10,6 +10,8 @@ function createRolePermissionCacheService(dependencies) {
   
   let cacheByCode = new Map();
   let loaded = false;
+  let reloadPromise = null;
+  let reloadAgain = false;
   
   
   const normalizeRoleDoc = (doc) => {
@@ -30,14 +32,29 @@ function createRolePermissionCacheService(dependencies) {
   };
   
   const reload = async () => {
-    const roles = await persistence.rolesFind({ status: STATUS.ACTIVE });
-    const next = new Map();
-    for (const r of roles) {
-      next.set(r.code, normalizeRoleDoc(r));
+    if (reloadPromise) {
+      // Mark a trailing pass so callers invoking reload() after a DB write never miss the write.
+      reloadAgain = true;
+      return reloadPromise;
     }
-    cacheByCode = next;
-    loaded = true;
-    return cacheByCode;
+    reloadPromise = (async () => {
+      do {
+        reloadAgain = false;
+        const roles = await persistence.rolesFind({ status: STATUS.ACTIVE });
+        const next = new Map();
+        for (const r of roles) {
+          next.set(r.code, normalizeRoleDoc(r));
+        }
+        // Swap atomically so concurrent permission checks never see an empty map during reloads.
+        cacheByCode = next;
+        loaded = true;
+      } while (reloadAgain);
+      return cacheByCode;
+    })().finally(() => {
+      reloadPromise = null;
+      reloadAgain = false;
+    });
+    return reloadPromise;
   };
   
   const ensureLoaded = async () => {

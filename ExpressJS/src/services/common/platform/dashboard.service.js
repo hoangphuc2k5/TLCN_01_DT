@@ -16,17 +16,19 @@ function createDashboardService(dependencies) {
   };
   
   const getDashboard = async (user) => {
-    const builder = dashboardFactory.create(user.role);
-    const dashboard = await builder.build(user);
     const personal = [ROLES.STUDENT, ROLES.PARENT].includes(user.role);
     const teacher = [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(user.role);
-    const permissions = new Map(await Promise.all([...new Set(Object.values(statResources))].map(async resource => {
+    const permissionsPromise = Promise.all([...new Set(Object.values(statResources))].map(async resource => {
       const allowed = personal
         ? await cache.canAccess(user.role, 'own_data', 'view')
         : await cache.canAccess(user.role, resource, 'view') ||
           (!teacher && ['grades', 'attendance', 'fees'].includes(resource) && await cache.canAccess(user.role, 'reports', 'view'));
       return [resource, allowed];
-    })));
+    })).then(entries => new Map(entries));
+
+    const builder = dashboardFactory.create(user.role);
+    const [permissions, dashboard] = await Promise.all([permissionsPromise, builder.build(user)]);
+
     // Own leave requests remain available to every authenticated requester.
     dashboard.stats = (dashboard.stats || []).filter(s => s.key === 'leaveRequests' || permissions.get(statResources[s.key]));
     for (const [key, resource] of Object.entries({ grades: 'grades', invoices: 'fees', schools: 'schools' })) {

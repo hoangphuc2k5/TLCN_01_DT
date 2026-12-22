@@ -1,6 +1,14 @@
 function createSchoolComparisonService(dependencies) {
   const persistence = dependencies.persistence;
-  const ApiError = require("../../utils/common/http/api-error.util"); const XLSX = require('xlsx');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const ApiError = require("../../utils/common/http/api-error.util");
+  let _XLSX = null;
+  let _PDFDocument = null;
+  let _fontBuffer = null;
+  const getXLSX = () => (_XLSX ||= require('xlsx'));
+  const getPDFDocument = () => (_PDFDocument ||= require('pdfkit'));
+  const getFontBuffer = () => (_fontBuffer ||= fs.readFileSync(path.resolve(__dirname, '../../config/resources/fonts/NotoSans.ttf')));
   const { schoolScope, objectId } = dependencies.services["data-scope"];
   
   const compare = async (actor, query = {}) => {
@@ -66,13 +74,13 @@ function createSchoolComparisonService(dependencies) {
     'Tiền đã thu là tổng hiện tại của hóa đơn được chọn, không phải dòng tiền trong kỳ.',
   ];
   const createPdf = (rows, query = {}) => new Promise((resolve, reject) => {
-    const PDFDocument = require('pdfkit');
+    const PDFDocument = getPDFDocument();
     const doc = new PDFDocument({ size: 'A4', margin: 40 });
     const chunks = [];
     doc.on('data', chunk => chunks.push(chunk));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
-    doc.font(require('node:path').join(require('node:path').resolve(__dirname, ".."), '../config/resources/fonts/NotoSans.ttf'));
+    doc.font(getFontBuffer());
     rows.forEach((row, index) => {
       if (index) doc.addPage();
       doc.fontSize(18).text('Báo cáo đối chiếu liên trường');
@@ -86,6 +94,7 @@ function createSchoolComparisonService(dependencies) {
     doc.end();
   });
   const exportExcel = async (actor, query = {}) => {
+    const XLSX = getXLSX();
     const rows = await compare(actor, query);
     const workbook = XLSX.utils.book_new();
     const sheet = XLSX.utils.aoa_to_sheet([columns.map(([label]) => label), ...rows.map(row => columns.map(([, value]) => value(row)))]);
