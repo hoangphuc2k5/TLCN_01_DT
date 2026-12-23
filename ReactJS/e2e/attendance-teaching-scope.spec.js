@@ -42,6 +42,8 @@ for (const width of [360, 768, 1280]) {
     await save.click();
     const saved = await response;
     expect(saved.status()).toBe(200);
+    const confirmation = page.locator('.ant-message-success');
+    await expect(confirmation).toBeVisible();
     const payload = saved.request().postDataJSON();
     expect(payload.date).toBe('2026-09-07');
     const denied = await page.evaluate(async data => {
@@ -49,6 +51,8 @@ for (const width of [360, 768, 1280]) {
       return response.status;
     }, payload);
     expect(denied).toBe(403);
+    // Audit the settled page after the save confirmation finishes animating.
+    await expect(confirmation).toBeHidden({ timeout: 10_000 });
     await page.addScriptTag({ content: axe.source });
     const violations = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] } })).violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) })));
     expect(violations).toEqual([]);
