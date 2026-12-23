@@ -5,6 +5,7 @@ import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-rou
 import { ConfigProvider } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import App from './App.jsx';
+import RouteErrorPage from './components/layout/RouteErrorPage.jsx';
 import store from './store/store.js';
 import { PrivateRoute } from './components/guards/AuthGuards.jsx';
 import { ANT_DESIGN_THEME, applyUiCssVariables } from './constants/ui-tokens.js';
@@ -57,7 +58,7 @@ const EquipmentMaintenancePage = lazy(() => import('./features/facilities/Equipm
 const MonitoringPage = lazy(() => import('./features/admin/MonitoringPage.jsx'));
 const SchoolComparisonPage = lazy(() => import('./features/admin/SchoolComparisonPage.jsx'));
 
-const router = createBrowserRouter([
+const routes = [
   { path: '/payments/vnpay-return', element: <VnpayReturnPage /> },
   {
     path: '/login',
@@ -131,6 +132,10 @@ const router = createBrowserRouter([
     ],
   },
   { path: '*', element: <Navigate to="/dashboard" replace /> },
+];
+
+const router = createBrowserRouter([
+  { errorElement: <RouteErrorPage />, children: routes },
 ]);
 
 ReactDOM.createRoot(document.getElementById('root')).render(
