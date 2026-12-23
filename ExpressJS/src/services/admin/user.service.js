@@ -77,6 +77,10 @@ function createUserService(dependencies) {
     const targetLevel = await roleCache.getRoleLevel(target.role);
     await assertCanManageLevel(actor, targetLevel);
   };
+
+  const managementSnapshot = ({ _id, schoolId, clusterId, role }) => ({
+    _id, schoolId: schoolId ?? null, clusterId: clusterId ?? null, role,
+  });
   
   const assertAssignableRole = async (actor, roleCode) => {
     const code = String(roleCode || '')
@@ -265,7 +269,8 @@ function createUserService(dependencies) {
       const transferred = await dependencies.services["student-transfer"].transfer(actor, existing, update, data);
         return toSafeObject(transferred);
     }
-    const user = await persistence.userUpdateById(id, update);
+    const user = await persistence.updateManagedUser(managementSnapshot(existing), update);
+    if (!user) throw new ApiError(409, 'Phạm vi quản lý người dùng vừa thay đổi; vui lòng tải lại');
     return toSafeObject(user);
   };
   
@@ -287,7 +292,9 @@ function createUserService(dependencies) {
       throw new ApiError(400, 'Không thể xóa chính mình');
     }
     await assertCanManageUser(actor, existing);
-    await persistence.deleteUserDeleteById(id);
+    if (!(await persistence.deleteManagedUser(managementSnapshot(existing)))) {
+      throw new ApiError(409, 'Phạm vi quản lý người dùng vừa thay đổi; vui lòng tải lại');
+    }
     return true;
   };
   

@@ -7,6 +7,26 @@ const id = () => new Types.ObjectId();
 const ids = rows => rows.map(row => String(row._id));
 const rejects = (operation, status) => assert.rejects(operation, error => error.statusCode === status);
 
+test('stale managed-user writes cannot overwrite or delete a transferred student', async () => {
+  const app = f.services['school-transfer'];
+  const destination = await f.user('receivingprincipal', 'SCHOOL_ADMIN', {
+    schoolId: f.foreignSchool._id, clusterId: f.otherCluster._id,
+  });
+  const request = await app.create(f.admin, {
+    studentId: f.student._id, toSchoolId: f.foreignSchool._id, toEducationLevel: 'HIGH',
+    requestedDate: '2026-11-01', reason: 'Family move',
+  });
+  const { _id, schoolId, clusterId, role } = f.student;
+  const checkedScope = { _id, schoolId, clusterId, role };
+  await app.decide(destination, request._id, { action: 'accept' });
+  assert.equal(await f.repositories.user.updateManagedUser(checkedScope, { name: 'Stale edit', schoolId }), null);
+  assert.equal(await f.repositories.user.deleteManagedUser(checkedScope), null);
+  await rejects(() => f.services.user.updateUser(f.admin, _id, { name: 'Stale edit' }), 403);
+  const student = await f.models.user.findById(f.student._id);
+  assert.equal(String(student.schoolId), String(f.foreignSchool._id));
+  assert.equal(student.name, f.student.name);
+});
+
 test('cluster CRUD validates identity, preserves immutable code and refuses deletion with members', async () => {
   const s = f.services.tenant;
   await rejects(() => s.createCluster({ name: 'Missing code' }), 400);

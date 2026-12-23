@@ -30,6 +30,13 @@ class TenantRepository {
     return this.shared.schoolRepo.find(arg1, arg2);
   }
 
+  countSchoolConfigurations(filter) {
+    return this.models.school.aggregate([
+      { $match: filter },
+      { $group: { _id: { educationLevels: '$educationLevels', schoolType: '$schoolType' }, count: { $sum: 1 } } },
+    ]);
+  }
+
   createSchoolFindById(arg1) {
     return this.shared.clusterRepo.findById(arg1);
   }
@@ -38,16 +45,28 @@ class TenantRepository {
     return this.shared.schoolRepo.create(arg1);
   }
 
-  schoolFindById(arg1) {
-    return this.shared.schoolRepo.findById(arg1);
+  schoolFindById(id, session = null) {
+    return this.shared.schoolRepo.findById(id).session(session);
   }
 
-  updatedUpdateById(arg1, arg2) {
-    return this.shared.schoolRepo.updateById(arg1, arg2);
+  schoolHasUnsupportedClasses(schoolId, grades, session) {
+    return this.models.class.exists({ schoolId, status: { $in: ['ACTIVE', null] }, gradeLevel: { $nin: grades } }).session(session);
   }
 
-  updateSchoolFindById(arg1) {
-    return this.shared.schoolRepo.findById(arg1, 'clusterId');
+  async schoolHasPendingPlacements(schoolId, levels, session) {
+    const transferIds = await this.models.user.distinct('pendingSchoolTransferId', {
+      schoolId, role: 'STUDENT', status: 'ACTIVE', pendingSchoolTransferId: { $ne: null },
+    }).session(session);
+    if (!transferIds.length) return false;
+    return this.models['school-transfer'].exists({
+      _id: { $in: transferIds }, toSchoolId: schoolId, toEducationLevel: { $in: levels },
+    }).session(session);
+  }
+
+  updatedUpdateById(id, data, session = null) {
+    return this.models.school.findByIdAndUpdate(id, data, {
+      returnDocument: 'after', runValidators: true, session,
+    }).populate('clusterId');
   }
 
   deleteSchoolDeleteById(arg1) {

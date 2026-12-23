@@ -11,7 +11,7 @@ class StudentTransferRepository {
   }
 
   studentFindOne(arg1, arg2) {
-    return this.models["user"].findOne(arg1).session(arg2);
+    return this.models["user"].findOne(arg1).select('+pendingSchoolTransferId').session(arg2);
   }
 
   targetFindOne(arg1, arg2) {

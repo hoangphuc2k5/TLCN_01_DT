@@ -35,16 +35,16 @@ class UserRepository {
     return this.shared.userRepo.findById(arg1);
   }
 
-  userUpdateById(arg1, arg2) {
-    return this.shared.userRepo.updateById(arg1, arg2);
+  updateManagedUser(filter, data) {
+    return this.models.user.findOneAndUpdate(filter, data, { returnDocument: 'after', runValidators: true });
   }
 
   existingFindById2(arg1) {
     return this.shared.userRepo.findById(arg1);
   }
 
-  deleteUserDeleteById(arg1) {
-    return this.shared.userRepo.deleteById(arg1);
+  deleteManagedUser(filter) {
+    return this.models.user.findOneAndDelete(filter);
   }
 
   countValidStudents(filter) {

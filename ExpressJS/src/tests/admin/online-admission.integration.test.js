@@ -11,12 +11,25 @@ test('public validation and tenant scope are enforced', async () => { assert.equ
 const accepted = label => Admission.create({ schoolId: school._id, trackingCode: `ADM-BOUNDARY-${label}`, applicantName: label, dateOfBirth: '2012-05-10', guardianName: 'Guardian', guardianPhone: '0900000000', requestedGrade: 7, status: 'ACCEPTED' });
 const enrollment = (label, classId) => ({ email: `${label}@admission.invalid`, classId });
 
-test('public admission lookup exposes only the school name for an exact school code', async () => {
+test('public admission lookup exposes the school name and education levels for an exact school code', async () => {
   const found = await req('GET', '/admissions/public/schools/ads');
   assert.equal(found.status, 200);
-  assert.deepEqual(found.data, { name: school.name });
+  assert.deepEqual(found.data, { name: school.name, educationLevels: ['PRIMARY', 'SECONDARY', 'HIGH'] });
   const missing = await req('GET', '/admissions/public/schools/UNKNOWN');
   assert.equal(missing.status, 404);
+});
+
+test('public applications must target an education level supported by the school', async () => {
+  const primary = await School.create({
+    name: 'Primary Admissions School', code: 'PRIMARY-ADS', subdomain: 'primary-ads',
+    educationLevels: ['PRIMARY'],
+  });
+  const body = {
+    schoolCode: primary.code, applicantName: 'Applicant', dateOfBirth: '2018-01-01',
+    guardianName: 'Guardian', guardianPhone: '0900000000',
+  };
+  assert.equal((await req('POST', '/admissions/public', null, { ...body, requestedGrade: 6 })).status, 409);
+  assert.equal((await req('POST', '/admissions/public', null, { ...body, requestedGrade: 5 })).status, 201);
 });
 
 test('public submissions still accept an explicit legacy school subdomain', async () => {

@@ -1,7 +1,13 @@
-import { Form, Input, InputNumber, Modal, Select, message } from 'antd';
+import { Alert, Form, Input, Modal, Select, message } from 'antd';
 import { createAcademicYearApi, createAssignmentApi, createClassApi, createSubjectApi } from '../../services/api.service';
+import { gradeOptions, schoolEducationLevels } from '../../utils/education-levels';
 
-const ClassAdminDialogs = ({ openClass, setOpenClass, classForm, years, load, openSubject, setOpenSubject, subjectForm, openAssign, setOpenAssign, assignForm, teachers, classes, subjects, openYear, setOpenYear, yearForm }) => (
+const ClassAdminDialogs = ({ openClass, setOpenClass, classForm, classSchools, years, load, openSubject, setOpenSubject, subjectForm, openAssign, setOpenAssign, assignForm, teachers, classes, subjects, openYear, setOpenYear, yearForm }) => {
+  const schoolId = Form.useWatch('schoolId', classForm);
+  const school = classSchools.find(item => item._id === schoolId);
+  const grades = gradeOptions(schoolEducationLevels(school));
+  const schoolYears = years.filter(year => String(year.schoolId?._id || year.schoolId) === schoolId);
+  return (
   <>
       <Modal open={openClass} title="Thêm lớp" onCancel={() => setOpenClass(false)} onOk={() => classForm.submit()}>
         <Form
@@ -17,14 +23,19 @@ const ClassAdminDialogs = ({ openClass, setOpenClass, classForm, years, load, op
             } else message.error(res?.EM);
           }}
         >
+          <Form.Item name="schoolId" label="Trường" rules={[{ required: true }]}>
+            <Select disabled={classSchools.length === 1} onChange={() => classForm.resetFields(['gradeLevel', 'academicYearId'])}
+              options={classSchools.map(item => ({ value: item._id, label: item.name }))} />
+          </Form.Item>
           <Form.Item name="name" label="Tên lớp" rules={[{ required: true }]}>
             <Input />
           </Form.Item>
           <Form.Item name="gradeLevel" label="Khối" rules={[{ required: true }]}>
-            <InputNumber style={{ width: '100%' }} min={1} max={12} />
+            <Select options={grades} disabled={!grades.length} placeholder="Chọn khối trường quản lý" />
           </Form.Item>
+          {school && !grades.length && <Alert type="warning" showIcon message="Trường chưa có cấp học phổ thông để tạo lớp" />}
           <Form.Item name="academicYearId" label="Năm học" rules={[{ required: true }]}>
-            <Select options={years.map((y) => ({ value: y._id, label: y.name }))} />
+            <Select disabled={!school} options={schoolYears.map((y) => ({ value: y._id, label: y.name }))} />
           </Form.Item>
           <Form.Item name="room" label="Phòng">
             <Input />
@@ -110,6 +121,7 @@ const ClassAdminDialogs = ({ openClass, setOpenClass, classForm, years, load, op
         </Form>
       </Modal>
   </>
-);
+  );
+};
 
 export default ClassAdminDialogs;

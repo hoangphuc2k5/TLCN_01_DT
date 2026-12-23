@@ -6,12 +6,12 @@ class AdmissionRepository {
     this.database = database;
   }
 
-  schoolFindById(arg1) {
-    return this.models["school"].findById(arg1).select('_id');
+  schoolFindById(arg1, session = null) {
+    return this.models["school"].findById(arg1).select('_id schoolType educationLevels').session(session);
   }
 
   schoolFindOne(arg1) {
-    return this.models["school"].findOne(arg1).select('_id name');
+    return this.models["school"].findOne(arg1).select('_id name schoolType educationLevels');
   }
 
   createPublicCreate(arg1) {

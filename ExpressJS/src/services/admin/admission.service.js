@@ -4,7 +4,14 @@ function createAdmissionService(dependencies) {
   const mongoose = require('mongoose');
   const ApiError = require("../../utils/common/http/api-error.util");
   const { ROLES } = require("../../config/constants/roles.config");
+  const { educationLevelForGrade, getSchoolEducationLevels } = require('../../utils/common/academics/education-level.util');
   const { objectId, schoolScope } = dependencies.services["data-scope"];
+
+  const checkSchoolGrade = (school, grade) => {
+    if (!getSchoolEducationLevels(school).includes(educationLevelForGrade(grade))) {
+      throw new ApiError(409, 'Trường không tuyển sinh khối đã chọn');
+    }
+  };
   
   const resolveSchool = async data => {
     if (data.schoolId) {
@@ -32,6 +39,7 @@ function createAdmissionService(dependencies) {
     const requestedGrade = Number(data.requestedGrade);
     if (Number.isNaN(dateOfBirth.getTime()) || dateOfBirth > new Date()) throw new ApiError(400, 'Ngày sinh không hợp lệ');
     if (!Number.isInteger(requestedGrade) || requestedGrade < 1 || requestedGrade > 12) throw new ApiError(400, 'Khối tuyển sinh không hợp lệ');
+    checkSchoolGrade(school, requestedGrade);
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
         return await persistence.createPublicCreate({ schoolId: school._id, trackingCode: trackingCode(), applicantName: String(data.applicantName).trim(), dateOfBirth, guardianName: String(data.guardianName).trim(), guardianPhone: String(data.guardianPhone).trim(), guardianEmail: String(data.guardianEmail || '').trim(), requestedGrade, previousSchool: String(data.previousSchool || '').trim(), note: String(data.note || '').trim() });
@@ -92,6 +100,7 @@ function createAdmissionService(dependencies) {
         if (!classroom) throw new ApiError(400, 'Lớp tiếp nhận không thuộc trường tuyển sinh');
         if (classroom.status !== 'ACTIVE') throw new ApiError(409, 'Lớp tiếp nhận không hoạt động');
         if (classroom.gradeLevel !== row.requestedGrade) throw new ApiError(409, 'Lớp tiếp nhận không đúng khối đăng ký');
+        checkSchoolGrade(await persistence.schoolFindById(row.schoolId, session), row.requestedGrade);
         if (!(await persistence.enrollmentYearExists(classroom.academicYearId, row.schoolId, session))) throw new ApiError(409, 'Năm học của lớp tiếp nhận không hoạt động');
         if (!Number.isInteger(classroom.maxStudents) || classroom.maxStudents < 1 ||
             await persistence.enrollmentStudentCount(classroom._id, row.schoolId, session) >= classroom.maxStudents) throw new ApiError(409, 'Lớp tiếp nhận đã đủ sĩ số');
@@ -121,7 +130,7 @@ function createAdmissionService(dependencies) {
   
   const getPublicSchool = async schoolCode => {
     const school = await resolveSchool({ schoolCode });
-    return { name: school.name };
+    return { name: school.name, educationLevels: getSchoolEducationLevels(school) };
   };
 
   return { createPublic, getPublic, getPublicSchool, list, review, enroll };

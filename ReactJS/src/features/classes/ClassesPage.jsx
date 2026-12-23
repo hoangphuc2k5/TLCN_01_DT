@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Button, Form, Space, Table, Tabs } from 'antd';
+import { Button, Form, Space, Table, Tabs, message } from 'antd';
 import {
   getAcademicYearsApi,
   getAssignmentsApi,
   getClassesApi,
+  getSchoolsApi,
   getSubjectsApi,
   getUserDirectoryApi,
 } from '../../services/api.service';
@@ -16,6 +17,8 @@ const ClassesPage = () => {
   const { user } = useSelector(s => s.auth);
   const canCreate = can(user, 'classes', 'create');
   const [classes, setClasses] = useState([]);
+  const [classSchools, setClassSchools] = useState([]);
+  const [loadingClassSchools, setLoadingClassSchools] = useState(false);
   const [subjects, setSubjects] = useState([]);
   const [years, setYears] = useState([]);
   const [assignments, setAssignments] = useState([]);
@@ -48,6 +51,25 @@ const ClassesPage = () => {
     load();
   }, []);
 
+  const startClass = async () => {
+    setLoadingClassSchools(true);
+    try {
+      const response = await getSchoolsApi();
+      if (response?.EC !== 0) return message.error(response?.EM || 'Không tải được thông tin cấp học của trường');
+      const schools = response.data || [];
+      setClassSchools(schools);
+      classForm.resetFields();
+      const preferredSchool = user?.schoolId?._id || user?.schoolId;
+      classForm.setFieldValue('schoolId', schools.length === 1 ? schools[0]._id
+        : schools.find(school => school._id === preferredSchool)?._id);
+      setOpenClass(true);
+    } catch (error) {
+      message.error(error.message);
+    } finally {
+      setLoadingClassSchools(false);
+    }
+  };
+
   return (
     <div>
       <Tabs
@@ -58,7 +80,7 @@ const ClassesPage = () => {
             children: (
               <>
                 <Space style={{ marginBottom: 16 }}>
-                  {canCreate && <Button type="primary" onClick={() => setOpenClass(true)}>
+                  {canCreate && <Button type="primary" onClick={startClass} loading={loadingClassSchools}>
                     Thêm lớp
                   </Button>}
                   {canCreate && <Button onClick={() => setOpenYear(true)}>Thêm năm học</Button>}
@@ -139,7 +161,7 @@ const ClassesPage = () => {
         ]}
       />
 
-      <ClassAdminDialogs openClass={openClass} setOpenClass={setOpenClass} classForm={classForm} years={years} load={load} openSubject={openSubject} setOpenSubject={setOpenSubject} subjectForm={subjectForm} openAssign={openAssign} setOpenAssign={setOpenAssign} assignForm={assignForm} teachers={teachers} classes={classes} subjects={subjects} openYear={openYear} setOpenYear={setOpenYear} yearForm={yearForm} />
+      <ClassAdminDialogs openClass={openClass} setOpenClass={setOpenClass} classForm={classForm} classSchools={classSchools} years={years} load={load} openSubject={openSubject} setOpenSubject={setOpenSubject} subjectForm={subjectForm} openAssign={openAssign} setOpenAssign={setOpenAssign} assignForm={assignForm} teachers={teachers} classes={classes} subjects={subjects} openYear={openYear} setOpenYear={setOpenYear} yearForm={yearForm} />
     </div>
   );
 };

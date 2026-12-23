@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { STATUS } = require("../../config/constants/status.config");
+const { EDUCATION_LEVELS, normalizeEducationLevels } = require('../../utils/common/academics/education-level.util');
 
 const schoolSchema = new mongoose.Schema(
   {
@@ -19,6 +20,11 @@ const schoolSchema = new mongoose.Schema(
       enum: ['PRESCHOOL', 'PRIMARY', 'SECONDARY', 'HIGH', 'MULTI'],
       default: 'MULTI',
     },
+    educationLevels: {
+      type: [{ type: String, enum: EDUCATION_LEVELS }],
+      default: undefined,
+      validate: levels => normalizeEducationLevels(levels) !== null,
+    },
     status: { type: String, enum: Object.values(STATUS), default: STATUS.ACTIVE },
     appliedTemplateIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'SharedTemplate' }],
   },
@@ -26,5 +32,6 @@ const schoolSchema = new mongoose.Schema(
 );
 
 schoolSchema.index({ clusterId: 1 });
+schoolSchema.index({ clusterId: 1, educationLevels: 1 });
 
 module.exports = mongoose.model('School', schoolSchema);

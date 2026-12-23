@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, Form, Input, InputNumber, Typography, message } from 'antd';
+import { Alert, Button, Card, Form, Input, Select, Typography, message } from 'antd';
 import { useSearchParams } from 'react-router-dom';
 import { createAdmissionApi, getAdmissionSchoolApi, getAdmissionStatusApi } from '../../services/api.service';
+import { gradeOptions, schoolEducationLevels } from '../../utils/education-levels';
 
 const statusLabels = {
   SUBMITTED: 'Đã nộp',
@@ -18,23 +19,32 @@ export default function AdmissionApplyPage() {
   const [form] = Form.useForm();
   const [searchParams] = useSearchParams();
   const schoolCode = searchParams.get('schoolCode')?.trim().toUpperCase() || '';
-  const lookup = schoolInfo?.code === schoolCode ? schoolInfo : null;
+  const enteredCode = Form.useWatch('schoolCode', form);
+  const lookupCode = schoolCode || enteredCode?.trim().toUpperCase();
+  const lookup = schoolInfo?.code === lookupCode ? schoolInfo : null;
+  const grades = gradeOptions(schoolEducationLevels(lookup?.school));
 
   useEffect(() => {
-    if (!schoolCode) return;
+    if (!lookupCode) return;
     let active = true;
-    getAdmissionSchoolApi(schoolCode).then(response => {
-      if (!active) return;
-      if (response?.EC === 0 && response.data?.name) {
-        setSchoolInfo({ code: schoolCode, name: response.data.name });
-      } else {
-        setSchoolInfo({ code: schoolCode, error: response?.EM || 'Không tìm thấy tên trường' });
+    const timer = setTimeout(async () => {
+      try {
+        const response = await getAdmissionSchoolApi(lookupCode);
+        if (!active) return;
+        if (response?.EC === 0 && response.data?.name) {
+          setSchoolInfo({ code: lookupCode, school: response.data });
+        } else {
+          setSchoolInfo({ code: lookupCode, error: response?.EM || 'Không tìm thấy trường' });
+        }
+      } catch {
+        if (active) setSchoolInfo({ code: lookupCode, error: 'Không tải được thông tin trường' });
       }
-    }).catch(() => {
-      if (active) setSchoolInfo({ code: schoolCode, error: 'Không tải được tên trường' });
-    });
-    return () => { active = false; };
-  }, [schoolCode]);
+    }, schoolCode ? 0 : 300);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [lookupCode, schoolCode]);
 
   async function submit(values) {
     const response = await createAdmissionApi(values);
@@ -60,11 +70,12 @@ export default function AdmissionApplyPage() {
       <Form form={form} layout="vertical" initialValues={{ schoolCode }} onFinish={submit}>
         <Form.Item name="schoolCode" label="Mã trường" rules={[{ required: true, whitespace: true }]}
           extra={schoolCode ? 'Mã được điền từ liên kết của trường.' : 'Nhập mã riêng do trường bạn muốn đăng ký cung cấp.'}>
-          <Input placeholder="Nhập mã do trường cung cấp" readOnly={Boolean(schoolCode)} />
+          <Input placeholder="Nhập mã do trường cung cấp" readOnly={Boolean(schoolCode)}
+            onChange={() => form.setFieldValue('requestedGrade', undefined)} />
         </Form.Item>
-        {schoolCode && (
+        {lookupCode && (
           <Form.Item label="Tên trường" htmlFor="admissions-school-name" extra={lookup?.error}>
-            <Input id="admissions-school-name" value={lookup?.name || ''} readOnly
+            <Input id="admissions-school-name" value={lookup?.school?.name || ''} readOnly
               placeholder={lookup?.error ? 'Chưa xác định được trường' : 'Đang tải tên trường…'} />
           </Form.Item>
         )}
@@ -73,8 +84,9 @@ export default function AdmissionApplyPage() {
         <Form.Item name="guardianName" label="Họ tên phụ huynh" rules={[{ required: true, whitespace: true }]}><Input placeholder="Nhập họ tên cha, mẹ hoặc người giám hộ" /></Form.Item>
         <Form.Item name="guardianPhone" label="Số điện thoại" rules={[{ required: true, whitespace: true }]}><Input type="tel" placeholder="Nhập số điện thoại để trường liên hệ" /></Form.Item>
         <Form.Item name="guardianEmail" label="Email"><Input type="email" placeholder="Ví dụ phuhuynh@example.com (không bắt buộc)" /></Form.Item>
-        <Form.Item name="requestedGrade" label="Khối đăng ký" rules={[{ required: true, type: 'integer', min: 1, max: 12 }]}>
-          <InputNumber min={1} max={12} placeholder="Ví dụ 6" style={{ width: '100%' }} />
+        <Form.Item name="requestedGrade" label="Khối đăng ký" rules={[{ required: true, message: 'Vui lòng chọn khối đăng ký' }]}
+          extra={lookup?.school && !grades.length ? 'Trường chưa có khối tuyển sinh phổ thông.' : undefined}>
+          <Select virtual={false} options={grades} disabled={!grades.length} placeholder="Chọn khối đăng ký" />
         </Form.Item>
         <Form.Item name="previousSchool" label="Trường cũ"><Input placeholder="Nhập tên trường trước đây, nếu có" /></Form.Item>
         <Form.Item name="note" label="Ghi chú"><Input.TextArea maxLength={2000} placeholder="Thông tin bổ sung muốn gửi cho trường, nếu có" /></Form.Item>

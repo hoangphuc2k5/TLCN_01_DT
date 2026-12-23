@@ -37,6 +37,7 @@ const userSchema = new mongoose.Schema(
     parentOf: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     code: { type: String, default: '' },
     classId: { type: mongoose.Schema.Types.ObjectId, ref: 'Class', default: null },
+    pendingSchoolTransferId: { type: mongoose.Schema.Types.ObjectId, ref: 'SchoolTransfer', select: false },
     admissionApplicationId: { type: mongoose.Schema.Types.ObjectId, ref: 'AdmissionApplication', default: undefined, select: false },
     academicRevision: { type: Number, default: 0, select: false },
     classHistory: [{
@@ -60,6 +61,7 @@ userSchema.index({ schoolId: 1, status: 1, role: 1 });
 userSchema.index({ schoolId: 1, role: 1, parentOf: 1 });
 userSchema.index({ schoolId: 1, classId: 1, role: 1, status: 1, name: 1 });
 userSchema.index({ schoolId: 1, code: 1, role: 1 });
+userSchema.index({ pendingSchoolTransferId: 1 }, { sparse: true });
 userSchema.index({ clusterId: 1 });
 userSchema.index({ googleId: 1 }, { name: 'googleId_partial', partialFilterExpression: { googleId: { $type: 'string' } } });
 userSchema.index({ ssoSubject: 1 }, { name: 'ssoSubject_partial', partialFilterExpression: { ssoSubject: { $gt: '' } } });
