@@ -2,15 +2,28 @@ function createAcademicService(dependencies) {
   const persistence = dependencies.persistence;
   const ApiError = require("../../utils/common/http/api-error.util");
   const { ROLES } = require("../../config/constants/roles.config");
+  const { educationLevelForGrade, getSchoolEducationLevels } = require('../../utils/common/academics/education-level.util');
   const User = "user";
   const { schoolScope, personalStudentIds, objectId } = dependencies.services["data-scope"];
   const { targetSchool, reference, scopedDocument, pick, teaching } = dependencies.services["write-scope"];
+  const transaction = dependencies.services['schedule-transaction'];
   
   const requireSchoolId = targetSchool;
   const classFields = ['name', 'gradeLevel', 'academicYearId', 'homeroomTeacherId', 'room', 'maxStudents', 'status'];
   const classReferences = async (data, schoolId) => {
     await reference("academic-year", data.academicYearId, schoolId);
     if (data.homeroomTeacherId) await reference(User, data.homeroomTeacherId, schoolId, { role: { $in: [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER] } });
+  };
+
+  const validateSchoolGrade = async (actor, schoolId, grade, session) => {
+    const school = await persistence.schoolForClass(schoolId, session);
+    if (actor.role === ROLES.CLUSTER_ADMIN && String(school.clusterId) !== String(actor.clusterId)) {
+      throw new ApiError(403, 'Trường ngoài phạm vi');
+    }
+    const level = educationLevelForGrade(grade);
+    if (!getSchoolEducationLevels(school).includes(level)) {
+      throw new ApiError(400, 'Khối lớp không thuộc cấp học của trường');
+    }
   };
   
   // Academic years
@@ -32,7 +45,12 @@ function createAcademicService(dependencies) {
   // Classes
   const listClasses = async (actor, query = {}) => {
     const filter = await schoolScope(actor);
+    if (query.schoolId) filter.$and = [{ schoolId: objectId(query.schoolId, 'schoolId') }];
     if (query.academicYearId) filter.academicYearId = query.academicYearId;
+    if (query.gradeLevel !== undefined) {
+      if (!educationLevelForGrade(query.gradeLevel)) throw new ApiError(400, 'Khối lớp không hợp lệ');
+      filter.gradeLevel = Number(query.gradeLevel);
+    }
     const personal = await personalStudentIds(actor);
     if (personal !== null) {
       const students = await persistence.studentsFind({ _id: { $in: personal } });
@@ -53,7 +71,10 @@ function createAcademicService(dependencies) {
       throw new ApiError(400, 'Thiếu name/academicYearId/gradeLevel');
     }
     await classReferences(data, schoolId);
-    return persistence.createClassCreate({ ...pick(data, classFields), schoolId });
+    return transaction(schoolId, async session => {
+      await validateSchoolGrade(actor, schoolId, data.gradeLevel, session);
+      return persistence.createClassCreate({ ...pick(data, classFields), schoolId }, session);
+    });
   };
   
   const updateClass = async (actor, id, data) => {
@@ -63,9 +84,22 @@ function createAcademicService(dependencies) {
       throw new ApiError(403, 'Ngoài phạm vi');
     }
     const payload = pick(data, classFields);
-    await classReferences({ ...cls.toObject(), ...payload }, cls.schoolId);
-    const updated = await persistence.updatedUpdateById(id, payload);
-    return updated;
+    if (payload.gradeLevel === undefined && payload.status !== 'ACTIVE') {
+      await classReferences({ ...cls.toObject(), ...payload }, cls.schoolId);
+      return persistence.updatedUpdateById(id, payload);
+    }
+    return transaction(cls.schoolId, async session => {
+      const current = await persistence.classForUpdate(id, cls.schoolId, session);
+      if (!current) throw new ApiError(404, 'Không tìm thấy lớp');
+      const changes = { ...current.toObject(), ...payload };
+      const gradeChanged = payload.gradeLevel !== undefined && payload.gradeLevel !== current.gradeLevel;
+      const reactivating = payload.status === 'ACTIVE' && current.status !== 'ACTIVE';
+      if (gradeChanged || reactivating) {
+        await validateSchoolGrade(actor, cls.schoolId, changes.gradeLevel, session);
+      }
+      await classReferences(changes, cls.schoolId);
+      return persistence.updatedUpdateById(id, payload, session);
+    });
   };
   
   const deleteClass = async (actor, id) => {

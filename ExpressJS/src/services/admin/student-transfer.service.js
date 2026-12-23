@@ -12,6 +12,7 @@ function createStudentTransferService(dependencies) {
       await persistence.transferUpdateOne({ _id: existing._id }, { $inc: { academicRevision: 1 } }, { session });
       const student = await persistence.studentFindOne({ _id: existing._id, role: 'STUDENT', schoolId: existing.schoolId, classId: existing.classId }, session);
       if (!student) throw new ApiError(409, 'Lớp của học sinh vừa thay đổi; tải lại trước khi chuyển');
+      if (student.pendingSchoolTransferId) throw new ApiError(409, 'Hãy phân lớp từ hồ sơ tiếp nhận học sinh');
       const target = await persistence.targetFindOne({ _id: update.classId, schoolId: student.schoolId, status: 'ACTIVE' }, session);
       if (!target) throw new ApiError(400, 'Lớp đích không hoạt động trong trường');
       const previous = student.classId ? await persistence.previousFindById(student.classId, session) : null;

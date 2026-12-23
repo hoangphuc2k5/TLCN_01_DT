@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Button, Form, Input, Modal, Select, Space, Table, message, Popconfirm } from 'antd';
+import { useEffect, useState } from 'react';
+import { Button, Form, Input, Modal, Select, Space, Table, Tag, message, Popconfirm } from 'antd';
 import { useSelector } from 'react-redux';
 import {
   createSchoolApi,
   deleteSchoolApi,
   getClustersApi,
+  getSchoolEducationLevelStatsApi,
   getSchoolsApi,
   updateSchoolApi,
 } from '../../services/api.service';
 import { ROLES } from '../../constants/roles';
+import { EDUCATION_LEVELS, educationLevelLabel, schoolEducationLevels } from '../../utils/education-levels';
 
 const SchoolsPage = () => {
   const user = useSelector((s) => s.auth.user);
@@ -16,25 +18,46 @@ const SchoolsPage = () => {
   const [clusters, setClusters] = useState([]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [query, setQuery] = useState('');
+  const [clusterId, setClusterId] = useState();
+  const [educationLevel, setEducationLevel] = useState();
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [revision, setRevision] = useState(0);
   const [form] = Form.useForm();
   const canManage = [ROLES.SUPER_ADMIN, ROLES.CLUSTER_ADMIN].includes(user?.role);
   const canEdit = [ROLES.SUPER_ADMIN, ROLES.CLUSTER_ADMIN, ROLES.SCHOOL_ADMIN].includes(user?.role);
   const canDelete = user?.role === ROLES.SUPER_ADMIN;
 
-  const load = useCallback(async () => {
-    const tasks = [getSchoolsApi()];
-    if (user?.role === ROLES.SUPER_ADMIN) tasks.push(getClustersApi());
-    const [res, c] = await Promise.all(tasks);
-    if (res?.EC === 0) setRows(res.data || []);
-    else message.error(res?.EM);
-    if (c?.EC === 0) setClusters(c.data || []);
-  }, [user?.role]);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    const params = { q: query, clusterId };
+    Promise.all([
+      getSchoolsApi({ ...params, educationLevel }),
+      getSchoolEducationLevelStatsApi(params),
+    ]).then(([res, summary]) => {
+      if (!active) return;
+      if (res?.EC === 0) setRows(res.data || []);
+      else message.error(res?.EM || 'Không tải được danh sách trường');
+      setStats(summary?.EC === 0 ? summary.data : null);
+      if (summary?.EC !== 0) message.error(summary?.EM || 'Không tải được số liệu cấp học');
+    }).catch(error => { if (active) message.error(error.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [query, clusterId, educationLevel, revision]);
+
+  const reload = () => setRevision(current => current + 1);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (user?.role !== ROLES.SUPER_ADMIN) return;
+    getClustersApi().then(result => {
+      if (result?.EC === 0) setClusters(result.data || []);
+    }).catch(error => message.error(error.message));
+  }, [user?.role]);
 
-  const onSubmit = async (values) => {
+  const onSubmit = async ({ educationLevels, ...values }) => {
+    if (educationLevels?.length) values.educationLevels = educationLevels;
     const res = editing
       ? await updateSchoolApi(editing._id, values)
       : await createSchoolApi(values);
@@ -42,14 +65,19 @@ const SchoolsPage = () => {
       message.success(res.EM);
       setOpen(false);
       form.resetFields();
-      load();
+      reload();
     } else message.error(res?.EM);
   };
 
   return (
     <div>
-      {canManage && (
-        <Space style={{ marginBottom: 16 }}>
+      <Space wrap style={{ marginBottom: 16 }}>
+        <Input.Search aria-label="Tìm trường" placeholder="Tìm theo tên hoặc mã trường" allowClear onSearch={value => setQuery(value.trim())} />
+        <Select aria-label="Lọc theo cấp học" placeholder="Tất cả cấp học" allowClear style={{ minWidth: 150 }}
+          value={educationLevel} onChange={setEducationLevel} options={EDUCATION_LEVELS} />
+        {user?.role === ROLES.SUPER_ADMIN && <Select aria-label="Lọc theo cụm trường" placeholder="Tất cả cụm" allowClear style={{ minWidth: 160 }}
+          value={clusterId} onChange={setClusterId} options={clusters.map(cluster => ({ value: cluster._id, label: cluster.name }))} />}
+        {canManage && (
           <Button
             type="primary"
             onClick={() => {
@@ -63,14 +91,24 @@ const SchoolsPage = () => {
           >
             Thêm trường
           </Button>
-        </Space>
-      )}
+        )}
+      </Space>
+      {stats && <Space wrap aria-live="polite" style={{ display: 'flex', marginBottom: 16 }}>
+        <Tag>Tổng số trường {stats.total}</Tag>
+        {EDUCATION_LEVELS.map(({ value, label }) => <Tag key={value}>{label} {stats.counts[value]}</Tag>)}
+      </Space>}
       <Table
         rowKey="_id"
+        loading={loading}
         dataSource={rows}
+        scroll={{ x: 820 }}
         columns={[
           { title: 'Mã', dataIndex: 'code' },
           { title: 'Tên', dataIndex: 'name' },
+          { title: 'Cấp học', render: (_, school) => {
+            const levels = schoolEducationLevels(school);
+            return levels.length ? <Space wrap size={4}>{levels.map(level => <Tag key={level}>{educationLevelLabel(level)}</Tag>)}</Space> : '—';
+          } },
           { title: 'Subdomain', dataIndex: 'subdomain' },
           {
             title: 'Cụm',
@@ -96,6 +134,7 @@ const SchoolsPage = () => {
                       clusterId: r.clusterId?._id || r.clusterId,
                       code: r.code,
                       subdomain: r.subdomain,
+                      educationLevels: schoolEducationLevels(r),
                     });
                     setOpen(true);
                   }}
@@ -109,7 +148,7 @@ const SchoolsPage = () => {
                       const res = await deleteSchoolApi(r._id);
                       if (res?.EC === 0) {
                         message.success(res.EM);
-                        load();
+                        reload();
                       } else message.error(res?.EM);
                     }}
                   >
@@ -142,6 +181,15 @@ const SchoolsPage = () => {
           )}
           <Form.Item name="name" label="Tên trường" rules={[{ required: true }]}>
             <Input />
+          </Form.Item>
+          <Form.Item name="educationLevels" label="Cấp học"
+            rules={[
+              { required: !editing || schoolEducationLevels(editing).length > 0, message: 'Chọn ít nhất một cấp học' },
+              { validator: (_, levels = []) => levels.length === 2 && levels.includes('PRIMARY') && levels.includes('HIGH')
+                ? Promise.reject(new Error('Chọn thêm THCS để cấu hình đủ các cấp học liền kề'))
+                : Promise.resolve() },
+            ]}>
+            <Select mode="multiple" options={EDUCATION_LEVELS} placeholder="Chọn các cấp học trường quản lý" />
           </Form.Item>
           <Form.Item name="address" label="Địa chỉ">
             <Input />
