@@ -33,10 +33,9 @@ test('layout resets route scroll and works at laptop and phone widths', async ({
     await expect.poll(() => content.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
 
     await openMenuGroup(page, 'HỌC VỤ');
-    await page.getByRole('link', { name: 'Điểm danh' }).click();
-    await expect(page).toHaveURL(/\/attendance$/);
+    await page.getByRole('link', { name: 'Môn học', exact: true }).click();
+    await expect(page).toHaveURL(/\/courses$/);
     await expect.poll(() => content.evaluate(element => element.scrollTop)).toBe(0);
-    await expect(page.getByRole('button', { name: 'Lưu điểm danh', exact: true })).toBeDisabled();
 
     await page.setViewportSize({ width: 390, height: 844 });
     const menuButton = page.getByRole('button', { name: 'Mở menu điều hướng' });

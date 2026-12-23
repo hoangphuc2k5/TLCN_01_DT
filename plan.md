@@ -509,3 +509,11 @@ npm run test:e2e
 - [Vòng đời thi online](docs/features/phase4-exam-lifecycle.md)
 - [Gán kết quả bài tập và bài kiểm tra vào sổ điểm](docs/quality/assessment-grade-targets.md)
 - [Đồng bộ điểm bài tập](docs/features/homework-grade-sync.md)
+
+## 12. Tích hợp điểm danh và sổ điểm vào môn học
+
+- Mỗi môn gắn với trường, lớp, môn và năm học theo phân công. Trang chi tiết có mục Học vụ gồm Điểm danh và Sổ điểm, tiếp theo là các chương chứa học liệu, bài tập nộp file, bài tập câu hỏi và bài kiểm tra.
+- Giáo viên điểm danh theo tiết dạy được duyệt, xem danh sách học sinh trong lớp, lịch sử chuyên cần và nhập/xuất Excel của môn đang mở. Sổ điểm sử dụng bảng nhập trực tiếp theo học kỳ, hỗ trợ điểm đồng bộ từ bài làm và nhập/xuất Excel theo môn.
+- Học sinh và phụ huynh mở môn học để xem chuyên cần và kết quả học tập trong phạm vi tài khoản. Các thao tác của giáo viên tuân thủ quyền hiện hành và phân công giảng dạy.
+- Menu học vụ của giáo viên, học sinh và phụ huynh dùng Môn học làm điểm truy cập chung. Nội dung dùng chung và báo cáo tổng hợp vẫn truy cập được từ danh sách môn. Quản trị nhà trường tiếp tục có các chức năng nghiệp vụ theo quyền.
+- Danh sách học sinh nằm trong bảng điểm danh, sổ điểm và danh sách nộp bài. Sổ liên lạc là chức năng độc lập bên ngoài môn học.

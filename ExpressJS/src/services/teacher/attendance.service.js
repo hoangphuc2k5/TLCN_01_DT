@@ -42,7 +42,7 @@ function createAttendanceService(dependencies) {
     });
   };
   
-  const recordAttendance = async (actor, data, { inferSubject = false } = {}) => {
+  const recordAttendance = async (actor, data, { inferSubject = false, strictSubject = false } = {}) => {
     const { classId, date, records } = data;
     let { subjectId } = data;
     if (!classId || !date || !records?.length) {
@@ -104,7 +104,8 @@ function createAttendanceService(dependencies) {
   
     let doc;
     if (existing) {
-      if (isTeacher(actor) && (!same(existing.teacherId, actor._id) || (existing.subjectId && !same(existing.subjectId, subjectId)))) {
+      const differentSubject = existing.subjectId && !same(existing.subjectId, subjectId);
+      if ((isTeacher(actor) && (!same(existing.teacherId, actor._id) || differentSubject)) || (strictSubject && differentSubject)) {
         throw new ApiError(409, 'Tiết này đã có điểm danh khác; cần người quản lý kiểm tra');
       }
       doc = await persistence.recordAttendanceUpdateById(existing._id, {

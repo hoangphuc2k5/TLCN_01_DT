@@ -8,6 +8,72 @@ async function login(page, account) {
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
+test('attendance and gradebook stay scoped to the selected course for teachers and families', async ({ browser, baseURL }) => {
+  test.setTimeout(90000);
+  const teacherContext = await browser.newContext({ baseURL, timezoneId: 'Asia/Ho_Chi_Minh' });
+  const parentContext = await browser.newContext({ baseURL });
+  const teacher = await teacherContext.newPage();
+  const parent = await parentContext.newPage();
+  try {
+    await teacher.clock.setFixedTime(new Date('2026-09-07T01:00:00Z'));
+    await login(teacher, 'teacher0');
+    await teacher.goto('/courses');
+    const loaded = teacher.waitForResponse(r => /\/v1\/api\/courses\/[a-f0-9]+$/.test(r.url()));
+    await teacher.getByRole('button', { name: /QA Math.*QA Class 0/ }).click();
+    const course = (await (await loaded).json()).data;
+    const attendanceRead = teacher.waitForResponse(r => r.url().includes('/v1/api/attendance?'));
+    await teacher.getByRole('button', { name: 'Điểm danh', exact: true }).click();
+    let dialog = teacher.getByRole('dialog');
+    const historyQuery = new URL((await attendanceRead).url()).searchParams;
+    expect(historyQuery.get('classId')).toBe(course.classId);
+    expect(historyQuery.get('subjectId')).toBe(course.subjectId);
+    await dialog.getByRole('button', { name: 'Tiết 1: QA Math (QA Class 0)', exact: true }).click();
+    await expect(dialog.getByText('Danh sách điểm danh (2 học sinh)', { exact: true })).toBeVisible();
+    await expect(dialog.getByLabel('Lớp', { exact: true })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Tất cả có mặt' }).click();
+    const marked = teacher.waitForResponse(r => r.url().endsWith('/v1/api/attendance') && r.request().method() === 'POST');
+    await dialog.getByRole('button', { name: 'Lưu điểm danh' }).click();
+    const attendance = await marked;
+    expect(attendance.status()).toBe(200);
+    expect(attendance.request().postDataJSON()).toMatchObject({ classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId });
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+
+    await teacher.getByRole('button', { name: 'Sổ điểm', exact: true }).click();
+    dialog = teacher.getByRole('dialog');
+    await expect(dialog.getByRole('region', { name: 'Bảng nhập điểm học sinh' })).toBeVisible();
+    await expect(dialog.getByLabel('Lớp', { exact: true })).toHaveCount(0);
+    const input = dialog.getByLabel('Miệng 1 — student 0', { exact: true });
+    const initial = await input.inputValue();
+    const next = initial === '8' ? '9' : '8';
+    await input.fill(next);
+    const saved = teacher.waitForResponse(r => r.url().endsWith('/v1/api/grades') && r.request().method() === 'POST');
+    await dialog.getByRole('button', { name: 'Lưu 1 học sinh' }).click();
+    const grade = await saved;
+    expect(grade.status()).toBe(200);
+    expect(grade.request().postDataJSON()).toMatchObject({ classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId, semester: 1 });
+    await expect(dialog.getByText('Đã lưu', { exact: true })).toBeVisible();
+
+    await login(parent, 'parent0');
+    await parent.goto('/courses');
+    await parent.getByRole('button', { name: /QA Math.*QA Class 0/ }).click();
+    await parent.getByRole('button', { name: 'Sổ điểm', exact: true }).click();
+    const parentGrades = parent.getByRole('dialog');
+    await expect(parentGrades.getByRole('row').filter({ hasText: 'student 0' })).toContainText(next);
+    await expect(parentGrades.getByRole('row').filter({ hasText: 'peer 0' })).toHaveCount(0);
+    await expect(parentGrades.getByRole('button', { name: 'Nhập điểm trực tiếp' })).toHaveCount(0);
+    await parentGrades.getByRole('button', { name: 'Close', exact: true }).click();
+    await parent.getByRole('button', { name: 'Điểm danh', exact: true }).click();
+    const parentAttendance = parent.getByRole('dialog');
+    await parentAttendance.getByRole('row').filter({ hasText: '07/09/2026' }).getByRole('button', { name: 'Mở rộng dòng' }).click();
+    await expect(parentAttendance.getByRole('row', { name: 'student 0 Có mặt —', exact: true })).toBeVisible();
+    await expect(parentAttendance.getByRole('row').filter({ hasText: 'peer 0' })).toHaveCount(0);
+    await expect(parentAttendance.getByRole('button', { name: 'Lưu điểm danh' })).toHaveCount(0);
+  } finally {
+    await teacherContext.close();
+    await parentContext.close();
+  }
+});
+
 test('teacher creates a question-based assignment in a course and student completes it', async ({ browser, baseURL }) => {
   test.setTimeout(120000);
   const teacherContext = await browser.newContext({ baseURL });

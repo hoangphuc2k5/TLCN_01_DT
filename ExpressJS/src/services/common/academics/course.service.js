@@ -1,6 +1,7 @@
 const ApiError = require('../../../utils/common/http/api-error.util');
 const { ROLES } = require('../../../config/constants/roles.config');
 const learningResources = ['materials', 'assignments', 'exams'];
+const courseResources = [...learningResources, 'attendance', 'grades'];
 const teacherRoles = [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER];
 const personalRoles = [ROLES.STUDENT, ROLES.PARENT];
 const sameId = (left, right) => Boolean(left && right) && String(left._id || left) === String(right._id || right);
@@ -18,10 +19,10 @@ class CourseService {
   async permissions(actor) {
     const personal = personalRoles.includes(actor.role);
     const own = personal && await this.cache.canAccess(actor.role, 'own_data', 'view');
-    const read = await Promise.all(learningResources.map(resource => own || this.cache.canAccess(actor.role, resource, 'view')));
+    const read = await Promise.all(courseResources.map(resource => own || this.cache.canAccess(actor.role, resource, 'view')));
     if (!read.some(Boolean)) throw new ApiError(403, 'Không có quyền xem môn học');
     const write = await Promise.all(learningResources.map(resource => this.cache.canAccess(actor.role, resource, 'update')));
-    return { materials: read[0], assignments: read[1], exams: read[2], manage: !personal && write.some(Boolean) };
+    return { materials: read[0], assignments: read[1], exams: read[2], attendance: read[3], grades: read[4], manage: !personal && write.some(Boolean) };
   }
 
   async assignmentFilter(actor) {

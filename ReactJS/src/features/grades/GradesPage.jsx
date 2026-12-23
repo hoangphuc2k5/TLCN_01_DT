@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Tabs, Tag, message } from 'antd';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
@@ -13,7 +13,7 @@ import { can, canExport } from '../../utils/permissions';
 import GradebookPanel from './GradebookPanel';
 import GradeSummaryPanel from './GradeSummaryPanel';
 
-const GradesPage = () => {
+const GradesPage = ({ course, onEditStateChange } = {}) => {
   const user = useSelector((s) => s.auth.user);
   const canEnter = can(user, 'grades', 'create') && can(user, 'grades', 'update');
   const [rows, setRows] = useState([]);
@@ -26,17 +26,18 @@ const GradesPage = () => {
   const [summaryClassId, setSummaryClassId] = useState(null);
   const [summarySemester, setSummarySemester] = useState(1);
 
-  const load = async () => {
-    const res = await getGradesApi();
+  const load = useCallback(async () => {
+    const res = await getGradesApi(course ? { schoolId: course.schoolId, classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : undefined);
     if (res?.EC === 0) setRows(res.data || []);
-  };
+    else message.error(res?.EM || 'Không tải được sổ điểm');
+  }, [course]);
 
   useEffect(() => {
     (async () => {
       const [c, s, y] = await Promise.all([
-        getClassesApi(),
-        getSubjectsApi(),
-        getAcademicYearsApi(),
+        !course || canEnter ? getClassesApi() : null,
+        !course || canEnter ? getSubjectsApi() : null,
+        !course || canEnter ? getAcademicYearsApi() : null,
         load(),
       ]);
       if (c?.EC === 0) {
@@ -45,8 +46,8 @@ const GradesPage = () => {
       }
       if (s?.EC === 0) setSubjects(s.data || []);
       if (y?.EC === 0) setYears(y.data || []);
-    })();
-  }, []);
+    })().catch(() => message.error('Không tải được sổ điểm'));
+  }, [course, canEnter, load]);
 
   const displayRows = useMemo(() => rows.filter((r) => {
     if (filterClass && (r.classId?._id || r.classId) !== filterClass) return false;
@@ -171,6 +172,9 @@ const GradesPage = () => {
     message.success('Đã xuất bảng điểm tổng kết lớp thành công');
   };
 
+  const gradebook = <GradebookPanel course={course} onEditStateChange={onEditStateChange} canEnter={canEnter} canExportGrades={canExport(user, 'grades')} onImportDone={load} onExport={() => downloadExport('grades', course ? { schoolId: course.schoolId, classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : undefined)} years={years} classes={classes} subjects={subjects} displayRows={displayRows} getClassificationTag={getClassificationTag} filterClass={filterClass} setFilterClass={setFilterClass} filterSubject={filterSubject} setFilterSubject={setFilterSubject} filterSemester={filterSemester} setFilterSemester={setFilterSemester} />;
+  if (course) return gradebook;
+
   return (
     <div>
       <Tabs
@@ -180,7 +184,7 @@ const GradesPage = () => {
             key: 'details',
             label: 'Sổ điểm chi tiết các môn',
             children: (
-              <GradebookPanel canEnter={canEnter} canExportGrades={canExport(user, 'grades')} onImportDone={load} onExport={() => downloadExport('grades')} years={years} classes={classes} subjects={subjects} displayRows={displayRows} getClassificationTag={getClassificationTag} filterClass={filterClass} setFilterClass={setFilterClass} filterSubject={filterSubject} setFilterSubject={setFilterSubject} filterSemester={filterSemester} setFilterSemester={setFilterSemester} />
+              gradebook
             ),
           },
           {

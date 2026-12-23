@@ -72,7 +72,7 @@ for (const [index, width] of [360, 768, 1280].entries()) {
     await choose(page, dialog, 'Ghi kết quả vào sổ điểm', `Miệng ${index + 1}`);
     await choose(page, dialog, 'Học kỳ nhận kết quả', 'Học kỳ 2');
     await dialog.getByLabel('Điểm tối đa', { exact: true }).fill('20');
-    await dialog.getByLabel('Hạn nộp', { exact: true }).fill(new Date(Date.now() + 86400000).toISOString().slice(0, 16));
+    await dialog.getByLabel('Thời gian kết thúc / Hạn nộp', { exact: true }).fill(new Date(Date.now() + 86400000).toISOString().slice(0, 16));
     const bounds = await dialog.boundingBox();
     expect(bounds.x).toBeGreaterThanOrEqual(0); expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
     await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });

@@ -6,10 +6,10 @@ import { GRADE_COLUMNS, createGridRow, scoreNumber } from './grade-grid';
 import GradeScoreDetails from './GradeScoreDetails';
 
 const numberFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
-const GradebookPanel = ({ canEnter, canExportGrades, onImportDone, onExport, years, classes, subjects, displayRows, getClassificationTag, filterClass, setFilterClass, filterSubject, setFilterSubject, filterSemester, setFilterSemester }) => {
+const GradebookPanel = ({ course, onEditStateChange, canEnter, canExportGrades, onImportDone, onExport, years, classes, subjects, displayRows, getClassificationTag, filterClass, setFilterClass, filterSubject, setFilterSubject, filterSemester, setFilterSemester }) => {
   const [showAll, setShowAll] = useState(false);
   const [form] = Form.useForm();
-  if (canEnter && !showAll) return <GradeEntryPanel form={form} years={years} classes={classes} subjects={subjects} load={onImportDone} onShowAll={() => setShowAll(true)} canExportGrades={canExportGrades} onExport={onExport} getClassificationTag={getClassificationTag} />;
+  if (canEnter && !showAll) return <GradeEntryPanel course={course} onEditStateChange={onEditStateChange} form={form} years={years} classes={classes} subjects={subjects} load={onImportDone} onShowAll={() => setShowAll(true)} canExportGrades={canExportGrades} onExport={onExport} getClassificationTag={getClassificationTag} />;
   return (
   <>
 
@@ -20,7 +20,7 @@ const GradebookPanel = ({ canEnter, canExportGrades, onImportDone, onExport, yea
                         Nhập điểm trực tiếp
                       </Button>
                     )}
-                    {canEnter && <ImportExcelButton type="grades" onDone={onImportDone} />}
+                    {canEnter && <ImportExcelButton type="grades" onDone={onImportDone} course={course} />}
                     {canExportGrades && (
                       <Button
                         onClick={async () => {
@@ -38,6 +38,7 @@ const GradebookPanel = ({ canEnter, canExportGrades, onImportDone, onExport, yea
                 )}
 
                 <Space wrap style={{ marginBottom: 16 }}>
+                  {!course && <>
                   <Select
                     allowClear
                     aria-label="Lọc theo lớp" placeholder="Lọc theo Lớp"
@@ -54,6 +55,7 @@ const GradebookPanel = ({ canEnter, canExportGrades, onImportDone, onExport, yea
                     onChange={setFilterSubject}
                     options={subjects.map((s) => ({ value: s._id, label: s.name }))}
                   />
+                  </>}
                   <Select
                     allowClear
                     aria-label="Lọc theo học kỳ" placeholder="Lọc theo Học kỳ"

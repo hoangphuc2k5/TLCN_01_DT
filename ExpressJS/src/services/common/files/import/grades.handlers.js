@@ -2,7 +2,7 @@ class ImportGradeHandlers {
   constructor(dependencies) {
     const context = dependencies.context;
     const { persistence, gradeService, GRADE_TYPES, parseWorkbook, pick, requireSchoolActor, findClassByName, findStudentByCode, findYearByName } = context;
-    const importGrades = async (actor, buffer) => {
+    const importGrades = async (actor, buffer, course) => {
       requireSchoolActor(actor);
       const rows = parseWorkbook(buffer);
       const groups = new Map();
@@ -36,7 +36,8 @@ class ImportGradeHandlers {
 
           const student = await findStudentByCode(actor.schoolId, studentCode, studentCache);
           if (!student) throw new Error(`Không tìm thấy HS mã ${studentCode}`);
-          const cls = await findClassByName(actor.schoolId, className, classCache);
+          if (course && className !== course.className) throw new Error('Dòng điểm không thuộc lớp đang mở');
+          const cls = course ? { _id: course.classId } : await findClassByName(actor.schoolId, className, classCache);
           if (!cls) throw new Error(`Không tìm thấy lớp ${className}`);
           let subject = subjectCache.get(subjectCode);
           if (subject === undefined) {
@@ -47,8 +48,12 @@ class ImportGradeHandlers {
             subjectCache.set(subjectCode, subject);
           }
           if (!subject) throw new Error(`Không tìm thấy môn ${subjectCode}`);
-          const year = await findYearByName(actor.schoolId, yearName, yearCache);
+          if (course && yearName && yearName !== course.academicYearName) throw new Error('Dòng điểm không thuộc năm học đang mở');
+          const year = course ? { _id: course.academicYearId } : await findYearByName(actor.schoolId, yearName, yearCache);
           if (!year) throw new Error('Không tìm thấy năm học');
+          if (course && String(subject._id) !== String(course.subjectId)) {
+            throw new Error('Dòng điểm không thuộc môn học đang mở');
+          }
 
           const key = `${student._id}|${cls._id}|${subject._id}|${year._id}|${semester}`;
           if (!groups.has(key)) {

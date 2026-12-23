@@ -119,6 +119,10 @@ const dashboardMenuByRole = (role, user) => {
   for (const item of legacyItems) {
     if (!entries.has(item.key)) entries.set(item.key, item.label?.props?.children || item.key);
   }
+  const unifiedCourseRoles = [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER, ROLES.STUDENT, ROLES.PARENT];
+  if (unifiedCourseRoles.includes(role) && canVisit(user, '/courses')) {
+    for (const path of ['/classes', '/attendance', '/grades', '/exams', '/materials', '/assignments']) entries.delete(path);
+  }
   if (role === ROLES.SUPER_ADMIN) {
     const platformPaths = new Set([
       ...sourceGroups.flatMap(([, items]) => items.map(([, path]) => path)),
@@ -381,7 +385,8 @@ const AppLayout = () => {
     .filter((item) => item.key !== '/dashboard')
     .sort((a, b) => b.key.length - a.key.length)
     .find((item) => location.pathname === item.key || location.pathname.startsWith(`${item.key}/`));
-  const selected = selectedItem?.key || '/dashboard';
+  const coursePath = ['/classes', '/attendance', '/grades', '/exams', '/materials', '/assignments'].some(path => location.pathname === path || location.pathname.startsWith(`${path}/`));
+  const selected = selectedItem?.key || (coursePath && selectableItems.some(item => item.key === '/courses') ? '/courses' : '/dashboard');
   const selectedGroup = items.find((item) => item.children?.some((child) => child.key === selected));
   const defaultOpenGroup = selectedGroup?.key || items.find((item) => item.children)?.key;
   const [openMenuGroups, setOpenMenuGroups] = useState(() => (defaultOpenGroup ? [defaultOpenGroup] : []));

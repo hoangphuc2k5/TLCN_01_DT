@@ -91,6 +91,26 @@ test('groups attendance rows for one class, day and period', async () => {
   assert.deepEqual(calls.attendance[0][1].records.map(record => record.status), ['PRESENT', 'LATE']);
 });
 
+test('course imports reject rows from other courses and use the selected subject and year', async () => {
+  const { service, calls } = createService();
+  const course = { classId: 'course-class', className: '8A', subjectId: 'subject-1', academicYearId: 'course-year', academicYearName: '2025-2026' };
+  const grade = { studentCode: 'ST001', className: '8A', subjectCode: 'MATH', academicYear: '2025-2026', type: 'ORAL', score: 8 };
+  const grades = await service.importGrades(actor, makeWorkbook([grade, { ...grade, className: '8B' }, { ...grade, academicYear: '2024-2025' }]), course);
+  assert.equal(grades.success, 1);
+  assert.equal(grades.failed, 2);
+  assert.equal(calls.grades[0][1].classId, course.classId);
+  assert.equal(calls.grades[0][1].academicYearId, course.academicYearId);
+
+  const attendance = { className: '8A', studentCode: 'ST001', date: '2025-09-01', period: 1, status: 'PRESENT' };
+  const result = await service.importAttendance(actor, makeWorkbook([attendance, { ...attendance, className: '8B' }]), course);
+  assert.equal(result.success, 1);
+  assert.equal(result.failed, 1);
+  assert.equal(calls.attendance[0][1].subjectId, course.subjectId);
+  assert.equal(calls.attendance[0][1].academicYearId, course.academicYearId);
+  assert.equal(calls.attendance[0][2].inferSubject, false);
+  assert.equal(calls.attendance[0][2].strictSubject, true);
+});
+
 test('imports a parsed exam and applies class and subject metadata', async () => {
   const { service, calls } = createService();
   const result = await service.importExam(actor, makeWorkbook([{

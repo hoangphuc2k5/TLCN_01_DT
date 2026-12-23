@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { Alert, Button, Card, Dropdown, Empty, Form, Input, InputNumber, Modal, Progress, Select, Skeleton, Space, Tag, Typography, message } from 'antd';
-import { ArrowLeftOutlined, BookOutlined, FileTextOutlined, FormOutlined, PlusOutlined, ExperimentOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Collapse, Dropdown, Empty, Form, Input, InputNumber, Modal, Progress, Select, Skeleton, Space, Tag, Typography, message } from 'antd';
+import { ArrowLeftOutlined, BookOutlined, FileTextOutlined, FormOutlined, PlusOutlined, ExperimentOutlined, CheckSquareOutlined, EditOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { getCoursesApi, getCourseApi, createCourseSectionApi, updateCourseSectionApi, placeCourseItemApi, getHomeworksApi, getAttemptsApi } from '../../services/api/learning.api';
 import MaterialsPage from '../library/MaterialsPage';
 import AssignmentsPage from '../assignments/AssignmentsPage';
 import ExamsPage from '../exams/ExamsPage';
-import { can } from '../../utils/permissions';
+import AttendancePage from '../attendance/AttendancePage';
+import GradesPage from '../grades/GradesPage';
+import { can, canVisit } from '../../utils/permissions';
 import './courses.css';
 
 const itemType = item => item.type === 'MATERIAL' ? 'materials' : item.type === 'ASSIGNMENT' ? 'assignments' : item.activityType === 'HOMEWORK' ? 'practice' : 'exams';
@@ -39,6 +41,8 @@ const CourseDetail = ({ id }) => {
   const [error, setError] = useState('');
   const [selected, setSelected] = useState(null);
   const [creation, setCreation] = useState(null);
+  const [academicTool, setAcademicTool] = useState(null);
+  const [gradeEditState, setGradeEditState] = useState({ dirty: false, saving: false });
   const [sectionForm] = Form.useForm();
   const [editing, setEditing] = useState(undefined);
   const [saving, setSaving] = useState(false);
@@ -110,6 +114,12 @@ const CourseDetail = ({ id }) => {
   };
   const creationRequest = creation?.token || null;
   const cancelCreation = () => setCreation(null);
+  const closeAcademicTool = () => {
+    if (gradeEditState.saving) return;
+    if (gradeEditState.dirty) {
+      Modal.confirm({ title: 'Rời sổ điểm?', content: 'Các điểm chưa lưu sẽ bị mất.', okText: 'Rời sổ điểm', cancelText: 'Tiếp tục nhập', onOk: () => setAcademicTool(null) });
+    } else setAcademicTool(null);
+  };
   if (busy) return <Skeleton active paragraph={{ rows: 6 }} />;
   if (error || !course) return <Alert type="error" showIcon message={error || 'Không tìm thấy môn học'} action={<Button onClick={load}>Thử lại</Button>} />;
   const { permissions } = course;
@@ -128,12 +138,20 @@ const CourseDetail = ({ id }) => {
       </Space>
     </Card>
     {student && results.length > 0 && <Card size="small"><Typography.Text strong>Tiến độ bài tập và kiểm tra · {results.filter(row => row.completed).length}/{results.length} đã nộp</Typography.Text><Progress percent={Math.round(results.filter(row => row.completed).length / results.length * 100)} /></Card>}
+    {(permissions.attendance || permissions.grades) && <Card title="Học vụ" size="small">
+      {permissions.attendance && <div className="course-activity"><div className="course-activity-icon"><CheckSquareOutlined /></div><Button type="link" className="course-activity-title" onClick={() => setAcademicTool('attendance')}>Điểm danh</Button></div>}
+      {permissions.grades && <div className="course-activity"><div className="course-activity-icon"><EditOutlined /></div><Button type="link" className="course-activity-title" onClick={() => setAcademicTool('grades')}>Sổ điểm</Button></div>}
+    </Card>}
     <div className="course-sections">
       {permissions.manage && <div><Button type="primary" icon={<PlusOutlined />} onClick={() => openSection(null)}>Thêm chương</Button></div>}
       {course.sections.map(section => <Card key={section._id || 'general'} title={<Space wrap>{section.title}{section.semester && <Tag>Học kỳ {section.semester}</Tag>}</Space>} extra={<Space wrap>{permissions.manage && section._id && <Button type="link" onClick={() => openSection(section)}>Chỉnh sửa</Button>}{addOptions.length > 0 && <Dropdown trigger={['click']} menu={{ items: addOptions, onClick: ({ key }) => addActivity(section, key) }}><Button icon={<PlusOutlined />}>Thêm hoạt động</Button></Dropdown>}</Space>}>
         {section.items.length ? section.items.map(item => <CourseActivity key={item.type + ':' + item.resourceId} item={item} sections={course.sections} manage={permissions.manage} onMove={move} onOpen={openActivity} result={results.find(row => row.type === item.type && String(row.resourceId) === String(item.resourceId))} />) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có hoạt động" />}
       </Card>)}
     </div>
+    <Modal className="course-item-modal" open={!!academicTool} title={`${academicTool === 'attendance' ? 'Điểm danh' : 'Sổ điểm'} · ${course.subjectName} · ${course.className}`} onCancel={closeAcademicTool} closable={!gradeEditState.saving} keyboard={!gradeEditState.saving} maskClosable={false} footer={null} width={1200} destroyOnHidden>
+      {academicTool === 'attendance' && <AttendancePage course={course} />}
+      {academicTool === 'grades' && <GradesPage course={course} onEditStateChange={setGradeEditState} />}
+    </Modal>
     <Modal className="course-item-modal" open={!!selected} title={selected?.title} onCancel={() => setSelected(null)} footer={null} width={1120} destroyOnHidden>
       {selectedType === 'materials' && <MaterialsPage key={selected.resourceId} course={course} selectedId={selected.resourceId} activityOnly onChanged={load} />}
       {selectedType === 'assignments' && <AssignmentsPage key={selected.resourceId} course={course} selectedId={selected.resourceId} activityOnly onChanged={load} />}
@@ -154,6 +172,14 @@ const CourseDetail = ({ id }) => {
 
 const CourseList = () => {
   const navigate = useNavigate();
+  const user = useSelector(state => state.auth.user);
+  const sharedTools = [
+    { path: '/attendance', label: 'Chuyên cần tổng hợp' },
+    { path: '/grades', label: 'Sổ điểm tổng hợp' },
+    { path: '/materials', label: 'Học liệu dùng chung' },
+    { path: '/assignments', label: 'Bài tập tổng hợp' },
+    { path: '/exams', label: 'Đề thi tổng hợp' },
+  ].filter(tool => canVisit(user, tool.path));
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -187,6 +213,7 @@ const CourseList = () => {
         </div>
       </button>)}
     </div>}
+    {!!sharedTools.length && <Collapse items={[{ key: 'shared', label: 'Tổng hợp học vụ và nội dung dùng chung', children: <Space wrap size="middle">{sharedTools.map(tool => <Link key={tool.path} to={tool.path}>{tool.label}</Link>)}</Space> }]} />}
   </div>;
 };
 
