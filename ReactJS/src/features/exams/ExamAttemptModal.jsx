@@ -51,7 +51,7 @@ const ExamCountdown = ({ deadlineAt, onExpire }) => {
   );
 };
 
-const ExamAttemptModal = ({ taking, setTaking, setAttemptId, setDeadlineAt, deadlineAt, submit, submitting, onExpire, answers, setAnswers }) => {
+const ExamAttemptModal = ({ taking, setTaking, setAttemptId, setDeadlineAt, deadlineAt, submit, submitting, onExpire, answers, setAnswers, preview = false }) => {
   const sections = useMemo(() => {
     if (!taking) return [];
     const questions = taking.questions || [];
@@ -89,10 +89,11 @@ const ExamAttemptModal = ({ taking, setTaking, setAttemptId, setDeadlineAt, dead
       }}
       onOk={submit}
       confirmLoading={submitting}
-      okText="Nộp bài"
+      okText={preview ? 'Đóng xem trước' : 'Nộp bài'}
+      zIndex={preview ? 1100 : undefined}
       width={760}
     >
-      {taking && <ExamCountdown deadlineAt={deadlineAt} onExpire={onExpire} />}
+      {taking && !preview && <ExamCountdown deadlineAt={deadlineAt} onExpire={onExpire} />}
       {sections.map(section => (
         <section key={section.key} aria-label={section.title || 'Câu hỏi'} className="exam-attempt-section">
           {section.title && <Typography.Title level={5}>{section.title}</Typography.Title>}

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Radio, Select, Space, Table, Tag, message } from 'antd';
+import { Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Radio, Select, Space, Table, Tag, Typography, message } from 'antd';
 import useTeachingScope from '../../hooks/useTeachingScope';
 import GradeTargetField, { gradeTargetLabel } from '../../components/GradeTargetField';
-import { createHomeworkApi, submitHomeworkApi, uploadHomeworkAttachmentApi, getHomeworkSubmissionsApi, gradeHomeworkApi, downloadHomeworkAttachmentApi, syncHomeworkGradeApi, createRetakeRequestApi } from '../../services/api/learning.api';
+import { createHomeworkApi, updateHomeworkApi, submitHomeworkApi, uploadHomeworkAttachmentApi, getHomeworkSubmissionsApi, gradeHomeworkApi, downloadHomeworkAttachmentApi, syncHomeworkGradeApi, createRetakeRequestApi } from '../../services/api/learning.api';
 
-const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects, years, teachers, isTeacher, canSyncGrades, loadHomeworks, submitTarget, setSubmitTarget, submitFile, setSubmitFile, submitForm, submissionMode, gradeTarget, setGradeTarget, submissions, setSubmissions, gradeForm, retakeOpen, setRetakeOpen, retakeForm, loadRetakes, formatDate, modeLabels, requestTypeLabels }) => {
+const AssignmentDialogs = ({ editing, course, roster, onCreated, onCancelCreate, open, createTitle, setOpen, form, classes, subjects, years, teachers, isTeacher, canSyncGrades, loadHomeworks, submitTarget, setSubmitTarget, submitFile, setSubmitFile, submitForm, submissionMode, gradeTarget, setGradeTarget, submissions, setSubmissions, gradeForm, retakeOpen, setRetakeOpen, retakeForm, loadRetakes, formatDate, modeLabels, requestTypeLabels }) => {
   const teaching = useTeachingScope({ form, classes, subjects, years, enabled: open });
+  const [preview, setPreview] = useState(null);
   const [syncSemester, setSyncSemester] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const configuredTarget = gradeTarget?.gradeTarget;
@@ -36,14 +37,14 @@ const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects
   };
   return (
   <>
-    <Modal open={open} title={createTitle} onCancel={() => setOpen(false)} onOk={() => form.submit()} width={640}>
-      <Form form={form} layout="vertical" onFinish={async values => { const result = await createHomeworkApi({ ...values, dueAt: new Date(values.dueAt).toISOString(), availableFrom: values.availableFrom ? new Date(values.availableFrom).toISOString() : undefined }); if (result?.EC === 0) { message.success(result.EM); setOpen(false); loadHomeworks(); } else message.error(result?.EM); }}>
+    <Modal open={open} title={editing ? 'Chỉnh sửa bài tập' : createTitle} onCancel={() => { setOpen(false); onCancelCreate?.(); }} onOk={() => form.submit()} width={640}>
+      <Form form={form} name="homework-editor" layout="vertical" onFinish={async values => { const payload = { ...values, ...(course ? { schoolId: course.schoolId, classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : {}), dueAt: new Date(values.dueAt).toISOString(), availableFrom: new Date(values.availableFrom).toISOString(), lateUntil: values.lateUntil ? new Date(values.lateUntil).toISOString() : null }; const result = editing ? await updateHomeworkApi(editing._id, payload) : await createHomeworkApi(payload); if (result?.EC === 0) { message.success(result.EM); setOpen(false); if (!editing) await onCreated?.(result.data?._id); loadHomeworks(); } else message.error(result?.EM); }}>
         <Form.Item name="title" label="Tiêu đề" rules={[{ required: true }]}><Input maxLength={200} /></Form.Item>
         <Form.Item name="instructions" label="Đề bài / hướng dẫn"><Input.TextArea rows={5} maxLength={10000} /></Form.Item>
         {teaching.notice && <Alert type="warning" showIcon message={teaching.notice} />}
-        <Form.Item name="classId" label="Lớp" rules={[{ required: true }, { validator: teaching.validator('classId') }]}><Select allowClear showSearch optionFilterProp="label" loading={teaching.loading} disabled={teaching.blocked} onChange={teaching.changeClass} options={teaching.classes.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
-        <Form.Item name="subjectId" label="Môn" rules={[{ required: true }, { validator: teaching.validator('subjectId') }]}><Select allowClear showSearch optionFilterProp="label" loading={teaching.loading} disabled={teaching.blocked} options={teaching.subjects.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
-        <Form.Item name="academicYearId" label="Năm học" rules={[{ required: true }, { validator: teaching.validator('academicYearId') }]}><Select allowClear loading={teaching.loading} disabled={teaching.blocked} onChange={teaching.changeYear} options={teaching.years.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
+        <Form.Item name="classId" label="Lớp" rules={[{ required: true }, { validator: teaching.validator('classId') }]}><Select allowClear showSearch optionFilterProp="label" loading={teaching.loading} disabled={!!course || teaching.blocked} onChange={teaching.changeClass} options={teaching.classes.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
+        <Form.Item name="subjectId" label="Môn" rules={[{ required: true }, { validator: teaching.validator('subjectId') }]}><Select allowClear showSearch optionFilterProp="label" loading={teaching.loading} disabled={!!course || teaching.blocked} options={teaching.subjects.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
+        <Form.Item name="academicYearId" label="Năm học" rules={[{ required: true }, { validator: teaching.validator('academicYearId') }]}><Select allowClear loading={teaching.loading} disabled={!!course || teaching.blocked} onChange={teaching.changeYear} options={teaching.years.map(item => ({ value: item._id, label: item.name }))} /></Form.Item>
         <GradeTargetField />
         {!isTeacher && (
           <Form.Item name="teacherId" label="Giáo viên phụ trách" rules={[{ required: true, message: 'Vui lòng chọn giáo viên' }]}>
@@ -53,15 +54,19 @@ const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects
             />
           </Form.Item>
         )}
-        <Form.Item name="dueAt" label="Hạn nộp" rules={[{ required: true }]}><Input type="datetime-local" /></Form.Item>
+        <Form.Item name="availableFrom" label="Thời gian bắt đầu" rules={[{ required: true }]}><Input type="datetime-local" /></Form.Item>
+        <Form.Item name="dueAt" label="Thời gian kết thúc / Hạn nộp" rules={[{ required: true }]}><Input type="datetime-local" /></Form.Item>
         <Form.Item name="maxScore" label="Điểm tối đa" initialValue={10} rules={[{ required: true }]}><InputNumber min={0.1} max={100} /></Form.Item>
         <Form.Item name="allowLate" label="Cho phép nộp trễ" valuePropName="checked"><input type="checkbox" /></Form.Item>
         <Form.Item name="lateUntil" label="Hạn cuối nộp trễ"><Input type="datetime-local" /></Form.Item>
+        <Button onClick={() => setPreview(form.getFieldsValue())}>Xem trước đề</Button>
       </Form>
     </Modal>
 
+    <Modal open={!!preview} title={'Xem trước · ' + (preview?.title || '')} onCancel={() => setPreview(null)} onOk={() => setPreview(null)} zIndex={1100}><Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>{preview?.instructions || 'Chưa có hướng dẫn'}</Typography.Paragraph><Typography.Paragraph>Bắt đầu: {formatDate(preview?.availableFrom)} · Hạn: {formatDate(preview?.dueAt)}</Typography.Paragraph><Typography.Paragraph>Điểm tối đa: {preview?.maxScore}</Typography.Paragraph><Input.TextArea rows={5} placeholder="Nội dung bài làm" /><Typography.Paragraph>Nộp file hoặc nội dung trực tuyến</Typography.Paragraph></Modal>
     <Modal open={!!submitTarget} title={`Nộp bài: ${submitTarget?.title || ''}`} onCancel={() => { setSubmitTarget(null); setSubmitFile(null); }} onOk={() => submitForm.submit()}>
-      <Form form={submitForm} layout="vertical" initialValues={{ submissionMode: 'WEB' }} onFinish={async values => {
+      <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>{submitTarget?.instructions}</Typography.Paragraph>
+      <Form form={submitForm} name="homework-submission" layout="vertical" initialValues={{ submissionMode: 'WEB' }} onFinish={async values => {
         if (values.submissionMode === 'FILE' && !submitFile) return message.error('Hãy chọn file bài làm');
         const result = await submitHomeworkApi(submitTarget._id, values);
         if (result?.EC !== 0) return message.error(result?.EM);
@@ -112,10 +117,12 @@ const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects
           Đồng bộ tất cả bài đã chấm
         </Button><span>Điểm được quy đổi về thang 10.{configuredTarget ? ` Tự ghi vào ${columnLabel} khi chấm xong.` : ''}</span></>}
       </Space>
-      <Table size="small" rowKey="_id" dataSource={submissions} columns={[
+      <Space wrap style={{ marginBottom: 12 }}><Tag>Tổng số học sinh: {roster?.length || 0}</Tag><Tag color="green">Đã nộp: {submissions.length}</Tag><Tag>Chưa nộp: {(roster || []).filter(row => !submissions.some(item => String(item.studentId?._id) === String(row.student._id))).length}</Tag></Space>
+      <Table size="small" rowKey="_id" scroll={{ x: 'max-content' }} dataSource={[...submissions, ...(roster || []).filter(row => !submissions.some(item => String(item.studentId?._id) === String(row.student._id))).map(row => ({ _id: String(row.student._id), studentId: row.student, status: row.submission?.status || 'NOT_STARTED' }))]} columns={[
         { title: 'Học sinh', render: (_, row) => row.studentId?.name || '' },
         { title: 'Hình thức', dataIndex: 'submissionMode', render: value => modeLabels[value] || value },
-        { title: 'Nội dung', dataIndex: 'answerText', ellipsis: true },
+        { title: 'Trạng thái', render: (_, row) => ({ NOT_STARTED: 'Chưa nộp', UPLOADING: 'Đang tải file', SUBMITTED: 'Đã nộp', GRADED: 'Đã chấm' }[row.status] || row.status) },
+        { title: 'Nội dung', dataIndex: 'answerText', render: value => <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', maxWidth: 240 }}>{value || '—'}</Typography.Paragraph> },
         { title: 'File', render: (_, row) => <Space direction="vertical">{(row.attachmentIds || []).map(file => <Button type="link" size="small" key={file._id} onClick={() => downloadHomeworkAttachmentApi(file._id, file.originalName)}>{file.originalName}</Button>)}</Space> },
         { title: 'Thời gian nộp', dataIndex: 'submittedAt', render: formatDate },
         { title: 'Trễ', dataIndex: 'late', render: value => value ? 'Có' : 'Không' },
@@ -128,7 +135,7 @@ const AssignmentDialogs = ({ open, createTitle, setOpen, form, classes, subjects
               {row.status === 'SUBMITTED' ? (
                 <Button size="small" onClick={() => { gradeForm.resetFields(); gradeForm.setFieldsValue({ submissionId: row._id }); }}>Chấm bài</Button>
               ) : (
-                <Tag color="green">Đã chấm</Tag>
+                row.status === 'GRADED' ? <Tag color="green">Đã chấm</Tag> : null
               )}
               {canSyncGrades && row.status === 'GRADED' && row.score != null && (
                 <Popconfirm

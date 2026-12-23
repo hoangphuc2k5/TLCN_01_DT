@@ -48,6 +48,8 @@ const examSchema = new mongoose.Schema(
   {
     schoolId: { type: mongoose.Schema.Types.ObjectId, ref: 'School', required: true },
     title: { type: String, required: true },
+    activityType: { type: String, enum: ['EXAM', 'HOMEWORK'], default: 'EXAM' },
+    scheduleRequired: { type: Boolean, default: false },
     template: { type: String, enum: ['CUSTOM', 'THPT_2025'], default: 'CUSTOM' },
     sections: { type: [sectionSchema], default: [] },
     subjectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Subject', default: null },

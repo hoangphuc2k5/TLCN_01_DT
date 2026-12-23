@@ -5,6 +5,7 @@ const homework = require("../../../controllers/common/academics/homework.control
 
 const register1 = router => {
   router.get('/homeworks', authorizeRead('assignments', { personal: true }), homework.list);
+  router.get('/homeworks/:id/roster', authorizePermissionAction('update', PERMISSIONS.MANAGE_ASSIGNMENTS), homework.roster);
   router.get('/homeworks/:id', authorizeRead('assignments', { personal: true }), homework.get);
   router.get('/homeworks/:id/submissions', authorizeRead('assignments', { personal: true }), homework.submissions);
   router.post('/homeworks', authorizePermissionAction('create', PERMISSIONS.MANAGE_ASSIGNMENTS), audit('CREATE', 'Homework'), homework.create);

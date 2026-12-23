@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Form, Space, Typography, message } from 'antd';
+import { Button, Form, Modal, Select, Space, Table, Tag, Typography, message } from 'antd';
+import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import {
   getAttemptsApi,
@@ -17,7 +18,7 @@ import { ROLES } from '../../constants/roles';
 import { can } from '../../utils/permissions';
 import ImportExcelButton from '../../components/ImportExcelButton';
 import PageShell from '../../components/layout/PageShell';
-import { createExamApi, syncExamGradeApi } from '../../services/api/learning.api';
+import { createExamApi, getExamRosterApi, syncExamGradeApi } from '../../services/api/learning.api';
 import ExamAttemptModal from './ExamAttemptModal';
 import ExamAttemptsTable from './ExamAttemptsTable';
 import ExamListTable from './ExamListTable';
@@ -29,7 +30,7 @@ import './exams.css';
 const ExamBuilderModal = lazy(() => import('./ExamBuilderModal'));
 const scoreTenFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 
-const ExamsPage = () => {
+const ExamsPage = ({ course, activityType = 'EXAM', selectedId, onChanged, createRequest, onCreated, onCancelCreate }) => {
   const user = useSelector((s) => s.auth.user);
   const canManage = can(user, 'exams', 'create');
   const canPublish = can(user, 'exams', 'update');
@@ -44,6 +45,10 @@ const ExamsPage = () => {
   const [examOptionsLoading, setExamOptionsLoading] = useState(true);
   const [examOptionsError, setExamOptionsError] = useState('');
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [roster, setRoster] = useState(null);
+  const [rosterFilter, setRosterFilter] = useState('ALL');
+  const label = activityType === 'HOMEWORK' ? 'Bài tập' : 'Đề thi';
   const [taking, setTaking] = useState(null);
   const [attemptId, setAttemptId] = useState(null);
   const [deadlineAt, setDeadlineAt] = useState(null);
@@ -60,7 +65,8 @@ const ExamsPage = () => {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [examResponse, attemptResponse] = await Promise.all([getExamsApi(), getAttemptsApi()]);
+      const params = { activityType, ...(course ? { classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : {}) };
+      const [examResponse, attemptResponse] = await Promise.all([getExamsApi(params), getAttemptsApi(params)]);
       if (examResponse?.EC === 0) setExams(examResponse.data || []);
       else message.error(examResponse?.EM || 'Không tải được danh sách đề thi');
       if (attemptResponse?.EC === 0) setAttempts(attemptResponse.data || []);
@@ -70,7 +76,7 @@ const ExamsPage = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activityType, course]);
 
   useEffect(() => {
     let cancelled = false;
@@ -95,10 +101,33 @@ const ExamsPage = () => {
     return () => { cancelled = true; };
   }, [canManage, load]);
 
-  const openExamBuilder = () => {
+  const openExamBuilder = useCallback(() => {
     form.resetFields();
-    form.setFieldsValue({ durationMinutes: 45 });
+    setEditing(null);
+    form.setFieldsValue({ durationMinutes: 45, maxAttempts: 1, startAt: dayjs().format('YYYY-MM-DDTHH:mm'), endAt: dayjs().add(1, 'day').format('YYYY-MM-DDTHH:mm'), showResults: !course, ...(course ? { classId: course.classId, subjectId: course.subjectId } : {}) });
     draft.resetDraft();
+    setOpen(true);
+  }, [form, draft, course]);
+
+  const seenCreation = useRef(null);
+  useEffect(() => {
+    if (createRequest && createRequest !== seenCreation.current) {
+      seenCreation.current = createRequest;
+      openExamBuilder();
+    }
+  }, [createRequest, openExamBuilder]);
+
+  const editExam = async exam => {
+    const response = await getExamApi(exam._id);
+    if (response?.EC !== 0) return message.error(response?.EM || 'Không tải được đề');
+    const detail = response.data;
+    setEditing(detail);
+    form.resetFields();
+    form.setFieldsValue({ ...detail, classId: detail.classId?._id || detail.classId, subjectId: detail.subjectId?._id || detail.subjectId, startAt: detail.startAt ? dayjs(detail.startAt).format('YYYY-MM-DDTHH:mm') : dayjs().format('YYYY-MM-DDTHH:mm'), endAt: detail.endAt ? dayjs(detail.endAt).format('YYYY-MM-DDTHH:mm') : dayjs().add(1, 'day').format('YYYY-MM-DDTHH:mm') });
+    draft.resetDraft();
+    draft.setSections(detail.sections || []);
+    draft.setTemplate(detail.template || 'CUSTOM');
+    draft.setQuestions((detail.questions || []).map(question => ({ ...question, _tempId: question._id })));
     setOpen(true);
   };
 
@@ -107,17 +136,24 @@ const ExamsPage = () => {
     setSavingExam(true);
     try {
       const questions = draft.questions.map(({ _tempId, ...question }) => question);
-      const response = await createExamApi({
+      const payload = {
         title: values.title,
         template: draft.template,
         sections: draft.sections,
-        classId: values.classId || null,
-        subjectId: values.subjectId || null,
+        classId: course?.classId || values.classId || null,
+        subjectId: course?.subjectId || values.subjectId || null,
+        ...(course ? { schoolId: course.schoolId } : {}),
         gradeTarget: values.gradeTarget || null,
         status: 'DRAFT',
         questions,
         durationMinutes: values.durationMinutes || 45,
-      });
+        maxAttempts: values.maxAttempts || 1,
+        shuffleQuestions: !!values.shuffleQuestions,
+        showResults: !!values.showResults,
+        startAt: new Date(values.startAt).toISOString(),
+        endAt: new Date(values.endAt).toISOString(),
+      };
+      const response = editing ? await updateExamApi(editing._id, payload) : await createExamApi({ ...payload, activityType });
       if (response?.EC !== 0) {
         message.error(response?.EM || 'Tạo đề thi thất bại');
         return;
@@ -127,6 +163,8 @@ const ExamsPage = () => {
       form.resetFields();
       draft.resetDraft();
       await load();
+      if (!editing && onCreated) await onCreated(response.data?._id);
+      else onChanged?.();
     } catch {
       message.error('Tạo đề thi thất bại');
     } finally {
@@ -140,11 +178,26 @@ const ExamsPage = () => {
       if (response?.EC === 0) {
         message.success('Đã mở đề');
         await load();
+        onChanged?.();
       } else message.error(response?.EM || 'Không mở được đề thi');
     } catch {
       message.error('Không mở được đề thi');
     }
-  }, [load]);
+  }, [load, onChanged]);
+
+  const openRoster = async exam => {
+    const response = await getExamRosterApi(exam._id);
+    if (response?.EC !== 0) return message.error(response?.EM || 'Không tải được danh sách học sinh');
+    setRosterFilter('ALL');
+    setRoster({ exam, students: response.data || [] });
+  };
+  const updateState = async (exam, data) => {
+    const response = await updateExamApi(exam._id, data);
+    if (response?.EC !== 0) return message.error(response?.EM || 'Không thể cập nhật');
+    message.success(response.EM);
+    await load();
+    onChanged?.();
+  };
 
   const startExam = useCallback(async (examId) => {
     const start = await startAttemptApi(examId);
@@ -187,6 +240,7 @@ const ExamsPage = () => {
       setAttemptId(null);
       setDeadlineAt(null);
       load();
+      onChanged?.();
     } else message.error(res?.EM);
     setSubmitting(false);
   };
@@ -197,8 +251,7 @@ const ExamsPage = () => {
   useEffect(() => {
     if (!taking || !attemptId || !Object.keys(answers).length) return undefined;
     const timer = window.setTimeout(async () => {
-      const payload = buildAttemptAnswers(taking.questions || [], answers)
-        .filter((answer) => answer.answerKey || answer.answerKeys.length || answer.answerFlags.some(value => typeof value === 'boolean') || answer.answerText);
+      const payload = buildAttemptAnswers(taking.questions || [], answers);
       if (!payload.length) return;
       const result = await saveAttemptDraftApi(attemptId, payload);
       if (result?.EC !== 0 && result?.EM) message.warning(result.EM);
@@ -228,18 +281,19 @@ const ExamsPage = () => {
       setGradingAttempt(null);
       setGradingExam(null);
       load();
+      if (roster) await openRoster(roster.exam);
     } else message.error(response?.EM || 'Không lưu được điểm');
     setGradingBusy(false);
   };
 
   return (
     <PageShell
-      title="Thi trực tuyến"
+      title={activityType === 'HOMEWORK' ? 'Bài tập câu hỏi' : 'Thi trực tuyến'}
       description="Quản lý đề thi, theo dõi bài làm và thực hiện bài kiểm tra theo cấu trúc đã giao."
       actions={canManage && (
         <Space wrap>
-          <Button type="primary" onClick={openExamBuilder}>Tạo đề thi</Button>
-          <ImportExcelButton
+          <Button type="primary" onClick={openExamBuilder}>{activityType === 'HOMEWORK' ? 'Tạo bài tập câu hỏi' : 'Tạo đề thi'}</Button>
+          {!course && activityType === 'EXAM' && <ImportExcelButton
             type="exams"
             onDone={load}
             label="Import đề thi (Excel)"
@@ -250,26 +304,29 @@ const ExamsPage = () => {
               loading: examOptionsLoading,
               error: examOptionsError,
             }}
-          />
+          />}
         </Space>
       )}
     >
       <section className="exam-page-section" aria-labelledby="exam-list-heading">
-        <Typography.Title id="exam-list-heading" level={2}>Danh sách đề thi</Typography.Title>
+        <Typography.Title id="exam-list-heading" level={2}>Danh sách {label.toLocaleLowerCase('vi')}</Typography.Title>
         <ExamListTable
-          exams={exams}
+          exams={selectedId ? exams.filter(exam => String(exam._id) === String(selectedId)) : exams}
           loading={loading}
           isStudent={isStudent}
           canPublish={canPublish}
           onStartExam={startExam}
           onPublishExam={publishExam}
+          onEditExam={editExam}
+          onRoster={openRoster}
+          onUpdateState={updateState}
         />
       </section>
 
       <section className="exam-page-section" aria-labelledby="exam-attempts-heading">
         <Typography.Title id="exam-attempts-heading" level={2}>Lịch sử bài làm</Typography.Title>
         <ExamAttemptsTable
-          attempts={attempts}
+          attempts={selectedId ? attempts.filter(attempt => String(attempt.examId?._id || attempt.examId) === String(selectedId)) : attempts}
           loading={loading}
           canGrade={canPublish}
           onGradeAttempt={openEssayGrading}
@@ -290,10 +347,25 @@ const ExamsPage = () => {
         answers={answers}
         setAnswers={setAnswers}
       />
+      <Modal open={!!roster} title={'Theo dõi học sinh · ' + (roster?.exam.title || '')} onCancel={() => setRoster(null)} footer={null} width={900}>
+        <Space wrap style={{ marginBottom: 12 }}>
+          <Tag>Tổng: {roster?.students.length || 0}</Tag>
+          <Tag color="green">Đã nộp: {roster?.students.filter(row => row.attempts.some(attempt => attempt.status !== 'IN_PROGRESS')).length || 0}</Tag>
+          <Select aria-label="Lọc trạng thái" value={rosterFilter} onChange={setRosterFilter} options={[{ value: 'ALL', label: 'Tất cả' }, { value: 'NONE', label: 'Chưa làm' }, { value: 'IN_PROGRESS', label: 'Đang làm' }, { value: 'SUBMITTED', label: 'Đã nộp' }]} />
+        </Space>
+        <Table size="small" rowKey={row => row.student._id} scroll={{ x: 'max-content' }}
+          dataSource={(roster?.students || []).filter(row => rosterFilter === 'ALL' || (rosterFilter === 'NONE' ? !row.attempts.length : rosterFilter === 'IN_PROGRESS' ? row.attempts.some(attempt => attempt.status === 'IN_PROGRESS') : row.attempts.some(attempt => attempt.status !== 'IN_PROGRESS')))}
+          columns={[
+            { title: 'Học sinh', render: (_, row) => row.student.name },
+            { title: 'Trạng thái', render: (_, row) => row.attempts.length ? row.attempts[0].status === 'IN_PROGRESS' ? 'Đang làm' : row.attempts[0].pendingManualGrading ? 'Chờ chấm' : 'Đã hoàn thành' : 'Chưa làm' },
+            { title: 'Lượt làm', render: (_, row) => <Space direction="vertical">{row.attempts.map(attempt => <span key={attempt._id}>Lượt {attempt.attemptNumber || 1} · {attempt.status === 'IN_PROGRESS' ? 'Đang làm' : attempt.pendingManualGrading ? 'Chờ chấm' : attempt.score + '/' + attempt.maxScore} {attempt.submittedAt ? dayjs(attempt.submittedAt).format('DD/MM HH:mm') : ''}</span>)}</Space> },
+            { title: 'Thao tác', render: (_, row) => <Space direction="vertical">{row.attempts.filter(attempt => attempt.status !== 'IN_PROGRESS').map(attempt => <Button size="small" key={attempt._id} onClick={() => openEssayGrading({ ...attempt, studentId: row.student })}>{attempt.pendingManualGrading ? 'Chấm lượt ' : 'Xem lượt '}{attempt.attemptNumber || 1}</Button>)}</Space> },
+          ]} />
+      </Modal>
       <EssayGradingModal open={Boolean(gradingAttempt)} attempt={gradingAttempt} exam={gradingExam} grades={essayGrades} setGrades={setEssayGrades} saving={gradingBusy} onCancel={() => { setGradingAttempt(null); setGradingExam(null); }} onSubmit={saveEssayGrades} />
-      {canManage && open && (
+      {(canManage || editing) && open && (
         <Suspense fallback={null}>
-          <ExamBuilderModal open={open} setOpen={setOpen} form={form} draft={draft} classes={classes} subjects={subjects} onSubmit={createExam} saving={savingExam} />
+          <ExamBuilderModal open={open} setOpen={value => { setOpen(value); if (!value) onCancelCreate?.(); }} form={form} draft={draft} classes={classes} subjects={subjects} onSubmit={createExam} saving={savingExam} editing={editing} activityType={activityType} course={course} />
         </Suspense>
       )}
     </PageShell>

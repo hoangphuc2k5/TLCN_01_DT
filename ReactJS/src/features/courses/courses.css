@@ -1,0 +1,27 @@
+.course-list, .course-detail { display: grid; gap: 20px; min-width: 0; }
+.course-list-title { display: flex; align-items: center; gap: 12px; }
+.course-list-title .ant-typography, .course-detail-header .ant-typography { margin-bottom: 0; }
+.course-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 20px; }
+.course-card { display: flex; flex-direction: column; text-align: left; padding: 0; border: 1px solid #dce3ee; border-radius: 12px; background: white; overflow: hidden; cursor: pointer; font: inherit; color: inherit; }
+.course-card:hover { border-color: #2a68b0; box-shadow: 0 4px 14px #1a365218; }
+.course-card:focus-visible { outline: 3px solid #1459a4; outline-offset: 3px; }
+.course-cover { min-height: 118px; display: flex; align-items: center; gap: 16px; padding: 24px; font-size: 23px; font-weight: 700; background: #e0edf8; color: #163f74; width: 100%; }
+.course-cover .anticon { font-size: 33px; }
+.course-cover-1 { background: #e5f4e9; color: #225937; }
+.course-cover-2 { background: #f8efda; color: #775321; }
+.course-cover-3 { background: #f1eafa; color: #573984; }
+.course-card-info { padding: 18px; display: grid; gap: 6px; width: 100%; }
+.course-card-info h4 { margin: 0; line-height: 1.3; }
+.course-card-action { margin-top: 12px; font-weight: 600; color: #185c9e; }
+.course-back { min-height: 44px; display: flex; align-items: center; gap: 8px; width: fit-content; }
+.course-detail-icon, .course-activity-icon { display: grid; place-items: center; color: #185c9e; background: #eaf2fb; flex: none; border-radius: 10px; }
+.course-detail-icon { width: 60px; height: 60px; font-size: 28px; }
+.course-tabs { overflow-x: auto; padding: 4px; }
+.course-sections { display: grid; gap: 14px; min-width: 0; }
+.course-activity { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #edf0f3; flex-wrap: wrap; }
+.course-activity:last-child { border-bottom: 0; }
+.course-activity-icon { width: 44px; height: 44px; font-size: 20px; }
+.course-activity-text { display: flex; flex-direction: column; flex: 1; min-width: 120px; }
+.course-activity-title { height: auto; min-height: 32px; padding: 0; align-self: start; white-space: normal; text-align: left; max-width: 100%; font-weight: 600; }
+.course-activity-title:focus-visible { outline: 3px solid #1459a4; }
+@media (max-width: 600px) { .course-grid { grid-template-columns: 1fr; } .course-cover { min-height: 94px; font-size: 20px; } .course-activity .ant-select { width: 100%; } .course-detail-header .ant-card-body { padding: 16px; } }

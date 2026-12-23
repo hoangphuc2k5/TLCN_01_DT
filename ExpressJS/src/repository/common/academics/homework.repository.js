@@ -6,6 +6,9 @@ class HomeworkRepository {
     this.database = database;
   }
 
+  rosterStudents(filter) { return this.models.user.find(filter).select('name code').sort({ name: 1 }).lean(); }
+  rosterSubmissions(filter) { return this.models['homework-submission'].find(filter).populate('attachmentIds', 'originalName mimeType sizeBytes status').lean(); }
+
   studentsFind(arg1) {
     return this.models["user"].find(arg1).select('classId');
   }

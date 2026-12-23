@@ -34,6 +34,7 @@ require('../../admin/timetable.routes').register1(router);
 require('../../admin/subscription.routes').register1(router);
 require('../../admin/template.routes').register1(router);
 require('../academics/exam.routes').register1(router);
+require('../academics/course.routes').register1(router);
 require('../academics/homework.routes').register1(router);
 require('../files/file.routes').register2(router);
 require('../academics/homework.routes').register2(router);

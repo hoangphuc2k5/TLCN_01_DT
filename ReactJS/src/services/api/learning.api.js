@@ -13,6 +13,14 @@ export const getGradesApi = (params) => axios.get('/v1/api/grades', { params });
 
 export const upsertGradeApi = (data) => axios.post('/v1/api/grades', data);
 
+export const getCoursesApi = () => axios.get('/v1/api/courses');
+export const getCourseApi = id => axios.get('/v1/api/courses/' + id);
+export const createCourseSectionApi = (id, data) => axios.post('/v1/api/courses/' + id + '/sections', data);
+export const updateCourseSectionApi = (id, sectionId, data) => axios.patch('/v1/api/courses/' + id + '/sections/' + sectionId, data);
+export const placeCourseItemApi = (id, data) => axios.put('/v1/api/courses/' + id + '/items', data);
+export const getExamRosterApi = id => axios.get('/v1/api/exams/' + id + '/roster');
+export const getHomeworkRosterApi = id => axios.get('/v1/api/homeworks/' + id + '/roster');
+
 export const getExamsApi = (params) => axios.get('/v1/api/exams', { params });
 
 export const getExamApi = (id) => axios.get(`/v1/api/exams/${id}`);

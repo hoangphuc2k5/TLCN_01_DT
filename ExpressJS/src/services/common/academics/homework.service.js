@@ -15,6 +15,7 @@ function createHomeworkService(dependencies) {
   };
   const assignmentScope = async (actor, query = {}) => {
     const clauses = [await schoolScope(actor)];
+    if (query.academicYearId) clauses.push({ academicYearId: objectId(query.academicYearId, 'academicYearId') });
     if (query.classId) clauses.push({ classId: objectId(query.classId, 'classId') });
     if (query.subjectId) clauses.push({ subjectId: objectId(query.subjectId, 'subjectId') });
     if (query.status) clauses.push({ status: query.status });
@@ -168,7 +169,19 @@ function createHomeworkService(dependencies) {
     }
     return updated;
   };
-  return { assignmentScope, listHomeworks, getHomework, createHomework, updateHomework, publishHomework, closeHomework, submitHomework, listSubmissions, gradeSubmission, assertSubmissionOpen };
+  const listRoster = async (actor, id) => {
+    const row = await getHomework(actor, id);
+    assertOwner(actor, row);
+    if (teachers.includes(actor.role)) await validateReferences(actor, row, row.schoolId);
+    const students = await persistence.rosterStudents({ schoolId: row.schoolId, classId: row.classId?._id || row.classId, status: 'ACTIVE', role: ROLES.STUDENT });
+    const submissions = await persistence.rosterSubmissions({ homeworkId: row._id });
+    const byStudent = new Map(submissions.map(submission => [String(submission.studentId?._id || submission.studentId), submission]));
+    return students.map(student => {
+      const submission = byStudent.get(String(student._id));
+      return { student, submission: submission?.status === 'UPLOADING' ? { status: 'UPLOADING' } : submission || null };
+    });
+  };
+  return { listRoster, assignmentScope, listHomeworks, getHomework, createHomework, updateHomework, publishHomework, closeHomework, submitHomework, listSubmissions, gradeSubmission, assertSubmissionOpen };
   
 }
 

@@ -16,7 +16,7 @@ import { can } from '../../utils/permissions';
 import { ROLES } from '../../constants/roles';
 import MaterialsDialogs from './MaterialsDialogs';
 
-const MaterialsPage = () => {
+const MaterialsPage = ({ course, selectedId, onChanged, createRequest, onCreated, onCancelCreate }) => {
   const user = useSelector((s) => s.auth.user);
   const canManage = can(user, 'materials', 'create');
   const canViewDownloads = can(user, 'materials', 'update');
@@ -47,6 +47,14 @@ const MaterialsPage = () => {
   const [form] = Form.useForm();
   const previewUrlRef = useRef('');
   const previewRequestRef = useRef(0);
+  const seenCreation = useRef(null);
+  useEffect(() => {
+    if (course && createRequest && seenCreation.current !== createRequest) {
+      seenCreation.current = createRequest;
+      form.setFieldsValue({ classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId });
+      setOpen(true);
+    }
+  }, [course, createRequest, form]);
 
   const revokeActivePreview = useCallback(() => {
     if (previewUrlRef.current) {
@@ -115,7 +123,7 @@ const MaterialsPage = () => {
 
 
   const load = useCallback(async () => {
-    const materials = getMaterialsApi().then(res => {
+    const materials = getMaterialsApi(course ? { classId: course.classId, subjectId: course.subjectId } : undefined).then(res => {
       if (res?.EC === 0) setRows(res.data || []);
       else message.error('Không tải được danh sách học liệu. Vui lòng thử tải lại trang.');
     }).catch(() => {
@@ -125,7 +133,7 @@ const MaterialsPage = () => {
       ? getFileUsageApi().then(res => setUsage(res?.EC === 0 ? res.data : null)).catch(() => setUsage(null))
       : setUsage(null);
     await Promise.all([materials, storage]);
-  }, [canManage, user?.schoolId]);
+  }, [canManage, user?.schoolId, course]);
 
   useEffect(() => {
     const tasks = [load()];
@@ -143,7 +151,7 @@ const MaterialsPage = () => {
   return (
     <div>
       {canManage && (
-        <Button type="primary" style={{ marginBottom: 16 }} onClick={() => setOpen(true)}>
+        <Button type="primary" style={{ marginBottom: 16 }} onClick={() => { if (course) form.setFieldsValue({ classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId }); setOpen(true); }}>
           Thêm học liệu
         </Button>
       )}
@@ -151,7 +159,7 @@ const MaterialsPage = () => {
       <Table
         rowKey="_id"
         scroll={{ x: 'max-content' }}
-        dataSource={rows}
+        dataSource={selectedId ? rows.filter(row => String(row._id) === String(selectedId)) : rows}
         columns={[
           { title: 'Tiêu đề', dataIndex: 'title' },
           { title: 'Chủ đề', dataIndex: 'topic' },
@@ -220,7 +228,7 @@ const MaterialsPage = () => {
                     const res = await deleteMaterialApi(r._id);
                     if (res?.EC === 0) {
                       message.success(res.EM);
-                      load();
+                      load(); onChanged?.();
                     } else message.error(res?.EM);
                   }}
                 >
@@ -233,7 +241,7 @@ const MaterialsPage = () => {
             : {},
         ].filter((c) => c.title)}
       />
-      <MaterialsDialogs downloads={downloads} setDownloads={setDownloads} open={open} setOpen={setOpen} saving={saving} setSaving={setSaving} form={form} source={source} setSource={setSource} file={file} setFile={setFile} usage={usage} load={load} subjects={subjects} classes={classes} preview={preview} closePreview={closePreview} />
+      <MaterialsDialogs downloads={downloads} setDownloads={setDownloads} open={open} setOpen={setOpen} saving={saving} setSaving={setSaving} form={form} source={source} setSource={setSource} file={file} setFile={setFile} usage={usage} load={() => { load(); onChanged?.(); }} course={course} onCreated={onCreated} onCancelCreate={onCancelCreate} subjects={subjects} classes={classes} preview={preview} closePreview={closePreview} />
     </div>
   );
 };

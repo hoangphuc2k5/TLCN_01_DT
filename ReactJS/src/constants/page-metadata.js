@@ -19,6 +19,7 @@ const PAGE_METADATA = Object.freeze({
   '/leave': 'Đơn nghỉ và dạy bù',
   '/profile': 'Hồ sơ cá nhân',
   '/exams': 'Thi trực tuyến',
+  '/courses': 'Môn học',
   '/materials': 'Học liệu',
   '/library': 'Thư viện',
   '/facilities': 'Cơ sở vật chất',

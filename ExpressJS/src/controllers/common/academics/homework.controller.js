@@ -13,4 +13,5 @@ const submit = asyncHandler(async (req, res) => success(res, responseDto.fromSer
 const submissions = asyncHandler(async (req, res) => success(res, responseDto.fromService(await service.listSubmissions(req.user, requestDto.params(req).id))));
 const grade = asyncHandler(async (req, res) => success(res, responseDto.fromService(await service.gradeSubmission(req.user, requestDto.params(req).submissionId, requestDto.body(req))), 'Chấm bài thành công'));
 
-module.exports = { list, get, create, update, publish, close, submit, submissions, grade };
+const roster = asyncHandler(async (req, res) => success(res, responseDto.fromService(await service.listRoster(req.user, req.params.id))));
+module.exports = { roster, list, get, create, update, publish, close, submit, submissions, grade };

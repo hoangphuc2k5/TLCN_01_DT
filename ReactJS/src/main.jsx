@@ -33,6 +33,7 @@ const LeavePage = lazy(() => import('./features/leave/LeavePage.jsx'));
 const TimetablePage = lazy(() => import('./features/timetable/TimetablePage.jsx'));
 const ProfilePage = lazy(() => import('./features/profile/ProfilePage.jsx'));
 const SubscriptionsPage = lazy(() => import('./features/subscriptions/SubscriptionsPage.jsx'));
+const CoursesPage = lazy(() => import('./features/courses/CoursesPage.jsx'));
 const ExamsPage = lazy(() => import('./features/exams/ExamsPage.jsx'));
 const MaterialsPage = lazy(() => import('./features/library/MaterialsPage.jsx'));
 const LibraryPage = lazy(() => import('./features/library/LibraryPage.jsx'));
@@ -101,6 +102,8 @@ const router = createBrowserRouter([
               { path: 'leave', element: <LeavePage /> },
               { path: 'timetable', element: <TimetablePage /> },
               { path: 'profile', element: <ProfilePage /> },
+              { path: 'courses', element: <CoursesPage /> },
+              { path: 'courses/:courseId', element: <CoursesPage /> },
               { path: 'exams', element: <ExamsPage /> },
               { path: 'materials', element: <MaterialsPage /> },
               { path: 'library', element: <LibraryPage /> },

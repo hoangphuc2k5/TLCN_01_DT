@@ -3,6 +3,7 @@ import { Button, InputNumber, Modal, Space, Typography } from 'antd';
 const EssayGradingModal = ({ open, attempt, exam, grades, setGrades, saving, onCancel, onSubmit }) => {
   const answers = new Map((attempt?.answers || []).map(answer => [String(answer.questionId), answer]));
   const essayQuestions = (exam?.questions || []).filter(question => question.type === 'ESSAY');
+  const otherQuestions = (exam?.questions || []).filter(question => question.type !== 'ESSAY');
 
   return (
     <Modal
@@ -39,7 +40,16 @@ const EssayGradingModal = ({ open, attempt, exam, grades, setGrades, saving, onC
             </div>
           );
         })}
-        {!essayQuestions.length && <Typography.Text type="secondary">Đề này không có câu tự luận.</Typography.Text>}
+        {otherQuestions.map((question, index) => {
+          const answer = answers.get(String(question._id));
+          const response = answer?.answerText || answer?.answerKey || answer?.answerKeys?.join(', ')
+            || answer?.answerFlags?.map(flag => flag == null ? '—' : flag ? 'Đúng' : 'Sai').join(', ') || 'Bỏ trống';
+          return <div key={question._id}>
+            <Typography.Text strong>Câu khách quan {index + 1} · {answer?.pointsAwarded || 0}/{question.points} điểm</Typography.Text>
+            <Typography.Paragraph>{question.prompt}</Typography.Paragraph>
+            <Typography.Text>Đáp án học sinh: {response}</Typography.Text>
+          </div>;
+        })}
       </Space>
     </Modal>
   );

@@ -39,4 +39,5 @@ const listAttempts = asyncHandler(async (req, res) => {
   return success(res, responseDto.fromService(await examService.listAttempts(req.user, requestDto.query(req))));
 });
 
-module.exports = { listExams, getExam, createExam, updateExam, startAttempt, submitAttempt, saveAttemptDraft, gradeAttempt, listAttempts };
+const roster = asyncHandler(async (req, res) => success(res, responseDto.fromService(await examService.listRoster(req.user, req.params.id))));
+module.exports = { roster, listExams, getExam, createExam, updateExam, startAttempt, submitAttempt, saveAttemptDraft, gradeAttempt, listAttempts };

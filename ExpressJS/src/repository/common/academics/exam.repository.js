@@ -6,6 +6,9 @@ class ExamRepository {
     this.database = database;
   }
 
+  rosterStudents(filter) { return this.models.user.find(filter).select('name code').sort({ name: 1 }).lean(); }
+  rosterAttempts(filter) { return this.models['exam-attempt'].find(filter).sort({ attemptNumber: -1, startedAt: -1 }); }
+
   studentsFind(arg1) {
     return this.models["user"].find(arg1).select('classId');
   }

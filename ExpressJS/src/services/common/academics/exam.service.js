@@ -22,6 +22,25 @@ function createExamService(dependencies) {
   const MAX_ATTEMPTS = 10;
   
   const personalActor = actor => [ROLES.STUDENT, ROLES.PARENT].includes(actor.role);
+  const applyQuery = (filter, query = {}) => {
+    for (const key of ['classId', 'subjectId', 'academicYearId']) {
+      if (query[key]) filter[key] = objectId(query[key], key);
+    }
+    if (query.activityType && !['ALL', 'EXAM', 'HOMEWORK'].includes(query.activityType)) throw new ApiError(400, 'Loại hoạt động không hợp lệ');
+    if (query.activityType === 'HOMEWORK') filter.activityType = 'HOMEWORK';
+    if (query.activityType === 'EXAM') filter.activityType = { $ne: 'HOMEWORK' };
+    return filter;
+  };
+
+  const validateSchedule = (data) => {
+    const startAt = data.startAt ? new Date(data.startAt) : null;
+    const endAt = data.endAt ? new Date(data.endAt) : null;
+    if ((startAt && !Number.isFinite(startAt.getTime())) || (endAt && !Number.isFinite(endAt.getTime())) || (startAt && endAt && startAt >= endAt)) {
+      throw new ApiError(400, 'Thời gian bắt đầu và kết thúc không hợp lệ');
+    }
+    if (data.status === 'PUBLISHED' && data.scheduleRequired && (!startAt || !endAt)) throw new ApiError(400, 'Cần chọn thời gian bắt đầu và kết thúc trước khi công bố');
+  };
+  const questionsAvailable = exam => (!exam.startAt || new Date(exam.startAt) <= new Date());
   const examScope = async (actor) => {
     const filters = [await schoolScope(actor), await teacherClassScope(actor, 'exams')];
     const ids = await personalStudentIds(actor);
@@ -151,9 +170,17 @@ function createExamService(dependencies) {
   
   const listExams = async (actor, query = {}) => {
     const filter = await examScope(actor);
-    if (query.classId) filter.classId = objectId(query.classId, 'classId');
+    applyQuery(filter, query);
     if (query.status) filter.status = query.status;
-    return persistence.listExamsFind(filter, personalActor(actor) || !(await cache.canAccess(actor.role, 'exams', 'update')) ? '-questions.correctKey -questions.correctKeys -questions.acceptedAnswers -questions.statements.correctAnswer' : '', { createdAt: -1 });
+    const rows = await persistence.listExamsFind(filter, personalActor(actor) || !(await cache.canAccess(actor.role, 'exams', 'update')) ? '-questions.correctKey -questions.correctKeys -questions.acceptedAnswers -questions.statements.correctAnswer' : '', { createdAt: -1 });
+    if (!personalActor(actor)) return rows;
+    return rows.map(row => {
+      if (questionsAvailable(row)) return row;
+      const result = row.toObject ? row.toObject() : { ...row };
+      result.questionCount = result.questions?.length || 0;
+      result.questions = [];
+      return result;
+    });
   };
   
   const getExam = async (actor, id) => {
@@ -162,6 +189,8 @@ function createExamService(dependencies) {
     if (!exam) throw new ApiError(404, 'Không tìm thấy đề thi');
     if (personalActor(actor) || !(await cache.canAccess(actor.role, 'exams', 'update'))) {
       const obj = exam.toObject();
+      obj.questionCount = (obj.questions || []).length;
+      if (!questionsAvailable(exam)) { obj.questions = []; return obj; }
       obj.questions = (obj.questions || []).map((q) => {
         const { correctKey: _correctKey, correctKeys: _correctKeys, acceptedAnswers: _acceptedAnswers, ...rest } = q;
         rest.statements = (rest.statements || []).map(({ correctAnswer: _correctAnswer, ...statement }) => statement);
@@ -175,6 +204,8 @@ function createExamService(dependencies) {
   const createExam = async (actor, data) => {
     if (!data.title) throw new ApiError(400, 'Thiếu tiêu đề');
     validateExamSettings(data);
+    if (data.activityType !== undefined && !['EXAM', 'HOMEWORK'].includes(data.activityType)) throw new ApiError(400, 'Loại hoạt động không hợp lệ');
+    validateSchedule({ ...data, scheduleRequired: data.activityType !== undefined });
     if (data.template !== undefined && !['CUSTOM', 'THPT_2025'].includes(data.template)) throw new ApiError(400, 'Mẫu đề không hợp lệ');
     const sectionsError = validateExamSections(data.sections);
     if (sectionsError) throw new ApiError(400, sectionsError);
@@ -192,6 +223,8 @@ function createExamService(dependencies) {
     return persistence.createExamCreate({
       schoolId,
       title: data.title,
+      activityType: data.activityType || 'EXAM',
+      scheduleRequired: data.activityType !== undefined,
       template: data.template || 'CUSTOM',
       sections: data.sections || [],
       subjectId: data.subjectId || null,
@@ -234,6 +267,9 @@ function createExamService(dependencies) {
     ];
     validateExamSettings(data);
     const updated = { ...exam.toObject(), ...pick(data, allowed) };
+    validateSchedule(updated);
+    if (exam.scheduleRequired && exam.status !== 'DRAFT' && allowed.some(key => !['status', 'showResults'].includes(key) && data[key] !== undefined)) throw new ApiError(409, 'Chỉ sửa nội dung hoạt động khi còn nháp');
+    if (exam.scheduleRequired && exam.status !== 'DRAFT' && data.status === 'DRAFT') throw new ApiError(409, 'Hoạt động đã công bố');
     if (data.classId !== undefined && String(data.classId) !== String(exam.classId)) updated.academicYearId = undefined;
     const gradeTarget = await dependencies.services.grade.validateTarget(actor, updated.gradeTarget);
     if (gradeTarget && (!updated.classId || !updated.subjectId)) throw new ApiError(400, 'Cần chọn lớp và môn để ghi kết quả vào sổ điểm');
@@ -284,7 +320,7 @@ function createExamService(dependencies) {
     if (count >= exam.maxAttempts) throw new ApiError(400, 'Đã hết lượt làm bài');
   
     const durationDeadline = new Date(now.getTime() + (exam.durationMinutes || 45) * 60 * 1000);
-    const expiresAt = exam.endAt && exam.endAt < durationDeadline ? exam.endAt : durationDeadline;
+    const expiresAt = exam.activityType === 'HOMEWORK' && exam.endAt ? exam.endAt : exam.endAt && exam.endAt < durationDeadline ? exam.endAt : durationDeadline;
     const questionOrder = buildQuestionOrder(exam);
     try { return await persistence.startAttemptCreate({
       schoolId: exam.schoolId,
@@ -371,7 +407,7 @@ function createExamService(dependencies) {
   };
   
   const listAttempts = async (actor, query = {}) => {
-    const exams = await persistence.examsFind(await examScope(actor));
+    const exams = await persistence.examsFind(applyQuery(await examScope(actor), query));
     const filter = { ...await schoolScope(actor), $and: [{ examId: { $in: exams.map(e => e._id) } }] };
     if (query.examId) filter.examId = query.examId;
     if (actor.role === ROLES.STUDENT) filter.studentId = actor._id;
@@ -400,7 +436,26 @@ function createExamService(dependencies) {
     return refreshed.map(a => presentAttempt(actor, a, a.examId?.showResults));
   };
   
+  const listRoster = async (actor, id) => {
+    if (personalActor(actor)) throw new ApiError(403, 'Không có quyền xem danh sách học sinh');
+    const exam = await examDocument(actor, id);
+    await validateExamRefs(actor, exam, exam.schoolId);
+    if (!exam.classId) return [];
+    const [students, attempts] = await Promise.all([
+      persistence.rosterStudents({ schoolId: exam.schoolId, classId: exam.classId, role: ROLES.STUDENT, status: 'ACTIVE' }),
+      persistence.rosterAttempts({ schoolId: exam.schoolId, examId: exam._id }),
+    ]);
+    const byStudent = new Map();
+    for (const attempt of attempts) {
+      if (!byStudent.has(String(attempt.studentId))) byStudent.set(String(attempt.studentId), []);
+      const current = await expireAttempt(attempt, exam) || attempt;
+      byStudent.get(String(attempt.studentId)).push(current.status === 'IN_PROGRESS' ? pick(current, ['_id', 'status', 'attemptNumber', 'startedAt', 'expiresAt']) : current);
+    }
+    return students.map(student => ({ student, attempts: byStudent.get(String(student._id)) || [] }));
+  };
+
   return {
+    listRoster,
     listExams,
     getExam,
     createExam,

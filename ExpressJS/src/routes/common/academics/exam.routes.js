@@ -5,6 +5,7 @@ const controller = require('../../../controllers/common/academics/exam.controlle
 
 const register1 = router => {
   router.get('/exams', authorizeRead('exams', { personal: true }), controller.listExams);
+  router.get('/exams/:id/roster', authorizePermissionAction('update', PERMISSIONS.MANAGE_EXAMS), controller.roster);
   router.get('/exams/:id', authorizeRead('exams', { personal: true }), controller.getExam);
   router.post('/exams', authorizePermissionAction('create', PERMISSIONS.MANAGE_EXAMS), audit('CREATE', 'Exam'), controller.createExam);
   router.put('/exams/:id', authorizePermissionAction('update', PERMISSIONS.MANAGE_EXAMS), audit('UPDATE', 'Exam'), controller.updateExam);

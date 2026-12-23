@@ -1,4 +1,6 @@
 import { Button, InputNumber, Space, Table, Tag, Typography } from 'antd';
+import { useState } from 'react';
+import QuestionEditModal from './QuestionEditModal';
 import { DeleteOutlined } from '@ant-design/icons';
 
 const QUESTION_TYPE_LABELS = {
@@ -10,6 +12,7 @@ const QUESTION_TYPE_LABELS = {
 };
 
 const ExamQuestionList = ({ draft }) => {
+  const [editing, setEditing] = useState(null);
   const {
     questions, setQuestions, sections, template, mcqCount, essayCount, totalPoints,
     removeQuestion, updateQuestion,
@@ -70,9 +73,9 @@ const ExamQuestionList = ({ draft }) => {
     },
     {
       title: '',
-      width: 50,
+      width: 100,
       render: (_, question) => (
-        <Button type="text" danger aria-label={`Xóa câu ${question.prompt}`} icon={<DeleteOutlined />} onClick={() => removeQuestion(question._tempId)} />
+        <Space><Button size="small" onClick={() => setEditing(question)}>Sửa</Button><Button type="text" danger aria-label={`Xóa câu ${question.prompt}`} icon={<DeleteOutlined />} onClick={() => removeQuestion(question._tempId)} /></Space>
       ),
     },
   ];
@@ -87,6 +90,7 @@ const ExamQuestionList = ({ draft }) => {
         </Typography.Text>
         {questions.length > 0 && <Button danger onClick={() => setQuestions([])}>Xóa tất cả</Button>}
       </div>
+      {editing && <QuestionEditModal key={editing._tempId} question={editing} onClose={() => setEditing(null)} onSave={values => updateQuestion(editing._tempId, values)} />}
       <Table
         size="small"
         rowKey={question => question._tempId || question.prompt}
