@@ -18,7 +18,7 @@ function validAsset(asset) {
   return asset && /^[a-f0-9]{24}$/.test(String(asset._id)) && /^[a-f0-9]{24}$/.test(String(asset.schoolId)) &&
     typeof asset.key === 'string' && new RegExp(`^${asset.schoolId}/[a-f0-9-]{36}$`).test(asset.key) &&
     /^[a-f0-9]{64}$/.test(asset.sha256) && Number.isSafeInteger(asset.sizeBytes) && asset.sizeBytes > 0 &&
-    asset.status === 'READY' && ['local', 's3'].includes(asset.driver);
+    asset.status === 'READY' && ['local', 's3', 'vps'].includes(asset.driver);
 }
 async function safePath(value) {
   requireThat(typeof value === 'string' && path.isAbsolute(value), 'ABSOLUTE_PATH_REQUIRED');
