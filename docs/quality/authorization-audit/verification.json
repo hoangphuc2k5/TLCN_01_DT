@@ -1,0 +1,96 @@
+{
+  "checkedAtUtc": "2026-12-22T12:37:33.1267887Z",
+  "branch": "test/comprehensive-authorization-audit",
+  "applicationSnapshot": "cba154599be3a8512dec1511a0c1cc9be4492f9e",
+  "originDevelopAtTaskStart": "e43e48f6d154e4b0cefd5b6023b129b0997ed8c1",
+  "equivalentLocalApplication": "bd4dadb",
+  "applicationSourceUnchanged": true,
+  "runtime": {
+    "node": "v24.24.0",
+    "mongo": "MongoMemoryReplSet 7.0.14",
+    "database": "isolated temporary fixture database",
+    "manifestNodeEngine": "22.x",
+    "limit": "Node 22 and production configuration were not executed in this audit"
+  },
+  "commands": [
+    {
+      "cwd": "ExpressJS",
+      "command": "npm test",
+      "exitCode": 0,
+      "tests": 525,
+      "passed": 525,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": 265989.3212
+    },
+    {
+      "cwd": "ExpressJS",
+      "command": "npm run lint",
+      "exitCode": 0
+    },
+    {
+      "cwd": "ReactJS",
+      "command": "npm test",
+      "exitCode": 0,
+      "tests": 39,
+      "passed": 39,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "cwd": "ReactJS",
+      "command": "npm run lint",
+      "exitCode": 0
+    },
+    {
+      "cwd": "ReactJS",
+      "command": "npm run build",
+      "exitCode": 0,
+      "budgetCheck": "passed"
+    },
+    {
+      "cwd": "ExpressJS",
+      "command": "node scripts/quality/authorization-inventory.cjs",
+      "exitCode": 0,
+      "endpoints": 231,
+      "routeFiles": 47
+    },
+    {
+      "cwd": "ExpressJS",
+      "command": "node --test --test-concurrency=1 scripts/quality/authorization-matrix.cjs scripts/quality/authorization-profile-observations.cjs",
+      "exitCode": 0,
+      "groups": 11,
+      "matchedObservations": 11,
+      "durationMs": 16972.8246,
+      "warning": "Includes four groups reproducing an existing privacy defect; not 11 security acceptance passes"
+    }
+  ],
+  "matrix": {
+    "cells": 2772,
+    "executed": 2544,
+    "notExecuted": 228,
+    "authenticationDenials": 210,
+    "declaredRbacDenials": 1345,
+    "observationsOnly": 989
+  },
+  "findings": {
+    "confirmedRootCauses": [
+      "F1: excessive User reference fields"
+    ],
+    "runtimeDemonstratedEndpoints": 6,
+    "additionalSourceReviewedEndpoints": 2,
+    "businessPolicies": [
+      "B1: contact books outside homeroom",
+      "B2: appointments with unrelated same-school teacher"
+    ],
+    "designDocumentation": "R1: custom roles do not inherit teacher assignment scope"
+  },
+  "limits": [
+    "Gate matrix empty-body/sentinel-ID observations do not prove valid-object scope",
+    "No complete per-endpoint valid-object Cartesian product",
+    "No full UI E2E pass in this audit",
+    "No live identity provider, messaging gateway or payment transaction",
+    "No live demo DB reset or mutation",
+    "No application remediation, push, PR or merge in this task"
+  ]
+}

@@ -103,7 +103,8 @@ test('Excel exports preserve legacy invoices, grade data and personal attendance
 test('attendance replacement emits its final state and notification ownership survives mark-all-read', async () => {
   const s = f.services.attendance;
   await rejects(() => s.recordAttendance(f.teacher, {}), 400);
-  const input = { classId: f.cls._id, date: '2026-09-01', period: 1, records: [{ studentId: f.student._id, status: 'PRESENT' }] };
+  await f.models.timetable.create({ schoolId: f.school._id, academicYearId: f.year._id, classId: f.cls._id, status: 'APPROVED', slots: [{ dayOfWeek: 2, period: 1, teacherId: f.teacher._id, subjectId: f.subject._id }] });
+  const input = { classId: f.cls._id, subjectId: f.subject._id, date: '2026-09-01', period: 1, records: [{ studentId: f.student._id, status: 'PRESENT' }] };
   await rejects(() => s.recordAttendance(f.teacher, { ...input, date: 'invalid' }), 400);
   await rejects(() => s.recordAttendance(f.teacher, { ...input, records: [input.records[0], input.records[0]] }), 400);
   const first = await s.recordAttendance(f.teacher, input);

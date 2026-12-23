@@ -61,7 +61,7 @@ class ImportAttendanceHandlers {
             date: group.date,
             period: group.period,
             records: group.records,
-          });
+          }, { inferSubject: true });
           result.success += group.records.length;
         } catch (err) {
           result.failed += group.records.length;

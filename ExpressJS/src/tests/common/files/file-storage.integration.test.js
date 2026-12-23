@@ -192,6 +192,35 @@ test('unshared upload remains private and another teacher cannot delete it', asy
   await remove(material);
 });
 
+test('subject-scoped uploads require an assignment even without class, before reserving quota or creating assets', async () => {
+  const initial = await used(), count = await FileAsset.countDocuments(), materials = await Material.countDocuments();
+  const math = await Subject.findOne({ schoolId: schools[0]._id, code: 'MATH' });
+  const lit = await Subject.create({ schoolId: schools[0]._id, name: 'Unassigned Literature', code: 'LIT_UPLOAD_SCOPE' });
+  for (const [actor, data] of [[actors.teacher, { subjectId: lit._id }], [actors.peer, { subjectId: math._id }],
+    [actors.teacher, { subjectId: math._id, classId: classes[1]._id }]]) assert.equal((await upload(actor, data)).status, 403);
+  assert.equal(await FileAsset.countDocuments(), count); assert.equal(await Material.countDocuments(), materials);
+  assert.equal(await used(), initial);
+  const permitted = await create({ subjectId: math._id, isShared: 'false' });
+  assert.equal(permitted.subjectId, String(math._id)); assert.equal(permitted.isShared, false);
+  assert.equal((await request(`/files/${permitted.fileAssetId}/download`, actors.peer)).status, 404);
+  await remove(permitted);
+  await Subject.deleteOne({ _id: lit._id });
+  assert.equal(await used(), initial);
+});
+
+test('multipart sharing accepts explicit true/false and rejects other values without reserving quota', async () => {
+  const initial = await used(), count = await FileAsset.countDocuments();
+  for (const isShared of ['False', 'yes', '', '0', 'null']) assert.equal((await upload(actors.teacher, { isShared })).status, 400);
+  assert.equal(await FileAsset.countDocuments(), count); assert.equal(await used(), initial);
+  for (const isShared of ['true', 'false']) {
+    const material = await create({ isShared });
+    assert.equal(material.isShared, isShared === 'true');
+    assert.equal((await request(`/files/${material.fileAssetId}/download`, actors.peer)).status, isShared === 'true' ? 200 : 404);
+    await remove(material);
+  }
+  assert.equal(await used(), initial);
+});
+
 test('invalid, oversized and unauthorized uploads create no asset or reservation', async () => {
   const initial = await used();
   const count = await FileAsset.countDocuments();

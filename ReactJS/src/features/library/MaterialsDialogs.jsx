@@ -1,10 +1,13 @@
-import { Form, Input, Modal, Radio, Select, Space, Switch, Table, Typography, message } from 'antd';
+import { Alert, Form, Input, Modal, Radio, Select, Space, Switch, Table, Typography, message } from 'antd';
 import dayjs from 'dayjs';
 import { createMaterialApi } from '../../services/api/learning.api';
 import { uploadMaterialApi } from '../../services/api/files.api';
 import FilePreviewModal from '../../components/FilePreviewModal';
+import useTeachingScope from '../../hooks/useTeachingScope';
 
-const MaterialsDialogs = ({ downloads, setDownloads, open, setOpen, saving, setSaving, form, source, setSource, file, setFile, usage, load, subjects, classes, preview, closePreview }) => (
+const MaterialsDialogs = ({ downloads, setDownloads, open, setOpen, saving, setSaving, form, source, setSource, file, setFile, usage, load, subjects, classes, preview, closePreview }) => {
+  const scope = useTeachingScope({ form, classes, subjects, enabled: open });
+  return (
   <>
       <Modal
         open={downloads.open}
@@ -32,13 +35,15 @@ const MaterialsDialogs = ({ downloads, setDownloads, open, setOpen, saving, setS
           ]}
         />
       </Modal>
-      <Modal open={open} title="Thêm học liệu" confirmLoading={saving} cancelButtonProps={{ disabled: saving }} closable={!saving} maskClosable={!saving} onCancel={() => setOpen(false)} onOk={() => form.submit()}>
+      <Modal open={open} title="Thêm học liệu" confirmLoading={saving} okButtonProps={{ disabled: scope.blocked }} cancelButtonProps={{ disabled: saving }} closable={!saving} maskClosable={!saving} onCancel={() => setOpen(false)} onOk={() => form.submit()}>
         <Form
           form={form}
           layout="vertical"
+          disabled={saving || scope.blocked}
           initialValues={{ isShared: true }}
           onFinish={async (v) => {
             if (saving) return;
+            if (scope.blocked) return message.error(scope.notice || 'Vui lòng chờ tải phân công giảng dạy');
             if (source === 'file' && !file) return message.error('Cần chọn file');
             if (source === 'file' && usage && file.size > usage.maxFileBytes) return message.error('File vượt giới hạn tải lên');
             setSaving(true);
@@ -66,16 +71,18 @@ const MaterialsDialogs = ({ downloads, setDownloads, open, setOpen, saving, setS
             <Radio.Group value={source} onChange={e => setSource(e.target.value)} options={[{ label: 'Liên kết', value: 'link' }, { label: 'Tải file lên', value: 'file' }]} />
           </Form.Item>
           {source === 'file' ? <Form.Item label="Chọn file" htmlFor="material-file" extra="PDF, PNG/JPG, TXT, DOCX, XLSX hoặc PPTX">
-            <input key={open ? 'open' : 'closed'} id="material-file" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.docx,.xlsx,.pptx" onChange={e => setFile(e.target.files?.[0] || null)} />
+            <input key={open ? 'open' : 'closed'} id="material-file" type="file" disabled={saving || scope.blocked} accept=".pdf,.png,.jpg,.jpeg,.txt,.docx,.xlsx,.pptx" onChange={e => setFile(e.target.files?.[0] || null)} />
           </Form.Item> : <Form.Item name="fileUrl" label="URL tài liệu">
             <Input placeholder="https://..." />
           </Form.Item>}
           <Form.Item name="isShared" label="Chia sẻ học liệu" valuePropName="checked"><Switch /></Form.Item>
-          <Form.Item name="subjectId" label="Môn">
-            <Select allowClear options={subjects.map((s) => ({ value: s._id, label: s.name }))} />
+          {scope.notice && <Alert type="warning" showIcon message={scope.notice} style={{ marginBottom: 16 }} />}
+          <Form.Item name="academicYearId" hidden><Input /></Form.Item>
+          <Form.Item name="classId" label="Lớp" rules={[{ validator: scope.validator('classId') }]}>
+            <Select allowClear loading={scope.loading} onChange={scope.changeClass} options={scope.classes.map((c) => ({ value: c._id, label: c.name }))} />
           </Form.Item>
-          <Form.Item name="classId" label="Lớp">
-            <Select allowClear options={classes.map((c) => ({ value: c._id, label: c.name }))} />
+          <Form.Item name="subjectId" label="Môn" rules={[{ validator: scope.validator('subjectId') }]}>
+            <Select allowClear loading={scope.loading} options={scope.subjects.map((s) => ({ value: s._id, label: s.name }))} />
           </Form.Item>
           <Form.Item name="description" label="Mô tả">
             <Input.TextArea />
@@ -84,6 +91,7 @@ const MaterialsDialogs = ({ downloads, setDownloads, open, setOpen, saving, setS
       </Modal>
       <FilePreviewModal {...preview} onClose={closePreview} />
   </>
-);
+  );
+};
 
 export default MaterialsDialogs;

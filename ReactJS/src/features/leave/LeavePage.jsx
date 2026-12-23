@@ -1,4 +1,5 @@
 import MakeupFields from './MakeupFields';
+import TeacherAbsenceFields from './TeacherAbsenceFields';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Form, Input, Modal, Select, Space, Table, Tag, message } from 'antd';
 import dayjs from 'dayjs';
@@ -53,6 +54,9 @@ const LeavePage = () => {
   const [rejectForm] = Form.useForm();
   const [cancelTarget, setCancelTarget] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [makeupRefresh, setMakeupRefresh] = useState(0);
+  const isTeacher = [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(user?.role);
 
   const load = async () => {
     const res = await getLeavesApi();
@@ -87,6 +91,7 @@ const LeavePage = () => {
       )}
       <Table
         rowKey="_id"
+        scroll={{ x: 'max-content' }}
         dataSource={rows}
         columns={[
           {
@@ -97,6 +102,9 @@ const LeavePage = () => {
           { title: 'Người gửi', render: (_, r) => r.requesterId?.name },
           { title: 'Học sinh', render: (_, r) => r.studentId?.name || '—' },
           { title: 'Lý do', dataIndex: 'reason' },
+          { title: 'Phạm vi nghỉ', render: (_, r) => r.type !== 'TEACHER_ABSENCE' ? '—' : r.absenceScope === 'PERIODS'
+            ? <div>{(r.absenceSlots || []).map((s, i) => <div key={i}>{dayjs(s.date).format('DD/MM/YYYY')} · Tiết {s.period} · {s.classId?.name} · {s.subjectId?.name}</div>)}</div>
+            : 'Cả ngày / khoảng ngày' },
           { title: 'Lý do hủy', dataIndex: 'cancellationNote' },
           { title: 'Lịch bù', render: (_, r) => r.makeup ? <span>
             {r.makeup.classId?.name} · {r.makeup.subjectId?.name}<br />
@@ -192,26 +200,37 @@ const LeavePage = () => {
           </Form.Item>
         </Form>
       </Modal>
-      <Modal open={open} title="Gửi đơn từ" onCancel={() => setOpen(false)} onOk={() => form.submit()}>
+      <Modal open={open} title="Gửi đơn từ" confirmLoading={submitting} onCancel={() => { if (!submitting) setOpen(false); }} onOk={() => form.submit()}>
         <Form
           form={form}
           layout="vertical"
+          disabled={submitting}
           onFinish={async (v) => {
-            const { makeupSource: _makeupSource, ...payload } = v;
+            if (submitting) return;
+            const { makeupSource: _makeupSource, absenceChoices: _absenceChoices, absenceScope: _absenceScope, absenceSlots: _absenceSlots, ...payload } = v;
             if (v.type === 'MAKEUP_CLASS') { payload.fromDate = v.makeup?.date; payload.toDate = v.makeup?.date; }
-            const res = await createLeaveApi(payload);
-            if (res?.EC === 0) {
-              message.success(res.EM);
-              setOpen(false);
-              form.resetFields();
-              load();
-            } else message.error(res?.EM);
+            if (v.type === 'TEACHER_ABSENCE' && isTeacher) {
+              payload.absenceScope = v.absenceScope || 'DAY';
+              if (payload.absenceScope === 'PERIODS') { payload.absenceSlots = v.absenceSlots; payload.toDate = v.fromDate; }
+            }
+            setSubmitting(true);
+            try {
+              const res = await createLeaveApi(payload);
+              if (res?.EC === 0) {
+                message.success(res.EM);
+                setOpen(false);
+                form.resetFields();
+                load();
+              } else { message.error(res?.EM || 'Gửi đơn thất bại'); setMakeupRefresh(n => n + 1); }
+            } catch {
+              message.error('Gửi đơn thất bại. Vui lòng thử lại.'); setMakeupRefresh(n => n + 1);
+            } finally { setSubmitting(false); }
           }}
         >
           <Form.Item name="type" label="Loại đơn" rules={[{ required: true }]}>
             <Select
               options={typeOptions}
-              onChange={(v) => { setSelectedType(v); form.setFieldsValue({ makeup: undefined, makeupSource: undefined }); }}
+              onChange={(v) => { setSelectedType(v); form.setFieldsValue({ makeup: undefined, makeupSource: undefined, absenceScope: 'DAY', absenceSlots: [], absenceChoices: [] }); }}
               disabled={typeOptions.length <= 1}
             />
           </Form.Item>
@@ -223,8 +242,9 @@ const LeavePage = () => {
           <Form.Item name="reason" label="Lý do" rules={[{ required: true }]}>
             <Input.TextArea />
           </Form.Item>
-          {selectedType === 'MAKEUP_CLASS' && <MakeupFields form={form} teacherId={user?._id} />}
-          {selectedType !== 'MAKEUP_CLASS' && <>
+          {selectedType === 'MAKEUP_CLASS' && <MakeupFields form={form} teacherId={user?._id} refresh={makeupRefresh} />}
+          {selectedType === 'TEACHER_ABSENCE' && isTeacher && <TeacherAbsenceFields form={form} teacherId={user?._id} />}
+          {selectedType !== 'MAKEUP_CLASS' && !(selectedType === 'TEACHER_ABSENCE' && isTeacher) && <>
           <Form.Item name="fromDate" label="Từ ngày" rules={[{ required: true }]}>
             <Input type="date" />
           </Form.Item>

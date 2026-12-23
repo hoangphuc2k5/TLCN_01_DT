@@ -1,14 +1,23 @@
-import { Button, Select, Space, Table, message } from 'antd';
+import { useState } from 'react';
+import { Button, Form, Select, Space, Table, message } from 'antd';
 import ImportExcelButton from '../../components/ImportExcelButton';
+import GradeEntryPanel from './GradeEntryPanel';
+import { GRADE_COLUMNS, createGridRow, scoreNumber } from './grade-grid';
+import GradeScoreDetails from './GradeScoreDetails';
 
-const GradebookPanel = ({ canEnter, canExportGrades, onOpenEntry, onImportDone, onExport, classes, subjects, displayRows, getClassificationTag, filterClass, setFilterClass, filterSubject, setFilterSubject, filterSemester, setFilterSemester }) => (
+const numberFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
+const GradebookPanel = ({ canEnter, canExportGrades, onImportDone, onExport, years, classes, subjects, displayRows, getClassificationTag, filterClass, setFilterClass, filterSubject, setFilterSubject, filterSemester, setFilterSemester }) => {
+  const [showAll, setShowAll] = useState(false);
+  const [form] = Form.useForm();
+  if (canEnter && !showAll) return <GradeEntryPanel form={form} years={years} classes={classes} subjects={subjects} load={onImportDone} onShowAll={() => setShowAll(true)} canExportGrades={canExportGrades} onExport={onExport} getClassificationTag={getClassificationTag} />;
+  return (
   <>
 
                 {(canEnter || canExportGrades) && (
                   <Space style={{ marginBottom: 16 }} wrap>
                     {canEnter && (
-                      <Button type="primary" onClick={onOpenEntry}>
-                        Nhập / cập nhật điểm
+                      <Button type="primary" onClick={() => setShowAll(false)}>
+                        Nhập điểm trực tiếp
                       </Button>
                     )}
                     {canEnter && <ImportExcelButton type="grades" onDone={onImportDone} />}
@@ -71,22 +80,20 @@ const GradebookPanel = ({ canEnter, canExportGrades, onOpenEntry, onImportDone, 
 
                 <Table
                   rowKey="_id"
+                  scroll={{ x: 1450 }}
                   dataSource={displayRows}
                   columns={[
-                    { title: 'Học sinh', render: (_, r) => r.studentId?.name },
+                    { title: 'Học sinh', render: (_, r) => <><span>{r.studentId?.name || '—'}</span><GradeScoreDetails row={createGridRow(r.studentId || {}, r)} /></> },
                     { title: 'Lớp', render: (_, r) => r.classId?.name },
                     { title: 'Môn', render: (_, r) => r.subjectId?.name },
                     { title: 'HK', dataIndex: 'semester' },
-                    { title: 'ĐTB', dataIndex: 'average' },
+                    ...GRADE_COLUMNS.map(column => ({ title: column.label, render: (_, row) => { const value = scoreNumber(createGridRow(row.studentId || {}, row).values[column.key]); return value == null ? '—' : numberFormat.format(value); } })),
+                    { title: 'ĐTB', dataIndex: 'average', render: value => value == null ? '—' : numberFormat.format(value) },
                     { title: 'Xếp loại', dataIndex: 'classification', render: (v) => getClassificationTag(v) },
-                    {
-                      title: 'Chi tiết',
-                      render: (_, r) =>
-                        (r.scores || []).map((s) => `${s.type}:${s.score}`).join(' | '),
-                    },
                   ]}
                 />
   </>
-);
+  );
+};
 
 export default GradebookPanel;

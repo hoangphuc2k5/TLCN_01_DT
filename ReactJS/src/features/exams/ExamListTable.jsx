@@ -1,11 +1,13 @@
 import { memo, useMemo } from 'react';
 import { Button, Space, Table, Tag } from 'antd';
+import { gradeTargetLabel } from '../../components/GradeTargetField';
 
 const ExamListTable = ({ exams, loading, isStudent, canPublish, onStartExam, onPublishExam }) => {
   const columns = useMemo(() => [
     { title: 'Đề thi', dataIndex: 'title' },
     { title: 'Môn', render: (_, exam) => exam.subjectId?.name || '—' },
     { title: 'Lớp', render: (_, exam) => exam.classId?.name || '—' },
+    { title: 'Cột điểm', render: (_, exam) => exam.gradeTarget ? `${gradeTargetLabel(exam.gradeTarget)} · HK${exam.gradeTarget.semester}` : 'Không ghi tự động' },
     { title: 'Số câu', render: (_, exam) => `${exam.questions?.length || 0} câu` },
     { title: 'Thời gian', render: (_, exam) => `${exam.durationMinutes || 45} phút` },
     {

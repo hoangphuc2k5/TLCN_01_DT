@@ -72,8 +72,7 @@ function createFileService(dependencies) {
     const info = validateFile(file);
     const settings = config();
     if (file.buffer.length > settings.maxBytes) throw new ApiError(413, 'File vượt giới hạn tải lên');
-    if (data.isShared !== undefined && !['true', 'false', true, false].includes(data.isShared)) throw new ApiError(400, 'isShared không hợp lệ');
-    const payload = await dependencies.services["resource"].materialPayload(actor, { ...data, fileUrl: '', fileType: 'FILE', isShared: data.isShared !== 'false' && data.isShared !== false });
+    const payload = await dependencies.services["resource"].materialPayload(actor, { ...data, fileUrl: '', fileType: 'FILE' });
     const asset = persistence.assetNewDocument({ ...info, schoolId: payload.schoolId, uploadedBy: actor._id, sizeBytes: file.buffer.length,
       sha256: createHash('sha256').update(file.buffer).digest('hex'), driver: settings.driver, bucket: settings.bucket,
       key: `${payload.schoolId}/${randomUUID()}` });

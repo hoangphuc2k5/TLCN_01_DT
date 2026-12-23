@@ -8,8 +8,7 @@ async function login(page, account) {
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
-test('teacher records attendance and parent sees only their child status', async ({ browser }) => {
-  const baseURL = 'http://127.0.0.1:5175';
+test('teacher records attendance and parent sees only their child status', async ({ browser, baseURL }) => {
   const teacherContext = await browser.newContext({ baseURL, timezoneId: 'UTC' });
   const parentContext = await browser.newContext({ baseURL, timezoneId: 'UTC' });
   const teacherPage = await teacherContext.newPage();
@@ -17,6 +16,7 @@ test('teacher records attendance and parent sees only their child status', async
   let restoreAttendance;
 
   try {
+    await teacherPage.clock.setFixedTime(new Date('2026-09-07T01:00:00Z'));
     await login(teacherPage, 'teacher0');
     const history = teacherPage.waitForResponse(r => r.url().endsWith('/v1/api/attendance') && r.request().method() === 'GET');
     await teacherPage.goto('/attendance');
@@ -32,9 +32,8 @@ test('teacher records attendance and parent sees only their child status', async
     const subjectOption = teacherPage.locator('.ant-select-item-option:visible').filter({ hasText: 'QA Math' });
     await expect(subjectOption).toBeVisible();
     await subjectOption.click();
-    await teacherPage.getByPlaceholder('Chọn thời điểm').fill('01/09/2026');
-    await teacherPage.getByPlaceholder('Chọn thời điểm').press('Enter');
-    await teacherPage.getByPlaceholder('Tiết').fill('1');
+    await teacherPage.getByLabel('Tiết', { exact: true }).locator('xpath=ancestor::div[contains(@class,"ant-select-selector")]').click();
+    await teacherPage.locator('.ant-select-item-option:visible').filter({ hasText: 'Tiết 1' }).click();
     const studentRow = teacherPage.getByRole('row').filter({ hasText: 'student 0' });
     const peerRow = teacherPage.getByRole('row').filter({ hasText: 'peer 0' });
     await studentRow.getByRole('combobox').click();
@@ -49,9 +48,9 @@ test('teacher records attendance and parent sees only their child status', async
     await saveButton.click();
     const saveResponse = await saved;
     const savePayload = (await saveRequest).postDataJSON();
-    restoreAttendance = { classId: savePayload.classId, studentIds: savePayload.records.map(record => record.studentId) };
+    restoreAttendance = { classId: savePayload.classId, subjectId: savePayload.subjectId, studentIds: savePayload.records.map(record => record.studentId) };
     expect(saveResponse.status()).toBe(200);
-    expect(savePayload.date).toBe('2026-09-01T00:00:00.000Z');
+    expect(savePayload.date).toBe('2026-09-07');
 
     await login(parentPage, 'parent0');
     const parentHistory = parentPage.waitForResponse(r => r.url().endsWith('/v1/api/attendance') && r.request().method() === 'GET');
@@ -62,7 +61,7 @@ test('teacher records attendance and parent sees only their child status', async
     let recordedRow;
     for (let index = 0; index < await classRows.count(); index += 1) {
       const candidate = classRows.nth(index);
-      if (await candidate.getByRole('cell').nth(2).innerText() === '1') {
+      if (await candidate.getByRole('cell').nth(1).innerText() === '07/09/2026') {
         recordedRow = candidate;
         break;
       }
@@ -75,7 +74,7 @@ test('teacher records attendance and parent sees only their child status', async
     await expect(parentPage.getByRole('row').filter({ hasText: 'peer 0' })).toHaveCount(0);
   } finally {
     if (restoreAttendance) {
-      await teacherPage.evaluate(async ({ classId, studentIds }) => {
+      await teacherPage.evaluate(async ({ classId, subjectId, studentIds }) => {
         const response = await fetch('/v1/api/attendance', {
           method: 'POST',
           headers: {
@@ -84,7 +83,8 @@ test('teacher records attendance and parent sees only their child status', async
           },
           body: JSON.stringify({
             classId,
-            date: '2026-09-01T00:00:00.000Z',
+            subjectId,
+            date: '2026-09-07',
             period: 1,
             records: studentIds.map(studentId => ({ studentId, status: 'PRESENT' })),
           }),

@@ -59,6 +59,7 @@ const request = async (method, path, actor, body, extraHeaders = {}) => {
 before(async () => {
   mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(mongo.getUri());
+  // Merchant uniqueness is enforced by an index; wait for it before writing fixtures.
   await SchoolPaymentSettings.init();
   await Role.create(Object.entries(ROLE_PERMISSIONS).map(([code, keys]) => ({
     code, name: code, level: DEFAULT_ROLE_LEVELS[code], permissions: legacyPermissionsToEntries(keys),

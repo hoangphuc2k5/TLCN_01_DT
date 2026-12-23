@@ -114,3 +114,13 @@ test('rejects imports from actors outside a school', async () => {
   const { service } = createService();
   await assert.rejects(service.importFees({ _id: 'global-actor' }, makeWorkbook([])), /thuộc trường/);
 });
+
+test('exam import accepts serialized grade targets and rejects malformed metadata before creating an exam', async () => {
+  const { service, calls } = createService();
+  const workbook = makeWorkbook([{ type: 'MCQ', prompt: '2 + 2?', optionA: '3', optionB: '4', correctKey: 'B', points: 1 }]);
+  const gradeTarget = { semester: 2, type: 'ORAL', oralSlot: 3 };
+  await service.importExam(actor, workbook, { classId: 'class-1', subjectId: 'subject-1', gradeTarget: JSON.stringify(gradeTarget) });
+  assert.deepEqual(calls.exams[0][1].gradeTarget, gradeTarget);
+  await assert.rejects(service.importExam(actor, workbook, { gradeTarget: '{' }), error => error.statusCode === 400);
+  assert.equal(calls.exams.length, 1);
+});

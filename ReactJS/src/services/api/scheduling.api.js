@@ -18,6 +18,8 @@ export const getLeavesApi = (params) => axios.get('/v1/api/leave-requests', { pa
 
 export const createLeaveApi = (data) => axios.post('/v1/api/leave-requests', data);
 
+export const getMakeupAvailabilityApi = (data) => axios.post('/v1/api/leave-requests/makeup-availability', data);
+
 export const reviewLeaveApi = (id, data) =>
   axios.patch(`/v1/api/leave-requests/${id}/review`, data);
 

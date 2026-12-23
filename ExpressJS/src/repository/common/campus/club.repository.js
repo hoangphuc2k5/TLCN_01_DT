@@ -42,6 +42,18 @@ class ClubRepository {
     return this.models["retake-request"].find(arg1).populate('studentId', 'name code classId').populate('subjectId', 'name code').populate('academicYearId', 'name').sort(arg2);
   }
 
+  retakeAssignmentsFind(filter) {
+    return this.models['teacher-assignment'].find(filter).select('classId subjectId academicYearId').lean();
+  }
+
+  retakeStudentsFind(filter) {
+    return this.models.user.find(filter).select('classId classHistory').lean();
+  }
+
+  retakeClassesFind(filter) {
+    return this.models.class.find(filter).select('academicYearId').lean();
+  }
+
   studentFindById(arg1) {
     return this.models["user"].findById(arg1).select('schoolId classId role');
   }

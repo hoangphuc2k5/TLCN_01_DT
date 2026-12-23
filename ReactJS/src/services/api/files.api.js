@@ -42,7 +42,7 @@ export const importExamFileApi = (file, meta = {}) => {
   const fd = new FormData();
   fd.append('file', file);
   Object.entries(meta).forEach(([k, v]) => {
-    if (v !== undefined && v !== null) fd.append(k, v);
+    if (v !== undefined && v !== null) fd.append(k, k === 'gradeTarget' ? JSON.stringify(v) : v);
   });
   return axios.post('/v1/api/import/exams', fd, { timeout: 120000 });
 };

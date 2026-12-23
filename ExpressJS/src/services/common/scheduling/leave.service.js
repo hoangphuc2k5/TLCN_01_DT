@@ -4,11 +4,11 @@ function createLeaveService(dependencies) {
   const eventBus = dependencies.eventBus;
   const { LEAVE_STATUS, LEAVE_TYPES } = require("../../../config/constants/status.config");
   const { ROLES } = require("../../../config/constants/roles.config");
+  const { USER_DISPLAY_FIELDS } = require('../../../config/constants/user-reference.config');
   const { schoolScope, objectId } = dependencies.services["data-scope"];
   const cache = dependencies.services["role-permission-cache"];
   const schedule = dependencies.services["teaching-schedule"];
   const scheduleTransaction = dependencies.services["schedule-transaction"];
-  const dates = dependencies.services["schedule-dates"];
   
   const homeroomStudentIds = async (actor) => {
     const classes = await persistence.classesFind({ schoolId: actor.schoolId, homeroomTeacherId: actor._id });
@@ -33,7 +33,13 @@ function createLeaveService(dependencies) {
     }
   
     return persistence.listLeavesFind(filter, {
-      populate: 'requesterId studentId reviewedBy makeup.classId makeup.subjectId',
+      populate: [
+        { path: 'requesterId', select: USER_DISPLAY_FIELDS },
+        { path: 'studentId', select: USER_DISPLAY_FIELDS },
+        { path: 'reviewedBy', select: USER_DISPLAY_FIELDS },
+        { path: 'makeup.classId' }, { path: 'makeup.subjectId' },
+        { path: 'absenceSlots.classId' }, { path: 'absenceSlots.subjectId' },
+      ],
       limit: 100,
     });
   };
@@ -65,9 +71,11 @@ function createLeaveService(dependencies) {
   
     const type = data.type;
   
-    let makeup;
+    let makeup, absence;
     if (type === LEAVE_TYPES.MAKEUP_CLASS) makeup = await schedule.prepareMakeup(actor, data.makeup);
-    if (type === LEAVE_TYPES.TEACHER_ABSENCE) dates.daysBetween(data.fromDate, data.toDate, 366);
+    if (type === LEAVE_TYPES.MAKEUP_CLASS) await schedule.validateMakeup({ requesterId: actor._id, schoolId: actor.schoolId, makeup });
+    if (type === LEAVE_TYPES.TEACHER_ABSENCE) absence = await schedule.prepareAbsence(actor, data);
+    if (type !== LEAVE_TYPES.TEACHER_ABSENCE && (data.absenceScope === 'PERIODS' || data.absenceSlots?.length)) throw new ApiError(400, 'Loại đơn không hỗ trợ nghỉ theo tiết');
   
     const studentId =
       actor.role === ROLES.STUDENT
@@ -97,6 +105,7 @@ function createLeaveService(dependencies) {
       toDate: makeup?.date || data.toDate,
       makeupProposal: typeof data.makeupProposal === 'string' ? data.makeupProposal.slice(0, 2000) : undefined,
       makeup,
+      ...absence,
       status: LEAVE_STATUS.PENDING,
     });
   };

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "start": "vite",
+    "demo:full": "node scripts/demo-web.mjs",
     "build": "vite build",
     "postbuild": "node scripts/check-build-budget.mjs",
     "preview": "vite preview",

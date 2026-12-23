@@ -24,6 +24,8 @@ function createHomeworkService(dependencies) {
       clauses.push({ classId: { $in: students.map(s => s.classId).filter(Boolean) }, status: { $in: ['PUBLISHED', 'CLOSED'] } });
     } else if (teachers.includes(actor.role)) {
       clauses.push({ teacherId: actor._id });
+      const assignments = await persistence.assignmentsFind({ ...(await schoolScope(actor)), teacherId: actor._id });
+      clauses.push(assignments.length ? { $or: assignments.map(({ classId, subjectId, academicYearId }) => ({ classId, subjectId, academicYearId })) } : { _id: { $in: [] } });
     }
     return { $and: clauses };
   };
@@ -38,6 +40,7 @@ function createHomeworkService(dependencies) {
     const subjectId = objectId(data.subjectId, 'subjectId');
     const academicYearId = objectId(data.academicYearId, 'academicYearId');
     const teacherId = objectId(data.teacherId || actor._id, 'teacherId');
+    if (teachers.includes(actor.role) && String(teacherId) !== String(actor._id)) throw new ApiError(403, 'Giáo viên chỉ được giao bài theo phân công của mình');
     await reference("class", classId, schoolId, { academicYearId });
     await reference("subject", subjectId, schoolId);
     const year = await reference("academic-year", academicYearId, schoolId);
@@ -78,6 +81,7 @@ function createHomeworkService(dependencies) {
     if (!data.title || typeof data.title !== 'string' || !data.title.trim()) throw new ApiError(400, 'Thiếu tiêu đề bài tập');
     const schoolId = await targetSchool(actor, data.schoolId);
     const refs = await validateReferences(actor, data, schoolId);
+    const gradeTarget = await dependencies.services.grade.validateTarget(actor, data.gradeTarget);
     const availableFrom = data.availableFrom ? parseDate(data.availableFrom, 'Thời điểm mở bài') : new Date();
     const dueAt = parseDate(data.dueAt, 'Hạn nộp');
     const lateUntil = data.lateUntil ? parseDate(data.lateUntil, 'Hạn nộp trễ') : null;
@@ -85,32 +89,35 @@ function createHomeworkService(dependencies) {
     const maxScore = data.maxScore === undefined ? 10 : Number(data.maxScore);
     if (!Number.isFinite(maxScore) || maxScore <= 0 || maxScore > 100) throw new ApiError(400, 'Điểm tối đa phải từ 0 đến 100');
     return persistence.createHomeworkCreate({ schoolId, classId: refs.classId, subjectId: refs.subjectId, academicYearId: refs.academicYearId, teacherId: refs.teacherId, title: data.title.trim(), instructions: String(data.instructions || '').trim(), availableFrom, dueAt,
-      lateUntil, allowLate: !!data.allowLate, maxScore, status: 'DRAFT' });
+      lateUntil, allowLate: !!data.allowLate, maxScore, gradeTarget, status: 'DRAFT' });
   };
   const updateHomework = async (actor, id, data) => {
     const row = await getHomework(actor, id); assertOwner(actor, row);
     if (row.status !== 'DRAFT') throw new ApiError(409, 'Chỉ sửa được bài tập đang nháp');
-    const allowed = ['title', 'instructions', 'availableFrom', 'dueAt', 'lateUntil', 'allowLate', 'maxScore'];
+    const allowed = ['title', 'instructions', 'availableFrom', 'dueAt', 'lateUntil', 'allowLate', 'maxScore', 'gradeTarget'];
     const merged = { ...row.toObject(), ...Object.fromEntries(allowed.filter(k => data[k] !== undefined).map(k => [k, data[k]])) };
     const refs = await validateReferences(actor, merged, row.schoolId);
+    const gradeTarget = await dependencies.services.grade.validateTarget(actor, merged.gradeTarget);
     const availableFrom = parseDate(merged.availableFrom, 'Thời điểm mở bài');
     const dueAt = parseDate(merged.dueAt, 'Hạn nộp');
     const lateUntil = merged.lateUntil ? parseDate(merged.lateUntil, 'Hạn nộp trễ') : null;
     if (dueAt <= availableFrom || (lateUntil && lateUntil < dueAt) || availableFrom < refs.year.startDate || dueAt > refs.year.endDate || (lateUntil && lateUntil > refs.year.endDate)) throw new ApiError(400, 'Mốc thời gian bài tập không hợp lệ');
     const maxScore = Number(merged.maxScore);
     if (!Number.isFinite(maxScore) || maxScore <= 0 || maxScore > 100) throw new ApiError(400, 'Điểm tối đa phải từ 0 đến 100');
-    Object.assign(row, { classId: refs.classId, subjectId: refs.subjectId, academicYearId: refs.academicYearId, teacherId: refs.teacherId, title: String(merged.title || '').trim(), instructions: String(merged.instructions || '').trim(), availableFrom, dueAt, lateUntil, allowLate: !!merged.allowLate, maxScore });
+    Object.assign(row, { classId: refs.classId, subjectId: refs.subjectId, academicYearId: refs.academicYearId, teacherId: refs.teacherId, title: String(merged.title || '').trim(), instructions: String(merged.instructions || '').trim(), availableFrom, dueAt, lateUntil, allowLate: !!merged.allowLate, maxScore, gradeTarget });
     if (!row.title) throw new ApiError(400, 'Thiếu tiêu đề bài tập');
     return persistence.updateHomeworkSave(row);
   };
   const publishHomework = async (actor, id) => {
     const row = await getHomework(actor, id); assertOwner(actor, row);
+    if (teachers.includes(actor.role)) await validateReferences(actor, row, row.schoolId);
     const updated = await persistence.updatedFindOneAndUpdate({ _id: row._id, status: 'DRAFT' }, { status: 'PUBLISHED' }, { new: true, runValidators: true });
     if (!updated) throw new ApiError(409, 'Bài tập đã được mở hoặc đã đóng');
     return updated;
   };
   const closeHomework = async (actor, id) => {
     const row = await getHomework(actor, id); assertOwner(actor, row);
+    if (teachers.includes(actor.role)) await validateReferences(actor, row, row.schoolId);
     const updated = await persistence.updatedFindOneAndUpdate2({ _id: row._id, status: 'PUBLISHED' }, { status: 'CLOSED' }, { new: true });
     if (!updated) throw new ApiError(409, 'Bài tập không ở trạng thái đang mở');
     return updated;
@@ -141,20 +148,27 @@ function createHomeworkService(dependencies) {
       return persistence.listSubmissionsFind2({ homeworkId: row._id, studentId: { $in: ids } }, { submittedAt: -1 });
     }
     assertOwner(actor, row);
+    if (teachers.includes(actor.role)) await validateReferences(actor, row, row.schoolId);
     return persistence.listSubmissionsFind3({ homeworkId: row._id, status: { $ne: 'UPLOADING' } }, { submittedAt: 1 });
   };
   const gradeSubmission = async (actor, id, data) => {
     const submission = await persistence.submissionFindById(objectId(id));
     if (!submission) throw new ApiError(404, 'Không tìm thấy bài nộp');
     const row = await getHomework(actor, submission.homeworkId); assertOwner(actor, row);
+    if (teachers.includes(actor.role)) await validateReferences(actor, row, row.schoolId);
     const score = Number(data.score);
     if (!Number.isFinite(score) || score < 0 || score > row.maxScore) throw new ApiError(400, 'Điểm không hợp lệ');
     const feedback = typeof data.feedback === 'string' ? data.feedback.trim() : '';
     const updated = await persistence.updatedFindOneAndUpdate3({ _id: submission._id, status: 'SUBMITTED' }, { score, feedback, status: 'GRADED', gradedBy: actor._id, gradedAt: new Date() }, { new: true, runValidators: true });
     if (!updated) throw new ApiError(409, 'Bài nộp đã được chấm');
+    if (row.gradeTarget) {
+      try { await dependencies.services.grade.syncHomeworkScore(actor, updated._id); }
+      catch { /* Grading is complete; a tracked sync failure remains retryable without regrading. */ }
+      return persistence.submissionFindById(updated._id);
+    }
     return updated;
   };
-  return { listHomeworks, getHomework, createHomework, updateHomework, publishHomework, closeHomework, submitHomework, listSubmissions, gradeSubmission, assertSubmissionOpen };
+  return { assignmentScope, listHomeworks, getHomework, createHomework, updateHomework, publishHomework, closeHomework, submitHomework, listSubmissions, gradeSubmission, assertSubmissionOpen };
   
 }
 

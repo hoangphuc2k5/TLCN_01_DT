@@ -4,12 +4,14 @@ function createFeeService(dependencies) {
   const { isTransactionUnavailable } = require('../../utils/common/database/transaction-error.util');
   const { FEE_STATUS } = require("../../config/constants/status.config");
   const { ROLES } = require("../../config/constants/roles.config");
+  const { USER_DISPLAY_FIELDS } = require('../../config/constants/user-reference.config');
   const { buildExportScope } = dependencies.services["export-scope"];
   const { targetSchool, reference } = dependencies.services["write-scope"];
   const { schoolScope, objectId } = dependencies.services["data-scope"];
   const User = "user";
   const AcademicYear = "academic-year";
   const { normalizeLineItems, totalOf, recalculateLineItems, allocatePayment, withLineItemStatus, money } = dependencies.services["fee-invoice-accounting"];
+  const invoicePopulate = [{ path: 'studentId', select: USER_DISPLAY_FIELDS }, { path: 'academicYearId', select: 'name isCurrent' }];
   
   const refreshStatus = (invoice) => {
     const paidAmount = Number(invoice.paidAmount || 0);
@@ -46,13 +48,7 @@ function createFeeService(dependencies) {
       if (!Object.values(FEE_STATUS).includes(query.status)) throw new ApiError(400, 'Invalid fee status');
       filter.$and.push(statusFilter(query.status, new Date()));
     }
-    const rows = await persistence.rowsFind(filter, {
-      populate: [
-        { path: 'studentId', select: 'name code email classId' },
-        { path: 'academicYearId', select: 'name isCurrent' },
-      ],
-      limit: 200,
-    });
+    const rows = await persistence.rowsFind(filter, { populate: invoicePopulate, limit: 200 });
     return rows.map((row) => withLineItemStatus(refreshStatus(row)));
   };
   
@@ -87,13 +83,7 @@ function createFeeService(dependencies) {
   const listDebtors = async (actor, query = {}) => {
     const { filter } = await buildExportScope(actor, 'fees', query);
     filter.$and.push({ $expr: { $gt: [{ $subtract: ['$amount', '$paidAmount'] }, 0] } });
-    const rows = await persistence.rowsFind2(filter, {
-      populate: [
-        { path: 'studentId', select: 'name code email classId' },
-        { path: 'academicYearId', select: 'name isCurrent' },
-      ],
-      limit: 300,
-    });
+    const rows = await persistence.rowsFind2(filter, { populate: invoicePopulate, limit: 300 });
     return rows.filter(row => new Date(row.dueDate) < new Date() || row.status !== FEE_STATUS.PAID)
       .map(row => ({ ...withLineItemStatus(refreshStatus(row)), outstanding: Math.max(0, Number(row.amount) - Number(row.paidAmount || 0)) }));
   };
@@ -190,8 +180,8 @@ function createFeeService(dependencies) {
     return persistence.listPaymentsFind(filter, {
       populate: [
         { path: 'invoiceId', select: 'title amount paidAmount status dueDate' },
-        { path: 'studentId', select: 'name code email' },
-        { path: 'recordedBy', select: 'name email' },
+        { path: 'studentId', select: USER_DISPLAY_FIELDS },
+        { path: 'recordedBy', select: USER_DISPLAY_FIELDS },
       ],
       limit: 200,
     });
