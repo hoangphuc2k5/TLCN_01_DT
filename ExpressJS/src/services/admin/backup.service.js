@@ -11,7 +11,7 @@ const repository = dependencies.persistence;
 const fileStorage = dependencies.services['file-storage'];
 
 async function readAsset(asset, localRoot) {
-  if (asset.driver === 's3') return fileStorage.adapter('s3').read(asset);
+  if (asset.driver !== 'local') return fileStorage.adapter(asset.driver).read(asset);
   const filename = await safePath(path.join(localRoot, ...asset.key.split('/')));
   requireThat((await fs.lstat(filename)).isFile(), 'FILE_NOT_REGULAR');
   return createReadStream(filename, { highWaterMark: 65536 });

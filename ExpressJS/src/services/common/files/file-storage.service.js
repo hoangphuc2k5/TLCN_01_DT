@@ -35,6 +35,7 @@ function createFileStorageService(_dependencies) {
       },
       remove: async asset => { await fs.rm(localPath(asset.key), { force: true }); },
     };
+    if (driver === 'vps') return require('../../../utils/common/files/vps-storage.adapter').createAdapter();
     if (driver !== 's3') throw new Error('Unknown storage driver');
     s3 ||= createS3Storage(new S3Client({
       region: process.env.AWS_REGION || 'us-east-1',
