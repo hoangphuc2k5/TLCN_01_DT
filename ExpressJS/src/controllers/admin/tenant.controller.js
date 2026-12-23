@@ -24,6 +24,10 @@ const listSchools = asyncHandler(async (req, res) => {
   return success(res, responseDto.fromService(await tenantService.listSchools(req.user, requestDto.query(req))));
 });
 
+const schoolEducationStats = asyncHandler(async (req, res) => {
+  return success(res, responseDto.fromService(await tenantService.schoolEducationStats(req.user, requestDto.query(req))));
+});
+
 const createSchool = asyncHandler(async (req, res) => {
   return success(res, responseDto.fromService(await tenantService.createSchool(req.user, requestDto.body(req))), 'Tạo trường thành công', 201);
 });
@@ -37,4 +41,4 @@ const deleteSchool = asyncHandler(async (req, res) => {
   return success(res, responseDto.fromService(true), 'Xóa trường thành công');
 });
 
-module.exports = { listClusters, createCluster, updateCluster, deleteCluster, listSchools, createSchool, updateSchool, deleteSchool };
+module.exports = { listClusters, createCluster, updateCluster, deleteCluster, listSchools, schoolEducationStats, createSchool, updateSchool, deleteSchool };

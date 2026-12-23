@@ -9,6 +9,7 @@ export const updateClusterApi = (id, data) => axios.put(`/v1/api/clusters/${id}`
 export const deleteClusterApi = (id) => axios.delete(`/v1/api/clusters/${id}`);
 
 export const getSchoolsApi = (params) => axios.get('/v1/api/schools', { params });
+export const getSchoolEducationLevelStatsApi = (params) => axios.get('/v1/api/schools/education-level-stats', { params });
 
 export const createSchoolApi = (data) => axios.post('/v1/api/schools', data);
 
@@ -40,7 +41,7 @@ export const updateRoleApi = (id, data) => axios.put(`/v1/api/roles/${id}`, data
 
 export const deleteRoleApi = (id) => axios.delete(`/v1/api/roles/${id}`);
 
-export const getAcademicYearsApi = () => axios.get('/v1/api/academic-years');
+export const getAcademicYearsApi = (params) => axios.get('/v1/api/academic-years', { params });
 
 export const createAcademicYearApi = (data) => axios.post('/v1/api/academic-years', data);
 

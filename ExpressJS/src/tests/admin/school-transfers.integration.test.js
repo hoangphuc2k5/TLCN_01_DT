@@ -32,6 +32,7 @@ test('validates request and limits creation to source administrators', async () 
   await assert.rejects(service.create(fromAdmin, { ...payload(), reason: ' ' }), fails(400));
   await assert.rejects(service.create(fromAdmin, { ...payload(), toSchoolId: from._id }), fails(400));
   await assert.rejects(service.create(fromAdmin, { ...payload(), requestedDate: 'bad' }), fails(400));
+  await assert.rejects(service.create(fromAdmin, { ...payload(), requestedDate: '2026-02-31' }), fails(400));
 });
 test('deduplicates concurrent requests and scopes visibility to the two schools', async () => {
   const results = await Promise.allSettled([service.create(fromAdmin, payload()), service.create(fromAdmin, payload())]);
@@ -149,14 +150,14 @@ test('notification failure rolls back reception and sends no live event; retry e
   const emitted = [];
   const listener = notice => { if (String(notice.meta?.transferId) === String(request._id)) emitted.push(notice); };
   eventBus.on('notification.created', listener);
-  const original = models.notification.create;
+  const original = models.notification.insertMany;
   try {
-    models.notification.create = async function (...args) {
+    models.notification.insertMany = async function (...args) {
       await original.apply(this, args);
       throw new Error('Simulated notification persistence failure');
     };
     await assert.rejects(service.decide(toAdmin, request._id, { action: 'accept', classId: target._id }), /Simulated notification/);
-    models.notification.create = original;
+    models.notification.insertMany = original;
     assert.equal((await models['school-transfer'].findById(request._id)).status, 'APPROVED');
     assert.equal(String((await models.user.findById(pupil._id)).schoolId), String(from._id));
     assert.equal(await models.notification.countDocuments({ 'meta.transferId': request._id, 'meta.status': 'ACCEPTED' }), 0);
@@ -167,7 +168,7 @@ test('notification failure rolls back reception and sends no live event; retry e
     await assert.rejects(service.decide(toAdmin, request._id, { action: 'accept', classId: target._id }), fails(409));
     assert.equal(emitted.length, 1);
   } finally {
-    models.notification.create = original;
+    models.notification.insertMany = original;
     eventBus.off('notification.created', listener);
   }
 });
@@ -179,4 +180,169 @@ test('no notifications are sent for cancelled or source-rejected requests', asyn
     await service.decide(fromAdmin, request._id, { action, note: 'Trường đi dừng xử lý' });
     assert.equal(await models.notification.countDocuments({ 'meta.transferId': request._id }), 0);
   }
+});
+
+test('checks all school combinations based on the individual grade and intended level', async () => {
+  const configurations = [
+    ['PRIMARY'], ['SECONDARY'], ['HIGH'], ['PRIMARY', 'SECONDARY'],
+    ['SECONDARY', 'HIGH'], ['PRIMARY', 'SECONDARY', 'HIGH'],
+  ];
+  const levels = ['PRIMARY', 'SECONDARY', 'HIGH'];
+  const grades = [5, 9, 12];
+  const schools = await models.school.create(configurations.map((educationLevels, index) => ({
+    name: `Matrix ${index}`, code: `MATRIX-${index}`, subdomain: `matrix-${index}`,
+    clusterId: from.clusterId, educationLevels,
+  })));
+  const destinations = await models.school.create(configurations.map((educationLevels, index) => ({
+    name: `Destination ${index}`, code: `MATRIX-DEST-${index}`, subdomain: `matrix-dest-${index}`,
+    clusterId: to.clusterId, educationLevels,
+  })));
+  const years = await models['academic-year'].create(schools.map(school => ({
+    schoolId: school._id, name: '2026-2027', startDate: '2026-08-01', endDate: '2027-06-30',
+  })));
+  const pupils = [];
+  for (const [index, school] of schools.entries()) {
+    const classes = await models.class.create(configurations[index].map(level => ({
+      schoolId: school._id, academicYearId: years[index]._id, name: level, gradeLevel: grades[levels.indexOf(level)],
+    })));
+    pupils.push(...await models.user.create(classes.map(classroom => ({
+      name: `Pupil ${classroom.name}`,
+      email: `${classroom._id}@test.invalid`, role: 'STUDENT', schoolId: school._id, classId: classroom._id,
+    }))));
+  }
+  for (const [schoolIndex, destination] of destinations.entries()) {
+    for (const [position, toEducationLevel] of levels.entries()) {
+      const preview = await service.previewCreate({ role: 'SUPER_ADMIN' }, {
+        ...payload(), studentIds: pupils.map(row => row._id), toSchoolId: destination._id, toEducationLevel,
+      });
+      assert.equal(preview.results.length, pupils.length);
+      for (const [index, row] of preview.results.entries()) {
+        const sourceLevel = pupils[index].name.split(' ')[1];
+        const delta = position - levels.indexOf(sourceLevel);
+        assert.equal(row.ok, configurations[schoolIndex].includes(toEducationLevel) && [0, 1].includes(delta),
+          `${pupils[index].schoolId} / ${sourceLevel} → ${configurations[schoolIndex]} / ${toEducationLevel}`);
+      }
+    }
+  }
+});
+
+test('submits a mixed batch directly, authorizes the destination principal, and supports deferred next-level placement', async () => {
+  const year = await models['academic-year'].findOne({ schoolId: from._id });
+  const middleClass = await models.class.create({ schoolId: from._id, academicYearId: year._id, name: '9A', gradeLevel: 9 });
+  const middlePupil = await freshStudent();
+  await models.user.updateOne({ _id: middlePupil._id }, { classId: middleClass._id });
+  const lowerClass = await models.class.create({ schoolId: from._id, academicYearId: year._id, name: '5A', gradeLevel: 5 });
+  const lowerPupil = await freshStudent();
+  await models.user.updateOne({ _id: lowerPupil._id }, { classId: lowerClass._id });
+  const subject = await models.subject.findOne({ schoolId: from._id });
+  const poorResult = await models.grade.create({
+    schoolId: from._id, studentId: middlePupil._id, academicYearId: year._id, classId: middleClass._id,
+    subjectId: subject._id, teacherId: fromAdmin._id, semester: 2, scores: [{ type: 'MIDTERM', score: 1 }], average: 1,
+  });
+  const requestInput = { ...payload(), studentIds: [middlePupil._id, lowerPupil._id], toEducationLevel: 'HIGH' };
+  const preview = await service.previewCreate(fromAdmin, requestInput);
+  assert.equal(preview.succeeded, 1);
+  assert.match(preview.results[1].reason, /vượt cấp/);
+  const { results, succeeded, failed } = await service.createBatch(fromAdmin, requestInput);
+  assert.equal(succeeded, 1);
+  assert.equal(failed, 1);
+  const id = results[0]._id;
+  const detail = await service.detail(toAdmin, id);
+  assert.equal(detail.status, 'PENDING');
+  assert.ok(detail.sentAt);
+  assert.equal(detail.fromEducationLevel, 'SECONDARY');
+  assert.equal(detail.toEducationLevel, 'HIGH');
+  assert.equal(detail.handover.grades[0].average, 1);
+  assert.equal(await models.notification.countDocuments({ userId: toAdmin._id, 'meta.transferId': id, 'meta.status': 'PENDING' }), 1);
+  assert.equal((await service.createBatch(fromAdmin, requestInput)).succeeded, 0);
+  assert.equal(String((await models.user.findById(middlePupil._id)).schoolId), String(from._id));
+  for (const actor of [fromAdmin, stranger, { role: 'SUPER_ADMIN' }, { role: 'CLUSTER_ADMIN', clusterId: to.clusterId }]) {
+    await assert.rejects(service.decide(actor, id, { action: 'accept' }), fails(403));
+    await assert.rejects(service.decide(actor, id, { action: 'reject', note: 'Không nhận' }), fails(403));
+  }
+  await assert.rejects(service.decide(toAdmin, id, { action: 'reject', note: ' ' }), fails(400));
+  await service.decide(toAdmin, id, { action: 'start' });
+  assert.equal((await service.detail(toAdmin, id)).status, 'IN_REVIEW');
+  await assert.rejects(service.decide(toAdmin, id, { action: 'start' }), fails(409));
+  const reception = { action: 'accept', ids: [id, new mongoose.Types.ObjectId()] };
+  assert.equal((await service.previewDecisions(toAdmin, reception)).succeeded, 1);
+  assert.equal((await service.decideBatch(toAdmin, reception)).succeeded, 1);
+  const moved = await models.user.findById(middlePupil._id).select('+pendingSchoolTransferId');
+  assert.equal(String(moved.schoolId), String(to._id));
+  assert.equal(String(moved.pendingSchoolTransferId), String(id));
+  assert.equal(moved.classId, null);
+  assert.equal((await service.list(toAdmin, { unassigned: 'true', direction: 'incoming' })).total, 1);
+  await assert.rejects(service.decide(fromAdmin, id, { action: 'cancel', note: 'Hủy' }), fails(409));
+  await assert.rejects(service.decide(toAdmin, id, { action: 'assign', classId: target._id, gradeLevel: 9 }), fails(400));
+  await assert.rejects(services['student-transfer'].transfer(toAdmin, moved, { schoolId: to._id, classId: target._id }, {
+    transferReason: 'Chuyển lớp', transferSemester: 1,
+  }), fails(409));
+  await service.decide(toAdmin, id, { action: 'assign', classId: target._id });
+  const placed = await service.detail(toAdmin, id);
+  assert.equal(String(placed.toClassId._id), String(target._id));
+  assert.equal(placed.toGradeLevel, 10);
+  assert.deepEqual(placed.history.map(row => row.action), ['SUBMIT', 'START', 'ACCEPT', 'ASSIGN']);
+  assert.equal(String((await models.grade.findById(poorResult._id)).schoolId), String(from._id));
+
+  const next = await service.create(toAdmin, {
+    ...payload(), studentId: middlePupil._id, toSchoolId: other._id, toEducationLevel: 'HIGH',
+  });
+  const secondHandover = (await service.detail(stranger, next._id)).handover;
+  assert.equal(secondHandover.grades[0].average, 1);
+  assert.equal(String(secondHandover.schoolHistory[0]._id), String(id));
+  await service.decide(stranger, next._id, { action: 'accept' });
+  assert.equal(String((await models.user.findById(middlePupil._id)).schoolId), String(other._id));
+  assert.equal(String((await models.grade.findById(poorResult._id)).schoolId), String(from._id));
+  const unassigned = await service.students(stranger, { educationLevel: 'HIGH' });
+  assert.ok(unassigned.users.some(row => String(row._id) === String(middlePupil._id)));
+  const back = await service.create(stranger, {
+    ...payload(), studentId: middlePupil._id, toSchoolId: from._id, toEducationLevel: 'HIGH',
+  });
+  await service.decide(fromAdmin, back._id, { action: 'accept' });
+  assert.ok((await service.detail(stranger, next._id)).placementClosedAt);
+  assert.equal((await service.list(stranger, { unassigned: 'true', direction: 'incoming' })).total, 0);
+});
+
+test('bulk rejection and cancellation update each dossier once and notify the other school', async () => {
+  const first = await freshStudent();
+  const second = await freshStudent();
+  const third = await freshStudent();
+  const { results } = await service.createBatch(fromAdmin, {
+    ...payload(), studentIds: [first._id, second._id, third._id], toEducationLevel: 'HIGH',
+  });
+  await service.decide(fromAdmin, results[2]._id, { action: 'cancel', note: 'Gia đình thay đổi kế hoạch' });
+  assert.equal(await models.notification.countDocuments({ userId: toAdmin._id, 'meta.transferId': results[2]._id, 'meta.status': 'CANCELLED' }), 1);
+  const rejected = await service.decideBatch(toAdmin, {
+    ids: results.map(row => row._id), action: 'reject', note: 'Gia đình chưa nộp hồ sơ trực tiếp',
+  });
+  assert.equal(rejected.succeeded, 2);
+  assert.equal(rejected.failed, 1);
+  for (const [index, studentAccount] of [first, second].entries()) {
+    const request = await service.detail(fromAdmin, results[index]._id);
+    assert.equal(request.status, 'REJECTED');
+    assert.equal(request.history.at(-1).note, 'Gia đình chưa nộp hồ sơ trực tiếp');
+    assert.equal(String((await models.user.findById(studentAccount._id)).schoolId), String(from._id));
+  }
+});
+
+test('principal can change the intended receiving level within the allowed transition and the decision is recorded', async () => {
+  const pupil = await freshStudent();
+  const classroom = await models.class.findOne({ schoolId: from._id, gradeLevel: 9 });
+  await models.user.updateOne({ _id: pupil._id }, { classId: classroom._id });
+  const request = await service.create(fromAdmin, {
+    ...payload(), studentId: pupil._id, toEducationLevel: 'SECONDARY',
+  });
+  await assert.rejects(service.decide(toAdmin, request._id, { action: 'accept', toEducationLevel: 'PRIMARY' }), fails(400));
+  const decision = {
+    ids: [request._id], action: 'accept',
+    assignments: { [String(request._id)]: { toEducationLevel: 'HIGH', classId: target._id } },
+  };
+  assert.equal((await service.previewDecisions(toAdmin, decision)).succeeded, 1);
+  assert.equal((await service.decideBatch(toAdmin, decision)).succeeded, 1);
+  const accepted = await service.detail(toAdmin, request._id);
+  assert.equal(accepted.requestedEducationLevel, 'SECONDARY');
+  assert.equal(accepted.toEducationLevel, 'HIGH');
+  assert.equal(accepted.history[0].educationLevel, 'SECONDARY');
+  assert.equal(accepted.history.at(-1).educationLevel, 'HIGH');
+  assert.equal(accepted.toGradeLevel, 10);
 });

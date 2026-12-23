@@ -38,7 +38,8 @@ test('public applicant can submit and track an admission application', async ({ 
   await page.getByLabel('Ngày sinh').fill('2012-05-10');
   await page.getByLabel('Họ tên phụ huynh').fill('E2E Guardian');
   await page.getByLabel('Số điện thoại').fill('0900000000');
-  await page.getByLabel('Khối đăng ký').fill('7');
+  await page.getByLabel('Khối đăng ký').click();
+  await page.getByRole('option', { name: 'Khối 7', exact: true }).click();
   const response = page.waitForResponse(r => r.url().includes('/v1/api/admissions/public') && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Nộp hồ sơ', exact: true }).click();
   expect((await response).status()).toBe(201);

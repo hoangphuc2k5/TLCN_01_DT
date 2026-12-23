@@ -34,12 +34,20 @@ class AcademicRepository {
     return this.shared.classRepo.find(arg1, arg2);
   }
 
-  createClassCreate(arg1) {
-    return this.shared.classRepo.create(arg1);
+  schoolForClass(schoolId, session) {
+    return this.models.school.findById(schoolId).select('educationLevels schoolType clusterId').session(session);
   }
 
-  updatedUpdateById(arg1, arg2) {
-    return this.shared.classRepo.updateById(arg1, arg2);
+  createClassCreate(data, session) {
+    return this.models.class.create([data], { session }).then(rows => rows[0]);
+  }
+
+  classForUpdate(id, schoolId, session) {
+    return this.models.class.findOne({ _id: id, schoolId }).session(session);
+  }
+
+  updatedUpdateById(id, data, session = null) {
+    return this.models.class.findByIdAndUpdate(id, data, { returnDocument: 'after', runValidators: true, session });
   }
 
   deleteClassDeleteById(arg1) {
