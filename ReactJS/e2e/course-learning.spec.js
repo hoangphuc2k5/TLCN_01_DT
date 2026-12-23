@@ -210,10 +210,24 @@ test('file homework has dedicated teacher, student and submission pages', async 
     const row = details.getByRole('row').filter({ hasText: 'student 1' });
     await expect(row).toContainText('Đã nộp');
     await row.getByRole('button', { name: 'Chấm bài', exact: true }).click();
-    await details.getByLabel('Điểm', { exact: true }).fill('8');
-    await details.getByLabel('Nhận xét', { exact: true }).fill('Đã chấm từ môn học.');
-    await details.getByRole('button', { name: 'Lưu', exact: true }).click();
-    await expect(row).toContainText('Đã chấm');
+    const grading = teacher.getByRole('dialog', { name: /Chấm bài · student 1/ });
+    await expect(grading.getByText('Bài làm từ chương học', { exact: true })).toBeVisible();
+    await grading.getByLabel('Điểm', { exact: true }).fill('8');
+    await grading.getByLabel('Nhận xét', { exact: true }).fill('Đã chấm từ môn học.');
+    await grading.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await expect(row.getByRole('button', { name: 'Sửa điểm' })).toBeVisible();
+    await expect(row.getByRole('cell', { name: '8', exact: true })).toBeVisible();
+    await row.getByRole('button', { name: 'Sửa điểm' }).click();
+    const revision = teacher.getByRole('dialog', { name: /Sửa điểm · student 1/ });
+    await expect(revision.getByLabel('Điểm', { exact: true })).toHaveAttribute('aria-valuenow', '8');
+    await expect(revision.getByLabel('Nhận xét', { exact: true })).toHaveValue('Đã chấm từ môn học.');
+    await revision.getByLabel('Điểm', { exact: true }).fill('9');
+    await revision.getByLabel('Nhận xét', { exact: true }).fill('Điểm đã sửa.');
+    await revision.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await expect(row.getByRole('cell', { name: '9', exact: true })).toBeVisible();
+    await student.reload();
+    await expect(student.getByText('Điểm · 9/10', { exact: true })).toBeVisible();
+    await expect(student.getByText('Nhận xét · Điểm đã sửa.', { exact: true })).toBeVisible();
   } finally {
     await teacherContext.close().catch(() => {});
     await studentContext.close().catch(() => {});
@@ -258,5 +272,56 @@ test('material pages support create, edit, student view and teacher delete', asy
   } finally {
     await teacherContext.close();
     await studentContext.close();
+  }
+});
+
+test('course essay grading opens a popup and can revise an awarded score', async ({ browser, baseURL }) => {
+  test.setTimeout(60000);
+  const teacherContext = await browser.newContext({ baseURL });
+  const studentContext = await browser.newContext({ baseURL });
+  const teacher = await teacherContext.newPage();
+  const student = await studentContext.newPage();
+  try {
+    await login(teacher, 'teacher0');
+    await login(student, 'student0');
+    const teacherHeaders = { Authorization: 'Bearer ' + await teacher.evaluate(() => localStorage.getItem('access_token')) };
+    const studentHeaders = { Authorization: 'Bearer ' + await student.evaluate(() => localStorage.getItem('access_token')) };
+    const course = (await (await teacher.request.get('/v1/api/courses', { headers: teacherHeaders })).json()).data.find(row => row.className === 'QA Class 0' && row.subjectName === 'QA Math');
+    const title = 'QA Course Essay ' + Date.now();
+    const created = await teacher.request.post('/v1/api/exams', { headers: teacherHeaders, data: {
+      title, classId: course.classId, subjectId: course.subjectId, activityType: 'EXAM',
+      status: 'PUBLISHED', showResults: true, durationMinutes: 45, maxAttempts: 1,
+      startAt: new Date(Date.now() - 60000).toISOString(), endAt: new Date(Date.now() + 3600000).toISOString(),
+      questions: [{ type: 'ESSAY', prompt: 'Giải thích phép tính', points: 5 }],
+    } });
+    expect(created.status()).toBe(201);
+    const exam = (await created.json()).data;
+    const started = await student.request.post('/v1/api/exams/' + exam._id + '/attempts', { headers: studentHeaders });
+    expect(started.status()).toBe(201);
+    const attempt = (await started.json()).data;
+    const submission = await student.request.post('/v1/api/exam-attempts/' + attempt._id + '/submit', { headers: studentHeaders, data: {
+      answers: [{ questionId: exam.questions[0]._id, answerText: 'Lời giải tự luận' }],
+    } });
+    expect(submission.status()).toBe(200);
+    const activityPath = '/courses/' + course._id + '/activity/exams/' + exam._id;
+    await teacher.goto(activityPath);
+    const row = teacher.getByRole('row').filter({ hasText: 'student 0' });
+    await row.getByRole('button', { name: 'Chấm lượt 1' }).click();
+    const grading = teacher.getByRole('dialog', { name: /Chấm tự luận/ });
+    await expect(grading.getByText('Lời giải tự luận', { exact: true })).toBeVisible();
+    await grading.getByLabel('Điểm tự luận câu 1').fill('3');
+    await grading.getByRole('button', { name: 'Lưu điểm' }).click();
+    await expect(row).toContainText('3/5');
+    await row.getByRole('button', { name: 'Sửa điểm lượt 1' }).click();
+    const revision = teacher.getByRole('dialog', { name: /Sửa điểm tự luận/ });
+    await expect(revision.getByLabel('Điểm tự luận câu 1')).toHaveAttribute('aria-valuenow', '3');
+    await revision.getByLabel('Điểm tự luận câu 1').fill('4');
+    await revision.getByRole('button', { name: 'Lưu điểm' }).click();
+    await expect(row).toContainText('4/5');
+    await student.goto(activityPath);
+    await expect(student.getByRole('cell', { name: /4\/5/ })).toBeVisible();
+  } finally {
+    await teacherContext.close().catch(() => {});
+    await studentContext.close().catch(() => {});
   }
 });

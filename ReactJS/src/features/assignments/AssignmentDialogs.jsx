@@ -7,7 +7,7 @@ import { createHomeworkApi, updateHomeworkApi, submitHomeworkApi, uploadHomework
 
 const RosterSurface = ({ inline, open, children, ...props }) => inline ? (open ? <div className="assignment-roster">{children}</div> : null) : <Modal open={open} {...props}>{children}</Modal>;
 
-const AssignmentDialogs = ({ editing, course, standalone, workPage, onWorkDone, inlineRoster, rosterLoading, roster, onCreated, onCancelCreate, open, createTitle, setOpen, form, classes, subjects, years, teachers, isTeacher, canSyncGrades, loadHomeworks, submitTarget, setSubmitTarget, submitFile, setSubmitFile, submitForm, submissionMode, gradeTarget, setGradeTarget, submissions, setSubmissions, gradeForm, retakeOpen, setRetakeOpen, retakeForm, loadRetakes, formatDate, modeLabels, requestTypeLabels }) => {
+const AssignmentDialogs = ({ editing, course, standalone, workPage, onWorkDone, inlineRoster, rosterLoading, roster, onCreated, onCancelCreate, open, createTitle, setOpen, form, classes, subjects, years, teachers, isTeacher, canGrade, canSyncGrades, loadHomeworks, submitTarget, setSubmitTarget, submitFile, setSubmitFile, submitForm, submissionMode, gradeTarget, setGradeTarget, submissions, setSubmissions, gradeForm, retakeOpen, setRetakeOpen, retakeForm, loadRetakes, formatDate, modeLabels, requestTypeLabels }) => {
   const teaching = useTeachingScope({ form, classes, subjects, years, enabled: open });
   const [preview, setPreview] = useState(null);
   const [submittingWork, setSubmittingWork] = useState(false);
@@ -15,9 +15,41 @@ const AssignmentDialogs = ({ editing, course, standalone, workPage, onWorkDone, 
   const [syncSemester, setSyncSemester] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [gradingStudent, setGradingStudent] = useState('');
-  const gradeFormRef = useRef(null);
-  const selectedSubmissionId = Form.useWatch('submissionId', gradeForm);
+  const [gradingRow, setGradingRow] = useState(null);
+  const [gradingSaving, setGradingSaving] = useState(false);
+  const gradeLock = useRef(false);
+  const openGrading = row => {
+    gradeForm.resetFields();
+    gradeForm.setFieldsValue({ score: row.score ?? undefined, feedback: row.feedback || '' });
+    setGradingRow(row);
+  };
+  const closeGrading = () => {
+    if (gradeLock.current) return;
+    setGradingRow(null);
+    gradeForm.resetFields();
+  };
+  const saveGrading = async values => {
+    if (!gradingRow || gradeLock.current) return;
+    gradeLock.current = true;
+    setGradingSaving(true);
+    try {
+      const result = await gradeHomeworkApi(gradingRow._id, { ...values, ...(gradingRow.updatedAt ? { expectedUpdatedAt: gradingRow.updatedAt } : {}) });
+      if (result?.EC !== 0) return message.error(result?.EM || 'Không lưu được điểm');
+      const updated = result.data;
+      setSubmissions(current => current.map(row => String(row._id) === String(gradingRow._id) ? { ...row, ...updated, studentId: row.studentId, attachmentIds: row.attachmentIds } : row));
+      setGradingRow(null);
+      gradeForm.resetFields();
+      if (updated?.gradeSyncStatus === 'FAILED') message.warning('Đã lưu điểm; chưa ghi được sổ điểm: ' + updated.gradeSyncError);
+      else message.success(result.EM || 'Đã lưu điểm');
+      loadHomeworks();
+      try {
+        const refreshed = await getHomeworkSubmissionsApi(gradeTarget._id);
+        if (refreshed?.EC === 0) setSubmissions(refreshed.data || []);
+        else message.warning('Đã lưu điểm. Không tải lại được danh sách bài nộp.');
+      } catch { message.warning('Đã lưu điểm. Không tải lại được danh sách bài nộp.'); }
+    } catch (error) { message.error(error.message || 'Không lưu được điểm'); }
+    finally { gradeLock.current = false; setGradingSaving(false); }
+  };
   const submittedIds = new Set(submissions.map(item => String(item.studentId?._id || item.studentId)));
   const rosterRows = [...submissions, ...(roster || []).filter(row => !submittedIds.has(String(row.student._id))).map(row => ({ _id: String(row.student._id), studentId: row.student, status: row.submission?.status || 'NOT_STARTED' }))];
   const filteredRoster = rosterRows.filter(row => statusFilter === 'ALL' || (statusFilter === 'SUBMITTED' ? ['SUBMITTED', 'GRADED'].includes(row.status) : statusFilter === 'NONE' ? ['NOT_STARTED', 'UPLOADING'].includes(row.status) : statusFilter === 'PENDING' ? row.status === 'SUBMITTED' : row.status === statusFilter));
@@ -157,11 +189,7 @@ const AssignmentDialogs = ({ editing, course, standalone, workPage, onWorkDone, 
           title: 'Thao tác',
           render: (_, row) => (
             <Space>
-              {row.status === 'SUBMITTED' ? (
-                <Button size="small" onClick={() => { gradeForm.resetFields(); gradeForm.setFieldsValue({ submissionId: row._id }); setGradingStudent(row.studentId?.name || ''); gradeFormRef.current?.scrollIntoView({ block: 'nearest' }); }}>Chấm bài</Button>
-              ) : (
-                row.status === 'GRADED' ? <Tag color="green">Đã chấm</Tag> : null
-              )}
+              {canGrade && ['SUBMITTED', 'GRADED'].includes(row.status) && <Button size="small" onClick={() => openGrading(row)}>{row.status === 'GRADED' ? 'Sửa điểm' : 'Chấm bài'}</Button>}
               {canSyncGrades && row.status === 'GRADED' && row.score != null && (
                 <Popconfirm
                   title={`Đồng bộ điểm vào học kỳ ${activeSemester} (cột ${columnLabel}, thang 10)?`}
@@ -177,14 +205,33 @@ const AssignmentDialogs = ({ editing, course, standalone, workPage, onWorkDone, 
           ),
         },
       ]} />
-      <div ref={gradeFormRef} style={{ marginTop: 16 }}><Typography.Text strong>{gradingStudent ? 'Chấm bài · ' + gradingStudent : 'Chọn học sinh đã nộp để chấm bài'}</Typography.Text>
-      <Form form={gradeForm} layout="inline" onFinish={async values => { const result = await gradeHomeworkApi(values.submissionId, values); if (result?.EC === 0) { const refreshed = await getHomeworkSubmissionsApi(gradeTarget._id); setSubmissions(refreshed.data || []); gradeForm.resetFields(); setGradingStudent(''); loadHomeworks(); if (result.data?.gradeSyncStatus === 'FAILED') message.warning(`Đã chấm bài; chưa ghi được sổ điểm: ${result.data.gradeSyncError}`); else message.success(result.EM); } else message.error(result?.EM); }} style={{ marginTop: 16 }}>
-        <Form.Item name="submissionId" hidden><Input /></Form.Item>
-        <Form.Item name="score" label="Điểm" rules={[{ required: true }]}><InputNumber min={0} max={gradeTarget?.maxScore} /></Form.Item>
-        <Form.Item name="feedback" label="Nhận xét"><Input style={{ width: 300 }} maxLength={10000} /></Form.Item>
-        <Button htmlType="submit" type="primary" disabled={!selectedSubmissionId}>Lưu</Button>
-      </Form></div>
     </RosterSurface>
+
+    <Modal open={!!gradingRow} title={(gradingRow?.status === 'GRADED' ? 'Sửa điểm' : 'Chấm bài') + ' · ' + (gradingRow?.studentId?.name || '')}
+      width={760} onCancel={closeGrading} onOk={() => gradeForm.submit()} okText="Lưu" cancelText="Hủy"
+      confirmLoading={gradingSaving} closable={!gradingSaving} maskClosable={!gradingSaving} keyboard={!gradingSaving} cancelButtonProps={{ disabled: gradingSaving }} destroyOnHidden>
+      {gradingRow && <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Space wrap>
+          <Typography.Text type="secondary">{gradingRow.studentId?.code}</Typography.Text>
+          <Typography.Text type="secondary">Nộp {formatDate(gradingRow.submittedAt)}</Typography.Text>
+          {gradingRow.late && <Tag color="orange">Nộp trễ</Tag>}
+          {gradingRow.status === 'GRADED' && <Tag color="green">Điểm hiện tại {gradingRow.score}/{gradeTarget?.maxScore}</Tag>}
+        </Space>
+        <div>
+          <Typography.Text strong>Nội dung bài làm</Typography.Text>
+          <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: '32vh', overflow: 'auto', padding: 12, marginTop: 8, borderRadius: 8, background: '#f5f7f8' }}>
+            {gradingRow.answerText || 'Không có nội dung văn bản'}
+          </div>
+          <Space wrap>{(gradingRow.attachmentIds || []).map(file => <Button type="link" key={file._id} onClick={() => downloadHomeworkAttachmentApi(file._id, file.originalName)}>{file.originalName}</Button>)}</Space>
+        </div>
+        <Form form={gradeForm} layout="vertical" onFinish={saveGrading} disabled={gradingSaving}>
+          <Form.Item name="score" label="Điểm" rules={[{ required: true, type: 'number', min: 0, max: gradeTarget?.maxScore, message: 'Nhập điểm từ 0 đến ' + gradeTarget?.maxScore }]}>
+            <InputNumber min={0} max={gradeTarget?.maxScore} step={0.25} style={{ width: '100%' }} addonAfter={'/ ' + gradeTarget?.maxScore} />
+          </Form.Item>
+          <Form.Item name="feedback" label="Nhận xét"><Input.TextArea rows={3} maxLength={10000} showCount /></Form.Item>
+        </Form>
+      </Space>}
+    </Modal>
 
     <Modal open={retakeOpen} title="Yêu cầu thi lại / học lại" onCancel={() => setRetakeOpen(false)} onOk={() => retakeForm.submit()}>
       <Form form={retakeForm} layout="vertical" onFinish={async values => { const result = await createRetakeRequestApi(values); if (result?.EC === 0) { message.success(result.EM); setRetakeOpen(false); retakeForm.resetFields(); loadRetakes(); } else message.error(result?.EM); }}>

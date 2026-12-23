@@ -67,10 +67,6 @@ class ExamRepository {
     return this.models["exam-attempt"].findOneAndUpdate(arg1, arg2, arg3);
   }
 
-  gradeEssaySave(document) {
-    return document.save();
-  }
-
   examsFind(arg1) {
     return this.models["exam"].find(arg1).select('_id');
   }

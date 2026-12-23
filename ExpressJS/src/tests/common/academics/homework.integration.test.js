@@ -134,14 +134,19 @@ test('file submissions remain incomplete until a file is stored and cannot be gr
   assert.equal(studentList.data[0].submission.submissionMode, 'FILE');
   assert.equal((await request('DELETE', `/homework-submission-files/${asset._id}`, actors.student)).status, 409);
 });
-test('teacher grades submitted work once, score is bounded and student sees feedback', async () => {
+test('teacher grades and regrades submitted work, score is bounded and student sees updated feedback', async () => {
   const assignment = await create(); await publish(assignment.data._id);
   await request('POST', `/homeworks/${assignment.data._id}/submissions`, actors.student, { answerText: 'Answer' });
   const submissions = await request('GET', `/homeworks/${assignment.data._id}/submissions`, actors.teacher); const submissionId = submissions.data[0]._id;
   assert.equal((await request('PATCH', `/assignment-submissions/${submissionId}/grade`, actors.teacher, { score: 11 })).status, 400);
   const graded = await request('PATCH', `/assignment-submissions/${submissionId}/grade`, actors.teacher, { score: 8.5, feedback: 'Good reasoning' }); assert.equal(graded.status, 200, graded.EM);
-  assert.equal((await request('PATCH', `/assignment-submissions/${submissionId}/grade`, actors.teacher, { score: 9 })).status, 409);
-  const list = await request('GET', '/homeworks', actors.student); assert.equal(list.data[0].submission.score, 8.5); assert.equal(list.data[0].submission.feedback, 'Good reasoning');
+  const regraded = await request('PATCH', `/assignment-submissions/${submissionId}/grade`, actors.teacher, { score: 9, expectedUpdatedAt: graded.data.updatedAt });
+  assert.equal(regraded.status, 200, regraded.EM);
+  assert.equal(regraded.data.score, 9);
+  assert.equal(regraded.data.feedback, 'Good reasoning');
+  assert.equal((await request('PATCH', `/assignment-submissions/${submissionId}/grade`, actors.teacher, { score: 7, expectedUpdatedAt: graded.data.updatedAt })).status, 409);
+  assert.equal((await request('POST', `/homeworks/${assignment.data._id}/submissions`, actors.student, { answerText: 'Cannot replace graded submission' })).status, 409);
+  const list = await request('GET', '/homeworks', actors.student); assert.equal(list.data[0].submission.score, 9); assert.equal(list.data[0].submission.feedback, 'Good reasoning');
 });
 test('students cannot access another class or school and teachers cannot grade another teacher assignment', async () => {
   const assignment = await create(); await publish(assignment.data._id);
@@ -216,6 +221,15 @@ test('homework sync preserves existing scores, selects semester and derives a te
   assert.equal(result.data.average, 6.75);
   assert.equal((await Grade.findOne({ studentId: actors.student._id, semester: 1 })).scores[0].score, 9);
   assert.equal(await Grade.countDocuments({ studentId: actors.peer._id }), 0);
+  const regraded = await request('PATCH', `/assignment-submissions/${submissionId}/grade`, actors.teacher, { score: 18, feedback: 'Revised' });
+  assert.equal(regraded.status, 200, regraded.EM);
+  assert.equal(regraded.data.gradeSyncStatus, 'SYNCED');
+  const updated = await Grade.findById(existing._id);
+  assert.equal(updated.scores.length, 2);
+  assert.equal(updated.scores[0].score, 6);
+  assert.equal(updated.scores[1].score, 9);
+  assert.equal(String(updated.scores[1]._id), result.data.scores[1]._id);
+  assert.equal((await Grade.findOne({ studentId: actors.student._id, semester: 1 })).scores[0].score, 9);
 });
 
 test('concurrent homework sync is idempotent and different assignments do not overwrite each other', async () => {

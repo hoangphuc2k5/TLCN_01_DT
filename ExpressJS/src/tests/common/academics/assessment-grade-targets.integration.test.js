@@ -38,6 +38,19 @@ test('each selected assessment column lands in the intended type and fixed weigh
   assert.deepEqual(grade.scores.map(item => item.weight), [1, 1, 1, 1, 2, 3]);
   assert.equal(grade.average, 0);
 });
+test('a regraded homework updates the same configured grade column without adding a score', async () => {
+  const { submission } = await homeworkResult(target(), 15);
+  const prior = await f.models.grade.findOne({ studentId: f.student._id, semester: 2 });
+  const revised = await f.services.homework.gradeSubmission(f.teacher, submission._id, { score: 18, feedback: 'Revised', expectedUpdatedAt: submission.updatedAt.toISOString() });
+  assert.equal(revised.gradeSyncStatus, 'SYNCED');
+  assert.equal(revised.score, 18);
+  const grade = await f.models.grade.findById(prior._id);
+  assert.equal(grade.scores.length, 1);
+  assert.equal(String(grade.scores[0]._id), String(prior.scores[0]._id));
+  assert.equal(grade.scores[0].oralSlot, 2);
+  assert.equal(grade.scores[0].score, 9);
+});
+
 test('an occupied manual column is preserved, grading succeeds and failed sync can be retried after correction', async () => {
   await f.services.grade.upsertGrade(f.teacher, { ...refs(), studentId: f.student._id, semester: 2, scores: [{ type: 'ORAL', oralSlot: 2, score: 9, weight: 1 }] });
   const { submission } = await homeworkResult(target());
@@ -93,6 +106,14 @@ test('pending essays do not enter the gradebook until final grading finishes', a
   assert.equal(await f.models.grade.countDocuments(), 0);
   const graded = await f.services.exam.gradeEssay(f.teacher, started._id, [{ questionId: exam.questions[1]._id, pointsAwarded: 1 }]);
   assert.equal(graded.gradeSyncStatus, 'SYNCED'); assert.equal((await f.models.grade.findOne()).average, 7.5);
+  const before = await f.models.grade.findOne();
+  const revised = await f.services.exam.gradeEssay(f.teacher, started._id, [{ questionId: exam.questions[1]._id, pointsAwarded: 2 }], graded.updatedAt.toISOString());
+  assert.equal(revised.gradeSyncStatus, 'SYNCED');
+  assert.equal(revised.score, 4);
+  const after = await f.models.grade.findById(before._id);
+  assert.equal(after.scores.length, 1); assert.equal(after.average, 10);
+  assert.equal(String(after.scores[0]._id), String(before.scores[0]._id));
+  await rejects(() => f.services.exam.gradeEssay(f.teacher, started._id, [{ questionId: exam.questions[1]._id, pointsAwarded: 0 }], graded.updatedAt.toISOString()), 409);
 });
 test('multiple attempts use the latest completed result and a retry of an earlier attempt cannot roll it back', async () => {
   const exam = await createExam({ maxAttempts: 2 });

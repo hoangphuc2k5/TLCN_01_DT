@@ -165,14 +165,27 @@ function createHomeworkService(dependencies) {
     if (!submission) throw new ApiError(404, 'Không tìm thấy bài nộp');
     const row = await getHomework(actor, submission.homeworkId); assertOwner(actor, row);
     if (teachers.includes(actor.role)) await validateReferences(actor, row, row.schoolId);
+    if (!['SUBMITTED', 'GRADED'].includes(submission.status)) throw new ApiError(409, 'Bài nộp chưa hoàn tất');
     const score = Number(data.score);
-    if (!Number.isFinite(score) || score < 0 || score > row.maxScore) throw new ApiError(400, 'Điểm không hợp lệ');
-    const feedback = typeof data.feedback === 'string' ? data.feedback.trim() : '';
-    const updated = await persistence.updatedFindOneAndUpdate3({ _id: submission._id, status: 'SUBMITTED' }, { score, feedback, status: 'GRADED', gradedBy: actor._id, gradedAt: new Date() }, { new: true, runValidators: true });
-    if (!updated) throw new ApiError(409, 'Bài nộp đã được chấm');
-    if (row.gradeTarget) {
-      try { await dependencies.services.grade.syncHomeworkScore(actor, updated._id); }
-      catch { /* Grading is complete; a tracked sync failure remains retryable without regrading. */ }
+    if ((typeof data.score !== 'number' && (typeof data.score !== 'string' || !data.score.trim())) || !Number.isFinite(score) || score < 0 || score > row.maxScore) throw new ApiError(400, 'Điểm không hợp lệ');
+    if (data.expectedUpdatedAt !== undefined && new Date(data.expectedUpdatedAt).getTime() !== submission.updatedAt?.getTime()) throw new ApiError(409, 'Điểm vừa được cập nhật. Vui lòng tải lại bài nộp.');
+    const feedback = typeof data.feedback === 'string' ? data.feedback.trim() : submission.feedback || '';
+    const regrading = submission.status === 'GRADED';
+    const changes = { score, feedback, status: 'GRADED', gradedBy: actor._id, gradedAt: new Date() };
+    if (regrading && submission.gradeSyncStatus === 'SYNCED') {
+      changes.gradeSyncStatus = 'NOT_REQUESTED';
+      changes.gradeSyncError = '';
+    }
+    const updated = await persistence.updatedFindOneAndUpdate3(
+      { _id: submission._id, status: submission.status, updatedAt: submission.updatedAt },
+      changes,
+      { new: true, runValidators: true }
+    );
+    if (!updated) throw new ApiError(409, 'Bài nộp vừa thay đổi. Vui lòng tải lại trước khi chấm.');
+    if (row.gradeTarget || regrading) {
+      try {
+        await dependencies.services.grade.syncHomeworkScore(actor, updated._id, {}, { refreshExisting: regrading });
+      } catch { /* Grading is complete; a tracked sync failure remains retryable. */ }
       return persistence.submissionFindById(updated._id);
     }
     return updated;

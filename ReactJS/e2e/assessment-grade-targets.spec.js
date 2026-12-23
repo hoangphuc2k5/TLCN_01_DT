@@ -89,13 +89,14 @@ for (const [index, width] of [360, 768, 1280].entries()) {
     expect(submission.status()).toBe(201);
     await page.reload();
     await page.getByRole('row').filter({ hasText: title }).getByRole('button', { name: 'Bài nộp', exact: true }).click();
-    const grading = page.getByRole('dialog');
-    await grading.getByRole('button', { name: 'Chấm bài', exact: true }).click();
+    const roster = page.getByRole('dialog', { name: /Bài nộp:/ });
+    await roster.getByRole('button', { name: 'Chấm bài', exact: true }).click();
+    const grading = page.getByRole('dialog', { name: /Chấm bài ·/ });
     await grading.getByLabel('Điểm', { exact: true }).fill('15');
     const saved = page.waitForResponse(r => /assignment-submissions\/[^/]+\/grade$/.test(r.url()) && r.request().method() === 'PATCH');
     await grading.getByRole('button', { name: 'Lưu', exact: true }).click();
     expect((await (await saved).json()).data.gradeSyncStatus).toBe('SYNCED');
-    await expect(grading.getByText('Đã ghi', { exact: true })).toBeVisible();
+    await expect(roster.getByText('Đã ghi', { exact: true })).toBeVisible();
     const panel = await gradebook(page);
     const input = panel.getByLabel(`Miệng ${index + 1} — ${studentName}`, { exact: true });
     await expect(input).toHaveValue('7,5'); await expect(input).toHaveAttribute('readonly', '');

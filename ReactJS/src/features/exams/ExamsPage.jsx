@@ -63,6 +63,7 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
   const [gradingExam, setGradingExam] = useState(null);
   const [essayGrades, setEssayGrades] = useState({});
   const [gradingBusy, setGradingBusy] = useState(false);
+  const gradingLock = useRef(false);
   const submitRef = useRef(null);
   const [form] = Form.useForm();
   const draft = useExamQuestionDrafts();
@@ -288,21 +289,23 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
   }, []);
 
   const saveEssayGrades = async () => {
-    if (!gradingAttempt || !gradingExam || gradingBusy) return;
+    if (!gradingAttempt || !gradingExam || gradingLock.current) return;
+    gradingLock.current = true;
     setGradingBusy(true);
-    const grades = (gradingExam.questions || [])
-      .filter(question => question.type === 'ESSAY')
-      .map(question => ({ questionId: question._id, pointsAwarded: Number(essayGrades[String(question._id)] || 0) }));
-    const response = await gradeAttemptApi(gradingAttempt._id, grades);
-    if (response?.EC === 0) {
+    try {
+      const grades = (gradingExam.questions || [])
+        .filter(question => question.type === 'ESSAY')
+        .map(question => ({ questionId: question._id, pointsAwarded: Number(essayGrades[String(question._id)] || 0) }));
+      const response = await gradeAttemptApi(gradingAttempt._id, grades, gradingAttempt.updatedAt);
+      if (response?.EC !== 0) return message.error(response?.EM || 'Không lưu được điểm');
       if (response.data?.gradeSyncStatus === 'FAILED') message.warning(`Đã lưu điểm tự luận; chưa ghi được sổ điểm: ${response.data.gradeSyncError}`);
       else message.success('Đã lưu điểm tự luận');
       setGradingAttempt(null);
       setGradingExam(null);
       load();
       if (roster) await openRoster(roster.exam, false);
-    } else message.error(response?.EM || 'Không lưu được điểm');
-    setGradingBusy(false);
+    } catch (error) { message.error(error.message || 'Không lưu được điểm'); }
+    finally { gradingLock.current = false; setGradingBusy(false); }
   };
 
   const focusedExam = exams.find(exam => String(exam._id) === String(selectedId));
@@ -353,7 +356,7 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
           { title: 'Trạng thái', render: (_, row) => hasPending(row) ? <Tag color="orange">Chờ chấm</Tag> : hasSubmitted(row) ? <Tag color="green">Đã nộp</Tag> : row.attempts.length ? <Tag color="blue">Đang làm</Tag> : <Tag>Chưa làm</Tag> },
           { title: 'Lượt làm / Điểm', render: (_, row) => <Space direction="vertical">{row.attempts.map(attempt => <span key={attempt._id}>Lượt {attempt.attemptNumber || 1} · {attempt.status === 'IN_PROGRESS' ? 'Đang làm' : attempt.pendingManualGrading ? 'Chờ chấm' : attempt.score + '/' + attempt.maxScore}</span>)}</Space> },
           { title: 'Thời gian nộp', render: (_, row) => <Space direction="vertical">{row.attempts.filter(attempt => attempt.submittedAt).map(attempt => <span key={attempt._id}>{dayjs(attempt.submittedAt).format('DD/MM/YYYY HH:mm')}</span>)}</Space> },
-          { title: 'Thao tác', render: (_, row) => <Space direction="vertical">{row.attempts.filter(attempt => attempt.status !== 'IN_PROGRESS').map(attempt => <Button size="small" key={attempt._id} onClick={() => openEssayGrading({ ...attempt, studentId: row.student })}>{attempt.pendingManualGrading ? 'Chấm lượt ' : 'Xem lượt '}{attempt.attemptNumber || 1}</Button>)}</Space> },
+          { title: 'Thao tác', render: (_, row) => <Space direction="vertical">{row.attempts.filter(attempt => attempt.status !== 'IN_PROGRESS').map(attempt => <Button size="small" key={attempt._id} onClick={() => openEssayGrading({ ...attempt, studentId: row.student })}>{attempt.pendingManualGrading ? 'Chấm lượt ' : rosterExam?.questions?.some(question => question.type === 'ESSAY') ? 'Sửa điểm lượt ' : 'Xem lượt '}{attempt.attemptNumber || 1}</Button>)}</Space> },
         ]} />
     </Space>
   );
@@ -436,7 +439,7 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
         setAnswers={setAnswers}
       />
       {!activityOnly && <Modal open={!!roster} title={'Theo dõi học sinh · ' + (roster?.exam.title || '')} onCancel={() => setRoster(null)} footer={null} width={900}>{rosterContent}</Modal>}
-      <EssayGradingModal inline={standalone} open={Boolean(gradingAttempt)} attempt={gradingAttempt} exam={gradingExam} grades={essayGrades} setGrades={setEssayGrades} saving={gradingBusy} onCancel={() => { setGradingAttempt(null); setGradingExam(null); }} onSubmit={saveEssayGrades} />
+      <EssayGradingModal open={Boolean(gradingAttempt)} attempt={gradingAttempt} exam={gradingExam} grades={essayGrades} setGrades={setEssayGrades} saving={gradingBusy} onCancel={() => { if (!gradingBusy) { setGradingAttempt(null); setGradingExam(null); } }} onSubmit={saveEssayGrades} />
       {(canManage || editing) && open && (
         <Suspense fallback={null}>
           <ExamBuilderModal open={open} setOpen={value => { setOpen(value); if (!value && createRequest) onCancelCreate?.(); }} form={form} draft={draft} classes={classes} subjects={subjects} onSubmit={createExam} saving={savingExam} editing={editing} activityType={activityType} course={course} inline={standalone} />

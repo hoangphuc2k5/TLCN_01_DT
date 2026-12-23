@@ -39,8 +39,8 @@ export const submitAttemptApi = (attemptId, answers) =>
 export const saveAttemptDraftApi = (attemptId, answers, markedQuestionIds) =>
     axios.patch(`/v1/api/exam-attempts/${attemptId}/draft`, { answers, markedQuestionIds });
 
-export const gradeAttemptApi = (attemptId, grades) =>
-  axios.post(`/v1/api/exam-attempts/${attemptId}/grade`, { grades });
+export const gradeAttemptApi = (attemptId, grades, expectedUpdatedAt) =>
+  axios.post(`/v1/api/exam-attempts/${attemptId}/grade`, { grades, expectedUpdatedAt });
 export const syncExamGradeApi = attemptId => axios.post(`/v1/api/exam-attempts/${attemptId}/sync-grade`);
 
 export const getAttemptsApi = (params) => axios.get('/v1/api/exam-attempts', { params });

@@ -389,12 +389,14 @@ function createExamService(dependencies) {
     return presentAttempt(actor, saved, exam.showResults);
   };
   
-  const gradeEssay = async (actor, attemptId, grades = []) => {
+  const gradeEssay = async (actor, attemptId, grades = [], expectedUpdatedAt) => {
     const attempt = await scopedDocument(ExamAttempt, actor, attemptId);
     if (!attempt) throw new ApiError(404, 'Không tìm thấy bài làm');
     const exam = await examDocument(actor, attempt.examId);
     await validateExamRefs(actor, exam, exam.schoolId);
     if (!['SUBMITTED', 'GRADED'].includes(attempt.status)) throw new ApiError(409, 'Bài chưa nộp');
+    if (expectedUpdatedAt !== undefined && new Date(expectedUpdatedAt).getTime() !== attempt.updatedAt?.getTime()) throw new ApiError(409, 'Điểm vừa được cập nhật. Vui lòng tải lại bài làm.');
+    const previousStatus = attempt.status;
     if (!Array.isArray(grades)) throw new ApiError(400, 'grades phải là danh sách');
     const questionById = new Map((exam.questions || []).map(q => [String(q._id), q]));
     const gradeByQuestionId = new Map();
@@ -417,10 +419,23 @@ function createExamService(dependencies) {
     attempt.score = attempt.answers.reduce((sum, answer) => sum + (answer.pointsAwarded || 0), 0);
     const essayQuestionIds = new Set(exam.questions.filter(question => question.type === 'ESSAY').map(question => String(question._id)));
     attempt.pendingManualGrading = attempt.answers.filter(answer => essayQuestionIds.has(String(answer.questionId)) && String(answer.answerText || '').trim() && answer.isCorrect == null).length;
-    attempt.status = attempt.pendingManualGrading ? 'SUBMITTED' : 'GRADED';
-    await persistence.gradeEssaySave(attempt);
-    await syncReadyAttempt(attempt, exam);
-    return attempt;
+    const changes = {
+      answers: attempt.answers,
+      score: attempt.score,
+      pendingManualGrading: attempt.pendingManualGrading,
+      status: attempt.pendingManualGrading ? 'SUBMITTED' : 'GRADED',
+    };
+    if (attempt.gradeSyncStatus === 'SYNCED') {
+      changes.gradeSyncStatus = 'NOT_REQUESTED';
+      changes.gradeSyncError = '';
+    }
+    const updated = await persistence.savedFindOneAndUpdate(
+      { _id: attempt._id, status: previousStatus, updatedAt: attempt.updatedAt },
+      { $set: changes }, { new: true, runValidators: true }
+    );
+    if (!updated) throw new ApiError(409, 'Bài làm vừa thay đổi. Vui lòng tải lại trước khi chấm.');
+    await syncReadyAttempt(updated, exam);
+    return scopedDocument(ExamAttempt, actor, updated._id);
   };
   
   const listAttempts = async (actor, query = {}) => {

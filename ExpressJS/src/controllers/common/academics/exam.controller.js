@@ -34,7 +34,7 @@ const saveAttemptDraft = asyncHandler(async (req, res) => {
 });
 
 const gradeAttempt = asyncHandler(async (req, res) => {
-  return success(res, responseDto.fromService(await examService.gradeEssay(req.user, requestDto.params(req).attemptId, requestDto.body(req).grades)), 'Chấm bài thành công');
+  return success(res, responseDto.fromService(await examService.gradeEssay(req.user, requestDto.params(req).attemptId, requestDto.body(req).grades, requestDto.body(req).expectedUpdatedAt)), 'Chấm bài thành công');
 });
 
 const listAttempts = asyncHandler(async (req, res) => {
