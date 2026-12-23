@@ -1,16 +1,21 @@
-import { Button, InputNumber, Modal, Space, Typography } from 'antd';
+import { Button, InputNumber, Space, Typography } from 'antd';
+import ActivityFormSurface from '../../components/layout/ActivityFormSurface';
 
-const EssayGradingModal = ({ open, attempt, exam, grades, setGrades, saving, onCancel, onSubmit }) => {
+const EssayGradingModal = ({ open, attempt, exam, grades, setGrades, saving, onCancel, onSubmit, inline }) => {
   const answers = new Map((attempt?.answers || []).map(answer => [String(answer.questionId), answer]));
   const essayQuestions = (exam?.questions || []).filter(question => question.type === 'ESSAY');
   const otherQuestions = (exam?.questions || []).filter(question => question.type !== 'ESSAY');
 
   return (
-    <Modal
+    <ActivityFormSurface inline={inline}
       open={open}
       title={`Chấm tự luận${attempt?.studentId?.name ? ` · ${attempt.studentId.name}` : ''}`}
       onCancel={onCancel}
       width={760}
+      onOk={essayQuestions.length ? onSubmit : undefined}
+      confirmLoading={saving}
+      okText="Lưu điểm"
+      cancelText="Đóng"
       footer={[
         <Button key="cancel" onClick={onCancel}>Đóng</Button>,
         <Button key="submit" type="primary" loading={saving} disabled={!essayQuestions.length} onClick={onSubmit}>Lưu điểm</Button>,
@@ -51,7 +56,7 @@ const EssayGradingModal = ({ open, attempt, exam, grades, setGrades, saving, onC
           </div>;
         })}
       </Space>
-    </Modal>
+    </ActivityFormSurface>
   );
 };
 

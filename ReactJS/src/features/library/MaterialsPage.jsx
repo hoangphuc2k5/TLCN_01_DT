@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Form, Popconfirm, Space, Table, Typography, message } from 'antd';
+import { Button, Card, Form, Input, Popconfirm, Space, Switch, Table, Tag, Typography, message } from 'antd';
 import { EyeOutlined } from '@ant-design/icons';
 import { useSelector } from 'react-redux';
 import {
@@ -14,9 +14,10 @@ import {
 } from '../../services/api.service';
 import { can } from '../../utils/permissions';
 import { ROLES } from '../../constants/roles';
+import { updateMaterialApi } from '../../services/api/learning.api';
 import MaterialsDialogs from './MaterialsDialogs';
 
-const MaterialsPage = ({ course, selectedId, activityOnly = false, onChanged, createRequest, onCreated, onCancelCreate }) => {
+const MaterialsPage = ({ course, selectedId, activityOnly = false, onChanged, createRequest, onCreated, onCancelCreate, standalone = false, onDeleted }) => {
   const user = useSelector((s) => s.auth.user);
   const canManage = can(user, 'materials', 'create');
   const canViewDownloads = can(user, 'materials', 'update');
@@ -28,6 +29,9 @@ const MaterialsPage = ({ course, selectedId, activityOnly = false, onChanged, cr
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [open, setOpen] = useState(false);
+  const [editingMaterial, setEditingMaterial] = useState(null);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editForm] = Form.useForm();
   const [source, setSource] = useState('link');
   const [file, setFile] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -63,7 +67,7 @@ const MaterialsPage = ({ course, selectedId, activityOnly = false, onChanged, cr
     }
   }, []);
 
-  useEffect(() => () => revokeActivePreview(), [revokeActivePreview]);
+  useEffect(() => () => { previewRequestRef.current += 1; revokeActivePreview(); }, [revokeActivePreview]);
 
   const handlePreviewMaterial = async (row) => {
     const requestId = previewRequestRef.current + 1;
@@ -148,16 +152,54 @@ const MaterialsPage = ({ course, selectedId, activityOnly = false, onChanged, cr
     void Promise.all(tasks);
   }, [canManage, load]);
 
+  const focusedMaterial = rows.find(row => String(row._id) === String(selectedId));
+  const ownsMaterial = row => (row.uploadedBy?._id || row.uploadedBy) === user?._id || [ROLES.SCHOOL_ADMIN, ROLES.SUPER_ADMIN].includes(user?.role);
+  const removeMaterial = async row => {
+    const result = await deleteMaterialApi(row._id);
+    if (result?.EC === 0) { message.success(result.EM); if (onDeleted) onDeleted(); else { load(); onChanged?.(); } }
+    else message.error(result?.EM);
+  };
+  const startEdit = row => { editForm.setFieldsValue({ title: row.title, topic: row.topic, description: row.description, fileUrl: row.fileUrl, isShared: row.isShared }); setEditingMaterial(row); };
+  const saveEdit = async values => {
+    if (editSaving) return;
+    setEditSaving(true);
+    try {
+      const result = await updateMaterialApi(editingMaterial._id, values);
+      if (result?.EC !== 0) return message.error(result?.EM || 'Không cập nhật được học liệu');
+      message.success(result.EM); setEditingMaterial(null); await load(); onChanged?.();
+    } catch (error) { message.error(error.message || 'Không cập nhật được học liệu'); }
+    finally { setEditSaving(false); }
+  };
+  const showDownloads = async row => {
+    setDownloads({ open: true, loading: true, data: null });
+    try {
+      const response = await getMaterialDownloadsApi(row._id);
+      if (response?.EC !== 0) throw new Error(response?.EM || 'Không tải được lịch sử');
+      setDownloads({ open: true, loading: false, data: response.data });
+    } catch (error) { message.error(error.message); setDownloads({ open: false, loading: false, data: null }); }
+  };
   return (
-    <div>
-      {!createRequest && <>
+    <div className={standalone ? 'course-detail' : undefined}>
+      {!createRequest && !editingMaterial && <>
       {!activityOnly && canManage && (
         <Button type="primary" style={{ marginBottom: 16 }} onClick={() => { if (course) form.setFieldsValue({ classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId }); setOpen(true); }}>
           Thêm học liệu
         </Button>
       )}
       {!activityOnly && usage && <Typography.Paragraph type="secondary">Dung lượng trường: {(usage.usedBytes / 1024 ** 2).toFixed(2)} / {(usage.quotaBytes / 1024 ** 2).toFixed(2)} MB · Tối đa {(usage.maxFileBytes / 1024 ** 2).toFixed(0)} MB/file</Typography.Paragraph>}
-      <Table
+      {standalone && focusedMaterial ? <Card title="Thông tin học liệu">
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          {focusedMaterial.topic && <Tag>{focusedMaterial.topic}</Tag>}
+          <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>{focusedMaterial.description || 'Chưa có mô tả'}</Typography.Paragraph>
+          <Typography.Text type="secondary">Người đăng · {focusedMaterial.uploadedBy?.name || '—'}</Typography.Text>
+          <Space wrap>
+            {focusedMaterial.fileAssetId ? <><Button type="primary" icon={<EyeOutlined />} onClick={() => handlePreviewMaterial(focusedMaterial)}>Xem tài liệu</Button><Button onClick={() => downloadFileAssetApi(focusedMaterial.fileAssetId).catch(error => message.error(error.message))}>Tải file</Button></> : focusedMaterial.fileUrl && <Button type="primary" href={focusedMaterial.fileUrl} target="_blank" rel="noreferrer">Mở tài liệu</Button>}
+            {canViewDownloadHistory(focusedMaterial) && <Button onClick={() => showDownloads(focusedMaterial)}>Lượt tải</Button>}
+            {can(user, 'materials', 'update') && ownsMaterial(focusedMaterial) && <Button onClick={() => startEdit(focusedMaterial)}>Chỉnh sửa</Button>}
+            {can(user, 'materials', 'delete') && ownsMaterial(focusedMaterial) && <Popconfirm title="Xóa học liệu?" okText="Xóa" cancelText="Hủy" onConfirm={() => removeMaterial(focusedMaterial)}><Button danger>Xóa</Button></Popconfirm>}
+          </Space>
+        </Space>
+      </Card> : <Table
         rowKey="_id"
         scroll={{ x: 'max-content' }}
         dataSource={selectedId ? rows.filter(row => String(row._id) === String(selectedId)) : rows}
@@ -241,9 +283,17 @@ const MaterialsPage = ({ course, selectedId, activityOnly = false, onChanged, cr
             }
             : {},
         ].filter((c) => c.title)}
-      />
+      />}
       </>}
-      <MaterialsDialogs downloads={downloads} setDownloads={setDownloads} open={open} setOpen={setOpen} saving={saving} setSaving={setSaving} form={form} source={source} setSource={setSource} file={file} setFile={setFile} usage={usage} load={() => { load(); onChanged?.(); }} course={course} onCreated={onCreated} onCancelCreate={onCancelCreate} subjects={subjects} classes={classes} preview={preview} closePreview={closePreview} />
+      {editingMaterial && <Card title="Chỉnh sửa học liệu"><Form form={editForm} layout="vertical" onFinish={saveEdit} disabled={editSaving}>
+        <Form.Item name="title" label="Tiêu đề" rules={[{ required: true, whitespace: true }]}><Input /></Form.Item>
+        <Form.Item name="topic" label="Chủ đề"><Input /></Form.Item>
+        {!editingMaterial.fileAssetId && <Form.Item name="fileUrl" label="URL tài liệu" rules={[{ type: 'url' }]}><Input /></Form.Item>}
+        <Form.Item name="description" label="Mô tả"><Input.TextArea rows={5} /></Form.Item>
+        <Form.Item name="isShared" label="Chia sẻ học liệu" valuePropName="checked"><Switch /></Form.Item>
+        <Space><Button type="primary" htmlType="submit" loading={editSaving}>Lưu thay đổi</Button><Button onClick={() => setEditingMaterial(null)}>Hủy</Button></Space>
+      </Form></Card>}
+      <MaterialsDialogs standalone={standalone} downloads={downloads} setDownloads={setDownloads} open={open} setOpen={setOpen} saving={saving} setSaving={setSaving} form={form} source={source} setSource={setSource} file={file} setFile={setFile} usage={usage} load={() => { load(); onChanged?.(); }} course={course} onCreated={onCreated} onCancelCreate={onCancelCreate} subjects={subjects} classes={classes} preview={preview} closePreview={closePreview} />
     </div>
   );
 };

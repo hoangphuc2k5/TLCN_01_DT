@@ -71,7 +71,17 @@ test('question-based homework shares exam authoring, schedule, roster and gradin
   await f.models.exam.updateOne({ _id: id }, { startAt: new Date(Date.now() - 1000) });
   const attempt = await call(f.student, '/exams/' + id + '/attempts', 'POST');
   assert.equal(attempt.status, 201, attempt.EM);
-  const submitted = await call(f.student, '/exam-attempts/' + attempt.data._id + '/submit', 'POST', { answers: [{ questionId: exam.data.questions[0]._id, answerKey: 'A' }] });
+  const questionId = exam.data.questions[0]._id;
+  const draftPath = '/exam-attempts/' + attempt.data._id + '/draft';
+  assert.equal((await call(f.student, draftPath, 'PATCH', { answers: [], markedQuestionIds: [String(f.cls._id)] })).status, 400);
+  const draft = await call(f.student, draftPath, 'PATCH', { answers: [{ questionId, answerKey: 'A' }], markedQuestionIds: [questionId] });
+  assert.equal(draft.status, 200, draft.EM);
+  assert.deepEqual(draft.data.markedQuestionIds, [questionId]);
+  const resumed = await call(f.student, '/exams/' + id + '/attempts', 'POST');
+  assert.deepEqual(resumed.data.markedQuestionIds, [questionId]);
+  assert.equal(resumed.data.answers[0].answerKey, 'A');
+  assert.equal((await call(f.teacher, '/exams/' + id, 'DELETE')).status, 409);
+  const submitted = await call(f.student, '/exam-attempts/' + attempt.data._id + '/submit', 'POST', { answers: [{ questionId, answerKey: 'A' }] });
   assert.equal(submitted.status, 200, submitted.EM);
   assert.equal(submitted.data.score, null);
   await call(f.teacher, '/exams/' + id, 'PUT', { showResults: true });
@@ -82,4 +92,28 @@ test('question-based homework shares exam authoring, schedule, roster and gradin
   const courseId = (await call(f.student, '/courses')).data[0]._id;
   const course = await call(f.student, '/courses/' + courseId);
   assert.equal(course.data.sections[0].items[0].activityType, 'HOMEWORK');
+});
+test('teachers can update learning materials and delete draft activities with course placements', async () => {
+  const courseId = (await call(f.teacher, '/courses')).data[0]._id;
+  const section = await call(f.teacher, '/courses/' + courseId + '/sections', 'POST', { title: 'CRUD', semester: 1 });
+  const refs = { classId: f.cls._id, subjectId: f.subject._id };
+  const material = await call(f.teacher, '/materials', 'POST', { ...refs, title: 'Original', fileUrl: 'https://example.invalid/old' });
+  assert.equal(material.status, 201, material.EM);
+  const changed = await call(f.teacher, '/materials/' + material.data._id, 'PUT', { title: 'Edited', description: 'New', fileUrl: 'https://example.invalid/new' });
+  assert.equal(changed.status, 200, changed.EM);
+  assert.equal(changed.data.title, 'Edited');
+  assert.equal((await call(f.student, '/materials/' + material.data._id, 'PUT', { title: 'Denied' })).status, 403);
+
+  const exam = await call(f.teacher, '/exams', 'POST', { ...refs, title: 'Draft', activityType: 'HOMEWORK', questions: [question] });
+  assert.equal(exam.status, 201, exam.EM);
+  const placement = await call(f.teacher, '/courses/' + courseId + '/items', 'PUT', { type: 'EXAM', resourceId: exam.data._id, sectionId: section.data._id });
+  assert.equal(placement.status, 200, placement.EM);
+  assert.equal((await call(f.student, '/exams/' + exam.data._id, 'DELETE')).status, 403);
+  assert.equal((await call(f.teacher, '/exams/' + exam.data._id, 'DELETE')).status, 200);
+  assert.equal(await f.models['course-item'].countDocuments({ resourceId: exam.data._id }), 0);
+
+  const homework = await call(f.teacher, '/homeworks', 'POST', { ...refs, academicYearId: f.year._id, title: 'Draft homework', availableFrom: '2026-09-07T00:00:00Z', dueAt: '2026-09-08T00:00:00Z' });
+  assert.equal(homework.status, 201, homework.EM);
+  assert.equal((await call(f.teacher, '/homeworks/' + homework.data._id, 'DELETE')).status, 200);
+  assert.equal((await call(f.teacher, '/homeworks/' + homework.data._id)).status, 404);
 });

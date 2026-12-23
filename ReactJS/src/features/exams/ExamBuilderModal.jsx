@@ -1,6 +1,8 @@
-import { Alert, Button, Divider, Form, Input, InputNumber, Modal, Select, Space, Switch, message } from 'antd';
+import { Alert, Button, Divider, Form, Input, InputNumber, Select, Space, Switch, message } from 'antd';
 import { useState } from 'react';
 import ExamAttemptModal from './ExamAttemptModal';
+import { ExamQuestions } from './ExamQuestions';
+import ActivityFormSurface from '../../components/layout/ActivityFormSurface';
 import ExamQuestionInputTabs from './ExamQuestionInputTabs';
 import ExamQuestionList from './ExamQuestionList';
 import ExamSectionsEditor from './ExamSectionsEditor';
@@ -14,7 +16,7 @@ const createThptSections = () => [
   { key: 'thpt_part_3', title: 'Phần III - Trả lời ngắn', instructions: '', order: 2, questionType: 'SHORT_ANSWER' },
 ];
 
-const ExamBuilderModal = ({ open, setOpen, form, draft, classes, subjects, onSubmit, saving, editing, activityType, course }) => {
+const ExamBuilderModal = ({ open, setOpen, form, draft, classes, subjects, onSubmit, saving, editing, activityType, course, inline }) => {
   const [preview, setPreview] = useState(null);
   const [previewAnswers, setPreviewAnswers] = useState({});
   const activityName = activityType === 'HOMEWORK' ? 'bài tập' : 'đề thi';
@@ -29,7 +31,7 @@ const ExamBuilderModal = ({ open, setOpen, form, draft, classes, subjects, onSub
 
   return (
     <>
-    <Modal
+    <ActivityFormSurface inline={inline}
       open={open}
       title={(editing ? 'Chỉnh sửa ' : 'Tạo ') + activityName}
       onCancel={() => setOpen(false)}
@@ -106,8 +108,8 @@ const ExamBuilderModal = ({ open, setOpen, form, draft, classes, subjects, onSub
         <ExamQuestionList draft={draft} />
         <Button disabled={!draft.questions.length} onClick={() => { setPreviewAnswers({}); setPreview({ title: form.getFieldValue('title') || 'Xem trước đề', sections: draft.sections, questions: draft.questions.map(question => ({ ...question, _id: question._id || question._tempId })) }); }}>Xem trước đề</Button>
       </Form>
-    </Modal>
-    <ExamAttemptModal taking={preview} setTaking={setPreview} setAttemptId={() => {}} setDeadlineAt={() => {}} answers={previewAnswers} setAnswers={setPreviewAnswers} submit={() => setPreview(null)} preview />
+    </ActivityFormSurface>
+    {inline ? <ActivityFormSurface inline open={!!preview} title="Xem trước đề" onCancel={() => setPreview(null)} cancelText="Đóng xem trước"><ExamQuestions exam={preview} answers={previewAnswers} setAnswers={setPreviewAnswers} /></ActivityFormSurface> : <ExamAttemptModal taking={preview} setTaking={setPreview} setAttemptId={() => {}} setDeadlineAt={() => {}} answers={previewAnswers} setAnswers={setPreviewAnswers} submit={() => setPreview(null)} preview />}
     </>
   );
 };

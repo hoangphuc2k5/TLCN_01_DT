@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Form, Modal, Select, Space, Table, Tag, Typography, message } from 'antd';
+import { Alert, Button, Card, Form, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import {
@@ -18,7 +18,7 @@ import { ROLES } from '../../constants/roles';
 import { can } from '../../utils/permissions';
 import ImportExcelButton from '../../components/ImportExcelButton';
 import PageShell from '../../components/layout/PageShell';
-import { createExamApi, getExamRosterApi, syncExamGradeApi } from '../../services/api/learning.api';
+import { createExamApi, deleteExamApi, getExamRosterApi, syncExamGradeApi } from '../../services/api/learning.api';
 import ExamAttemptModal from './ExamAttemptModal';
 import ExamAttemptsTable from './ExamAttemptsTable';
 import ExamListTable from './ExamListTable';
@@ -30,7 +30,7 @@ import './exams.css';
 const ExamBuilderModal = lazy(() => import('./ExamBuilderModal'));
 const scoreTenFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 
-const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = false, onChanged, createRequest, onCreated, onCancelCreate }) => {
+const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = false, onChanged, createRequest, onCreated, onCancelCreate, standalone = false, onStartWork, onDeleted }) => {
   const user = useSelector((s) => s.auth.user);
   const canManage = can(user, 'exams', 'create');
   const canPublish = can(user, 'exams', 'update');
@@ -52,6 +52,9 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
   const [rosterError, setRosterError] = useState('');
   const label = activityType === 'HOMEWORK' ? 'Bài tập' : 'Đề thi';
   const [taking, setTaking] = useState(null);
+  const [starting, setStarting] = useState(false);
+  const startLock = useRef(false);
+  const [readOnlyExam, setReadOnlyExam] = useState(null);
   const [attemptId, setAttemptId] = useState(null);
   const [deadlineAt, setDeadlineAt] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -68,7 +71,7 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
     setLoading(true);
     try {
       const params = { activityType, ...(course ? { classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : {}) };
-      const [examResponse, attemptResponse] = await Promise.all([getExamsApi(params), getAttemptsApi(params)]);
+      const [examResponse, attemptResponse] = await Promise.all([getExamsApi(params), getAttemptsApi(selectedId ? { ...params, examId: selectedId } : params)]);
       if (examResponse?.EC === 0) setExams(examResponse.data || []);
       else message.error(examResponse?.EM || 'Không tải được danh sách đề thi');
       if (attemptResponse?.EC === 0) setAttempts(attemptResponse.data || []);
@@ -78,7 +81,7 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
     } finally {
       setLoading(false);
     }
-  }, [activityType, course]);
+  }, [activityType, course, selectedId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -209,8 +212,13 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
   };
 
   const startExam = useCallback(async (examId) => {
+    if (startLock.current) return;
+    startLock.current = true;
+    setStarting(true);
+    try {
     const start = await startAttemptApi(examId);
     if (start?.EC !== 0) return message.error(start?.EM);
+    if (onStartWork) return onStartWork(start.data._id);
     setAttemptId(start.data._id);
     setDeadlineAt(start.data.expiresAt ? new Date(start.data.expiresAt).getTime() : null);
     const detail = await getExamApi(examId);
@@ -229,8 +237,10 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
           ])
         )
       );
-    }
-  }, []);
+    } else message.error(detail?.EM || 'Không tải được đề thi');
+    } catch (error) { message.error(error.message || 'Không bắt đầu được bài làm'); }
+    finally { startLock.current = false; setStarting(false); }
+  }, [onStartWork]);
 
   const submit = async () => {
     if (submitting || !attemptId || !taking) return;
@@ -296,6 +306,10 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
   };
 
   const focusedExam = exams.find(exam => String(exam._id) === String(selectedId));
+  const ownAttempts = attempts.filter(attempt => String(attempt.examId?._id || attempt.examId) === String(selectedId));
+  const activeAttempt = ownAttempts.some(attempt => attempt.status === 'IN_PROGRESS');
+  const hasAttemptsLeft = activeAttempt || ownAttempts.length < (focusedExam?.maxAttempts || 1);
+  const viewExam = async exam => { const response = await getExamApi(exam._id); if (response?.EC === 0) setReadOnlyExam(response.data); else message.error(response?.EM || 'Không tải được đề'); };
   const directRoster = activityOnly && canPublish;
   useEffect(() => {
     if (directRoster && focusedExam) openRoster(focusedExam, false);
@@ -311,11 +325,14 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
       {rosterExam && <Space wrap>
         <Typography.Text type="secondary">Bắt đầu: {rosterExam.startAt ? dayjs(rosterExam.startAt).format('DD/MM/YYYY HH:mm') : '—'}</Typography.Text>
         <Typography.Text type="secondary">Kết thúc: {rosterExam.endAt ? dayjs(rosterExam.endAt).format('DD/MM/YYYY HH:mm') : '—'}</Typography.Text>
+        <Tag>{rosterExam.questionCount ?? rosterExam.questions?.length ?? 0} câu</Tag>
         {rosterExam.status === 'DRAFT' && <>
           <Button onClick={() => editExam(rosterExam)}>Xem / sửa đề</Button>
+          {standalone && can(user, 'exams', 'delete') && <Popconfirm title="Xóa đề nháp?" okText="Xóa" cancelText="Hủy" onConfirm={async () => { const result = await deleteExamApi(rosterExam._id); if (result?.EC === 0) { message.success(result.EM); onDeleted?.(); } else message.error(result?.EM); }}><Button danger>Xóa</Button></Popconfirm>}
           <Button type="primary" onClick={() => publishExam(rosterExam)}>Mở đề</Button>
         </>}
         {rosterExam.status !== 'DRAFT' && <>
+          {standalone && <Button onClick={() => viewExam(rosterExam)}>Xem đề</Button>}
           {!rosterExam.showResults && <Button onClick={() => updateState(rosterExam, { showResults: true })}>Công bố kết quả</Button>}
           {rosterExam.status === 'PUBLISHED' && <Button onClick={() => updateState(rosterExam, { status: 'CLOSED' })}>Đóng đề</Button>}
           <Button onClick={() => openRoster(rosterExam, false)}>Làm mới</Button>
@@ -362,7 +379,14 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
   const activityContent = (<>
       <section className="exam-page-section" aria-labelledby="exam-list-heading">
         {!activityOnly && <Typography.Title id="exam-list-heading" level={2}>Danh sách {label.toLocaleLowerCase('vi')}</Typography.Title>}
-        <ExamListTable
+        {standalone && focusedExam ? <Card>
+          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+            <Space wrap><Tag>{focusedExam.questionCount ?? focusedExam.questions?.length ?? 0} câu</Tag>{activityType !== 'HOMEWORK' && <Tag>{focusedExam.durationMinutes} phút/lượt</Tag>}<Tag>Tối đa {focusedExam.maxAttempts} lượt</Tag></Space>
+            <Typography.Text>Bắt đầu · {focusedExam.startAt ? dayjs(focusedExam.startAt).format('DD/MM/YYYY HH:mm') : '—'}</Typography.Text>
+            <Typography.Text>Kết thúc · {focusedExam.endAt ? dayjs(focusedExam.endAt).format('DD/MM/YYYY HH:mm') : '—'}</Typography.Text>
+            {isStudent && hasAttemptsLeft && focusedExam.status === 'PUBLISHED' && (!focusedExam.startAt || new Date(focusedExam.startAt) <= new Date()) && (!focusedExam.endAt || new Date(focusedExam.endAt) > new Date()) ? <Button type="primary" loading={starting} onClick={() => startExam(focusedExam._id)}>{activeAttempt ? 'Tiếp tục làm bài' : 'Làm bài'}</Button> : <Typography.Text type="secondary">{focusedExam.status === 'CLOSED' || (focusedExam.endAt && new Date(focusedExam.endAt) <= new Date()) ? 'Đã kết thúc' : focusedExam.startAt && new Date(focusedExam.startAt) > new Date() ? 'Chưa đến giờ làm bài' : !hasAttemptsLeft ? 'Đã hết lượt làm bài' : 'Xem lịch sử bài làm bên dưới'}</Typography.Text>}
+          </Space>
+        </Card> : <ExamListTable
           exams={selectedId ? exams.filter(exam => String(exam._id) === String(selectedId)) : exams}
           loading={loading}
           isStudent={isStudent}
@@ -372,7 +396,7 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
           onEditExam={editExam}
           onRoster={openRoster}
           onUpdateState={updateState}
-        />
+        />}
       </section>
 
       <section className="exam-page-section" aria-labelledby="exam-attempts-heading">
@@ -389,7 +413,16 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
     </>);
 
   return (<>
-    {!createRequest && (activityOnly ? directRoster ? rosterContent : activityContent : <PageShell title={activityType === 'HOMEWORK' ? 'Bài tập câu hỏi' : 'Thi trực tuyến'} description="Quản lý đề thi, theo dõi bài làm và thực hiện bài kiểm tra theo cấu trúc đã giao." actions={pageActions}>{activityContent}</PageShell>)}
+    {!createRequest && !(standalone && (open || readOnlyExam)) && (activityOnly ? directRoster ? <Card title="Danh sách học sinh và bài làm">{rosterContent}</Card> : activityContent : <PageShell title={activityType === 'HOMEWORK' ? 'Bài tập câu hỏi' : 'Thi trực tuyến'} description="Quản lý đề thi, theo dõi bài làm và thực hiện bài kiểm tra theo cấu trúc đã giao." actions={pageActions}>{activityContent}</PageShell>)}
+      {readOnlyExam && <Card title="Nội dung đề" extra={<Button onClick={() => setReadOnlyExam(null)}>Quay lại danh sách học sinh</Button>}>
+        <Space direction="vertical" size="large" style={{ width: '100%' }}>{(readOnlyExam.questions || []).map((question, index) => <div key={question._id} className="exam-attempt-question">
+          <Typography.Text strong>Câu {index + 1} · {question.points} điểm</Typography.Text>
+          <Typography.Paragraph>{question.prompt}</Typography.Paragraph>
+          {(question.options || []).map(option => <Typography.Paragraph key={option.key}>{option.key}. {option.text} {(question.correctKey === option.key || question.correctKeys?.includes(option.key)) && <Tag color="green">Đáp án đúng</Tag>}</Typography.Paragraph>)}
+          {(question.statements || []).map((statement, position) => <Typography.Paragraph key={position}>{statement.text} · <Tag color="green">{statement.correctAnswer ? 'Đúng' : 'Sai'}</Tag></Typography.Paragraph>)}
+          {!!question.acceptedAnswers?.length && <Typography.Text>Đáp án chấp nhận · {question.acceptedAnswers.join(', ')}</Typography.Text>}
+        </div>)}</Space>
+      </Card>}
       <ExamAttemptModal
         taking={taking}
         setTaking={setTaking}
@@ -403,10 +436,10 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
         setAnswers={setAnswers}
       />
       {!activityOnly && <Modal open={!!roster} title={'Theo dõi học sinh · ' + (roster?.exam.title || '')} onCancel={() => setRoster(null)} footer={null} width={900}>{rosterContent}</Modal>}
-      <EssayGradingModal open={Boolean(gradingAttempt)} attempt={gradingAttempt} exam={gradingExam} grades={essayGrades} setGrades={setEssayGrades} saving={gradingBusy} onCancel={() => { setGradingAttempt(null); setGradingExam(null); }} onSubmit={saveEssayGrades} />
+      <EssayGradingModal inline={standalone} open={Boolean(gradingAttempt)} attempt={gradingAttempt} exam={gradingExam} grades={essayGrades} setGrades={setEssayGrades} saving={gradingBusy} onCancel={() => { setGradingAttempt(null); setGradingExam(null); }} onSubmit={saveEssayGrades} />
       {(canManage || editing) && open && (
         <Suspense fallback={null}>
-          <ExamBuilderModal open={open} setOpen={value => { setOpen(value); if (!value) onCancelCreate?.(); }} form={form} draft={draft} classes={classes} subjects={subjects} onSubmit={createExam} saving={savingExam} editing={editing} activityType={activityType} course={course} />
+          <ExamBuilderModal open={open} setOpen={value => { setOpen(value); if (!value && createRequest) onCancelCreate?.(); }} form={form} draft={draft} classes={classes} subjects={subjects} onSubmit={createExam} saving={savingExam} editing={editing} activityType={activityType} course={course} inline={standalone} />
         </Suspense>
       )}
     </>

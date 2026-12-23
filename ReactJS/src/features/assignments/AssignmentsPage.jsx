@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Card, Form, Skeleton, Space, Tag, Typography, message } from 'antd';
+import { Alert, Button, Card, Form, Popconfirm, Skeleton, Space, Tag, Typography, message } from 'antd';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import {
@@ -10,7 +10,7 @@ import {
 import { ROLES } from '../../constants/roles';
 import { enumLabel } from '../../utils/enum-labels';
 import { can } from '../../utils/permissions';
-import { getHomeworkRosterApi } from '../../services/api/learning.api';
+import { deleteHomeworkApi, getHomeworkRosterApi } from '../../services/api/learning.api';
 import AssignmentDialogs from './AssignmentDialogs';
 import { gradeTargetLabel } from '../../components/GradeTargetField';
 import ScrollableAssignmentTable from './ScrollableAssignmentTable';
@@ -20,7 +20,7 @@ const formatDate = value => value ? dayjs(value).format('DD/MM/YYYY HH:mm') : '-
 const modeLabels = { WEB: 'Làm trực tuyến', FILE: 'Nộp file', MIXED: 'Trực tuyến + file' };
 const requestTypeLabels = { RETAKE_EXAM: 'Xin thi lại', REPEAT_COURSE: 'Xin học lại' };
 
-export default function AssignmentsPage({ course, selectedId, activityOnly = false, onChanged, createRequest, onCreated, onCancelCreate } = {}) {
+export default function AssignmentsPage({ course, selectedId, activityOnly = false, onChanged, createRequest, onCreated, onCancelCreate, standalone = false, workPage = false, onStartWork, onWorkDone, onDeleted } = {}) {
   const user = useSelector(state => state.auth.user);
   const manage = can(user, 'assignments', 'execute');
   const grade = can(user, 'assignments', 'update');
@@ -31,6 +31,7 @@ export default function AssignmentsPage({ course, selectedId, activityOnly = fal
   const createTitle = useMemo(() => isTeacher ? 'Giao bài tập' : 'Tạo bài tập', [isTeacher]);
 
   const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [years, setYears] = useState([]);
@@ -63,8 +64,12 @@ export default function AssignmentsPage({ course, selectedId, activityOnly = fal
   const submissionMode = Form.useWatch('submissionMode', submitForm) || 'WEB';
 
   const loadHomeworks = useCallback(async () => {
-    const result = await getHomeworksApi(course ? { classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : undefined);
-    if (result?.EC === 0) setRows(result.data || []);
+    try {
+      const result = await getHomeworksApi(course ? { classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : undefined);
+      if (result?.EC === 0) setRows(result.data || []);
+      else message.error(result?.EM || 'Không tải được bài tập');
+    } catch { message.error('Không tải được bài tập'); }
+    finally { setLoading(false); }
   }, [course]);
   const loadRetakes = useCallback(async () => {
     if (!seeRetakes) return;
@@ -92,13 +97,13 @@ export default function AssignmentsPage({ course, selectedId, activityOnly = fal
     void Promise.allSettled(requests);
   }, [isTeacher, loadHomeworks, loadRetakes, manage, seeRetakes]);
 
-  const startSubmission = row => {
+  const startSubmission = useCallback(row => {
     const mode = row.submission?.status === 'UPLOADING' ? 'FILE' : 'WEB';
     submitForm.resetFields();
     submitForm.setFieldsValue({ submissionMode: mode, answerText: '' });
     setSubmitFile(null);
     setSubmitTarget(row);
-  };
+  }, [submitForm]);
   const openSubmissions = useCallback(async row => {
     setRosterLoading(true);
     setRosterError('');
@@ -115,7 +120,15 @@ export default function AssignmentsPage({ course, selectedId, activityOnly = fal
     } finally { setRosterLoading(false); }
   }, [activityOnly, grade]);
   const focusedHomework = rows.find(row => String(row._id) === String(selectedId));
-  const directRoster = activityOnly && grade;
+  const directRoster = activityOnly && grade && !workPage;
+  const canSubmitWork = student && focusedHomework?.status === 'PUBLISHED' && focusedHomework.submission?.status !== 'GRADED' && Date.now() >= new Date(focusedHomework.availableFrom).getTime() && Date.now() <= new Date(focusedHomework.allowLate && focusedHomework.lateUntil ? focusedHomework.lateUntil : focusedHomework.dueAt).getTime();
+  const workStarted = useRef(false);
+  useEffect(() => {
+    if (workPage && canSubmitWork && !workStarted.current) {
+      workStarted.current = true;
+      startSubmission(focusedHomework);
+    }
+  }, [workPage, canSubmitWork, focusedHomework, startSubmission]);
   useEffect(() => {
     if (directRoster && focusedHomework) openSubmissions(focusedHomework);
   }, [directRoster, focusedHomework, openSubmissions]);
@@ -172,13 +185,17 @@ export default function AssignmentsPage({ course, selectedId, activityOnly = fal
   ];
 
   return <Space direction="vertical" style={{ width: '100%' }} size="large">
-    {!createRequest && (directRoster ? <Space direction="vertical" style={{ width: '100%' }}>
+    {workPage && !submitTarget && (loading ? <Skeleton active /> : !canSubmitWork && <Alert type="warning" showIcon message="Bài tập chưa mở, đã hết hạn hoặc đã được chấm" action={<Button onClick={onWorkDone}>Về bài tập</Button>} />)}
+    {!createRequest && !workPage && !(standalone && open) && (directRoster ? <Space direction="vertical" style={{ width: '100%' }}>
       {focusedHomework && <>
         <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>{focusedHomework.instructions}</Typography.Paragraph>
         <Space wrap>
+          <Typography.Text type="secondary">Bắt đầu: {formatDate(focusedHomework.availableFrom)}</Typography.Text>
           <Typography.Text type="secondary">Hạn nộp: {formatDate(focusedHomework.dueAt)}</Typography.Text>
+          <Tag>Điểm tối đa {focusedHomework.maxScore}</Tag>
           {manage && focusedHomework.status === 'DRAFT' && <>
             <Button onClick={() => editHomework(focusedHomework)}>Xem / sửa đề</Button>
+            {standalone && can(user, 'assignments', 'delete') && <Popconfirm title="Xóa bài tập nháp?" okText="Xóa" cancelText="Hủy" onConfirm={async () => { const result = await deleteHomeworkApi(focusedHomework._id); if (result?.EC === 0) { message.success(result.EM); onDeleted?.(); } else message.error(result?.EM); }}><Button danger>Xóa</Button></Popconfirm>}
             <Button type="primary" onClick={() => changeStatus(focusedHomework, publishHomeworkApi)}>Mở bài</Button>
           </>}
           {manage && focusedHomework.status === 'PUBLISHED' && <Button onClick={() => changeStatus(focusedHomework, closeHomeworkApi)}>Đóng bài</Button>}
@@ -187,7 +204,16 @@ export default function AssignmentsPage({ course, selectedId, activityOnly = fal
       </>}
       {rosterError && <Alert type="error" message={rosterError} showIcon />}
       {!gradeTarget && rosterLoading && <Skeleton active />}
-    </Space> : <Card title={activityOnly ? undefined : 'Bài tập'} extra={!activityOnly && manage && <Button type="primary" onClick={() => { setEditing(null); form.resetFields(); form.setFieldsValue({ availableFrom: dayjs().format('YYYY-MM-DDTHH:mm'), dueAt: dayjs().add(1, 'day').format('YYYY-MM-DDTHH:mm'), ...(course ? { classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : {}) }); setOpen(true); }}>{createTitle}</Button>}>
+    </Space> : standalone && focusedHomework ? <Card title="Đề bài và hướng dẫn">
+      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>{focusedHomework.instructions || 'Chưa có hướng dẫn'}</Typography.Paragraph>
+        <Typography.Text>Bắt đầu · {formatDate(focusedHomework.availableFrom)}</Typography.Text>
+        <Typography.Text>Kết thúc · {formatDate(focusedHomework.dueAt)}</Typography.Text>
+        <Tag>Điểm tối đa {focusedHomework.maxScore}</Tag>
+        {focusedHomework.submission && <><Typography.Text strong>Trạng thái · {enumLabel(focusedHomework.submission.status)}</Typography.Text>{focusedHomework.submission.score != null && <Typography.Text>Điểm · {focusedHomework.submission.score}/{focusedHomework.maxScore}</Typography.Text>}{focusedHomework.submission.feedback && <Typography.Text>Nhận xét · {focusedHomework.submission.feedback}</Typography.Text>}{(focusedHomework.submission.attachmentIds || []).map(file => <Button type="link" key={file._id} onClick={() => downloadHomeworkAttachmentApi(file._id, file.originalName)}>{file.originalName}</Button>)}</>}
+        {canSubmitWork && <Button type="primary" onClick={onStartWork}>{focusedHomework.submission ? 'Nộp lại bài' : 'Làm bài'}</Button>}
+      </Space>
+    </Card> : <Card title={activityOnly ? undefined : 'Bài tập'} extra={!activityOnly && manage && <Button type="primary" onClick={() => { setEditing(null); form.resetFields(); form.setFieldsValue({ availableFrom: dayjs().format('YYYY-MM-DDTHH:mm'), dueAt: dayjs().add(1, 'day').format('YYYY-MM-DDTHH:mm'), ...(course ? { classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : {}) }); setOpen(true); }}>{createTitle}</Button>}>
       <ScrollableAssignmentTable label="Bảng bài tập" rowKey="_id" dataSource={selectedId ? rows.filter(row => String(row._id) === String(selectedId)) : rows} columns={columns} />
     </Card>)}
 
@@ -203,6 +229,6 @@ export default function AssignmentsPage({ course, selectedId, activityOnly = fal
       ]} />
     </Card>}
 
-    <AssignmentDialogs editing={editing} course={course} inlineRoster={directRoster} rosterLoading={rosterLoading} onCreated={onCreated} onCancelCreate={onCancelCreate} roster={roster} open={open} createTitle={createTitle} setOpen={setOpen} form={form} classes={classes} subjects={subjects} years={years} teachers={teachers} isTeacher={isTeacher} canSyncGrades={can(user, 'grades', 'create') && can(user, 'grades', 'update')} loadHomeworks={() => { loadHomeworks(); onChanged?.(); }} submitTarget={submitTarget} setSubmitTarget={setSubmitTarget} submitFile={submitFile} setSubmitFile={setSubmitFile} submitForm={submitForm} submissionMode={submissionMode} gradeTarget={gradeTarget} setGradeTarget={setGradeTarget} submissions={submissions} setSubmissions={setSubmissions} gradeForm={gradeForm} retakeOpen={retakeOpen} setRetakeOpen={setRetakeOpen} retakeForm={retakeForm} loadRetakes={loadRetakes} formatDate={formatDate} modeLabels={modeLabels} requestTypeLabels={requestTypeLabels} />
+    <AssignmentDialogs editing={editing} course={course} standalone={standalone} workPage={workPage} onWorkDone={onWorkDone} inlineRoster={directRoster} rosterLoading={rosterLoading} onCreated={onCreated} onCancelCreate={onCancelCreate} roster={roster} open={open} createTitle={createTitle} setOpen={setOpen} form={form} classes={classes} subjects={subjects} years={years} teachers={teachers} isTeacher={isTeacher} canSyncGrades={can(user, 'grades', 'create') && can(user, 'grades', 'update')} loadHomeworks={() => { loadHomeworks(); onChanged?.(); }} submitTarget={submitTarget} setSubmitTarget={setSubmitTarget} submitFile={submitFile} setSubmitFile={setSubmitFile} submitForm={submitForm} submissionMode={submissionMode} gradeTarget={gradeTarget} setGradeTarget={setGradeTarget} submissions={submissions} setSubmissions={setSubmissions} gradeForm={gradeForm} retakeOpen={retakeOpen} setRetakeOpen={setRetakeOpen} retakeForm={retakeForm} loadRetakes={loadRetakes} formatDate={formatDate} modeLabels={modeLabels} requestTypeLabels={requestTypeLabels} />
   </Space>;
 }

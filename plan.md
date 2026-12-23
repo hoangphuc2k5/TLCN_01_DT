@@ -517,3 +517,11 @@ npm run test:e2e
 - Học sinh và phụ huynh mở môn học để xem chuyên cần và kết quả học tập trong phạm vi tài khoản. Các thao tác của giáo viên tuân thủ quyền hiện hành và phân công giảng dạy.
 - Menu học vụ của giáo viên, học sinh và phụ huynh dùng Môn học làm điểm truy cập chung. Nội dung dùng chung và báo cáo tổng hợp vẫn truy cập được từ danh sách môn. Quản trị nhà trường tiếp tục có các chức năng nghiệp vụ theo quyền.
 - Danh sách học sinh nằm trong bảng điểm danh, sổ điểm và danh sách nộp bài. Sổ liên lạc là chức năng độc lập bên ngoài môn học.
+
+## 13. Trang chi tiết hoạt động và trang làm bài
+
+- Các học liệu, bài tập và bài kiểm tra trong từng chương mở một trang riêng theo địa chỉ của môn và hoạt động. Trang tạo và chỉnh sửa dùng biểu mẫu trực tiếp trong nội dung trang. Giáo viên xem thông tin đề, lịch, bài nộp, danh sách học sinh và chấm điểm tại trang chi tiết.
+- Giáo viên cập nhật thông tin học liệu và liên kết, quản lý bản nháp của bài tập/kiểm tra, công bố hoặc đóng hoạt động. Chỉ xóa bài tập/đề kiểm tra đang nháp để giữ lịch sử bài làm đã công bố.
+- Học sinh mở đề bài hoặc học liệu trong trang riêng. Bài nộp file/văn bản mở trang nộp bài. Bài kiểm tra và bài tập câu hỏi mở trang làm bài với đồng hồ, câu hiện tại, danh sách câu và nút chuyển câu.
+- Danh sách câu phân biệt đã làm, chưa làm, chưa hoàn thành (Đúng/Sai trả lời thiếu ý) và đánh dấu xem lại. Câu trả lời cùng danh sách đánh dấu được lưu tự động theo lượt làm bài, hỗ trợ lưu và thoát, tiếp tục sau khi tải lại, xác nhận nộp và xử lý hết giờ.
+- Các API kiểm tra quyền theo vai trò và phạm vi hoạt động. Địa chỉ trang làm bài gắn với lượt làm thực tế, giúp việc tải lại trang dùng đúng bài đã bắt đầu.

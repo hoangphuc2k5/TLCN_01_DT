@@ -31,6 +31,7 @@ const examAttemptSchema = new mongoose.Schema(
     autoSubmitted: { type: Boolean, default: false },
     submissionReason: { type: String, enum: ['MANUAL', 'TIMEOUT'], default: 'MANUAL' },
     questionOrder: [{ type: mongoose.Schema.Types.ObjectId }],
+    markedQuestionIds: [{ type: mongoose.Schema.Types.ObjectId }],
     ...gradeSyncFields,
   },
   { timestamps: true }

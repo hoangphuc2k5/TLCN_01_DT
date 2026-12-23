@@ -26,3 +26,5 @@
 .course-activity-title { height: auto; min-height: 32px; padding: 0; align-self: start; white-space: normal; text-align: left; max-width: 100%; font-weight: 600; }
 .course-activity-title:focus-visible { outline: 3px solid #1459a4; }
 @media (max-width: 600px) { .course-grid { grid-template-columns: 1fr; } .course-cover { min-height: 94px; font-size: 20px; } .course-activity .ant-select { width: 100%; } .course-detail-header .ant-card-body { padding: 16px; } }
+.course-activity-page .activity-form-card { min-width: 0; }
+.course-activity-page .activity-form-card .ant-form { max-width: 100%; }

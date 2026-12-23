@@ -54,6 +54,28 @@ function createResourceService(dependencies) {
   };
   const createMaterial = async (actor, data) => persistence.createMaterialCreate(await materialPayload(actor, data));
   
+  const updateMaterial = async (actor, id, data) => {
+    const item = await scopedDocument(LearningMaterial, actor, id);
+    if (!item) throw new ApiError(404, 'Không tìm thấy học liệu');
+    if (String(item.uploadedBy) !== String(actor._id) && ![ROLES.SCHOOL_ADMIN, ROLES.SUPER_ADMIN].includes(actor.role)) throw new ApiError(403, 'Không có quyền sửa học liệu');
+    if (item.classId) await academicReferences(actor, item, { expectedSchoolId: item.schoolId });
+    else if (item.subjectId) await teachingSubject(actor, item.schoolId, item.subjectId);
+    const changes = pick(data, ['title', 'topic', 'description', 'isShared']);
+    if (changes.title !== undefined && (typeof changes.title !== 'string' || !changes.title.trim())) throw new ApiError(400, 'Thiếu tiêu đề');
+    if (changes.isShared !== undefined && typeof changes.isShared !== 'boolean') throw new ApiError(400, 'isShared phải là true hoặc false');
+    if (!item.fileAssetId && data.fileUrl !== undefined) {
+      try {
+        if (data.fileUrl !== '') {
+          const url = new URL(data.fileUrl);
+          if (!['http:', 'https:'].includes(url.protocol)) throw new Error();
+        }
+        changes.fileUrl = data.fileUrl;
+      } catch { throw new ApiError(400, 'Liên kết tài liệu không hợp lệ'); }
+    }
+    Object.assign(item, changes);
+    return persistence.updateMaterialSave(item);
+  };
+
   const deleteMaterial = async (actor, id) => {
     const item = await scopedDocument(LearningMaterial, actor, id);
     if (!item) throw new ApiError(404, 'Không tìm thấy học liệu');
@@ -192,6 +214,7 @@ function createResourceService(dependencies) {
     materialPayload,
     listMaterials,
     createMaterial,
+    updateMaterial,
     deleteMaterial,
     listBooks,
     createBook,

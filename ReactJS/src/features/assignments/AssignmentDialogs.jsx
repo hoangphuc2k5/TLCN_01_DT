@@ -1,14 +1,17 @@
 import { useRef, useState } from 'react';
 import { Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Radio, Select, Space, Table, Tag, Typography, message } from 'antd';
 import useTeachingScope from '../../hooks/useTeachingScope';
+import ActivityFormSurface from '../../components/layout/ActivityFormSurface';
 import GradeTargetField, { gradeTargetLabel } from '../../components/GradeTargetField';
 import { createHomeworkApi, updateHomeworkApi, submitHomeworkApi, uploadHomeworkAttachmentApi, getHomeworkSubmissionsApi, gradeHomeworkApi, downloadHomeworkAttachmentApi, syncHomeworkGradeApi, createRetakeRequestApi } from '../../services/api/learning.api';
 
 const RosterSurface = ({ inline, open, children, ...props }) => inline ? (open ? <div className="assignment-roster">{children}</div> : null) : <Modal open={open} {...props}>{children}</Modal>;
 
-const AssignmentDialogs = ({ editing, course, inlineRoster, rosterLoading, roster, onCreated, onCancelCreate, open, createTitle, setOpen, form, classes, subjects, years, teachers, isTeacher, canSyncGrades, loadHomeworks, submitTarget, setSubmitTarget, submitFile, setSubmitFile, submitForm, submissionMode, gradeTarget, setGradeTarget, submissions, setSubmissions, gradeForm, retakeOpen, setRetakeOpen, retakeForm, loadRetakes, formatDate, modeLabels, requestTypeLabels }) => {
+const AssignmentDialogs = ({ editing, course, standalone, workPage, onWorkDone, inlineRoster, rosterLoading, roster, onCreated, onCancelCreate, open, createTitle, setOpen, form, classes, subjects, years, teachers, isTeacher, canSyncGrades, loadHomeworks, submitTarget, setSubmitTarget, submitFile, setSubmitFile, submitForm, submissionMode, gradeTarget, setGradeTarget, submissions, setSubmissions, gradeForm, retakeOpen, setRetakeOpen, retakeForm, loadRetakes, formatDate, modeLabels, requestTypeLabels }) => {
   const teaching = useTeachingScope({ form, classes, subjects, years, enabled: open });
   const [preview, setPreview] = useState(null);
+  const [submittingWork, setSubmittingWork] = useState(false);
+  const submitLock = useRef(false);
   const [syncSemester, setSyncSemester] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -46,7 +49,7 @@ const AssignmentDialogs = ({ editing, course, inlineRoster, rosterLoading, roste
   };
   return (
   <>
-    <Modal open={open} title={editing ? 'Chỉnh sửa bài tập' : createTitle} onCancel={() => { setOpen(false); onCancelCreate?.(); }} onOk={() => form.submit()} width={640}>
+    <ActivityFormSurface inline={standalone} open={open} title={editing ? 'Chỉnh sửa bài tập' : createTitle} onCancel={() => { setOpen(false); if (!editing) onCancelCreate?.(); }} onOk={() => form.submit()} width={640}>
       <Form form={form} name="homework-editor" layout="vertical" onFinish={async values => { const payload = { ...values, ...(course ? { schoolId: course.schoolId, classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : {}), dueAt: new Date(values.dueAt).toISOString(), availableFrom: new Date(values.availableFrom).toISOString(), lateUntil: values.lateUntil ? new Date(values.lateUntil).toISOString() : null }; const result = editing ? await updateHomeworkApi(editing._id, payload) : await createHomeworkApi(payload); if (result?.EC === 0) { message.success(result.EM); setOpen(false); if (!editing) await onCreated?.(result.data?._id); loadHomeworks(); } else message.error(result?.EM); }}>
         <Form.Item name="title" label="Tiêu đề" rules={[{ required: true }]}><Input maxLength={200} /></Form.Item>
         <Form.Item name="instructions" label="Đề bài / hướng dẫn"><Input.TextArea rows={5} maxLength={10000} /></Form.Item>
@@ -70,27 +73,34 @@ const AssignmentDialogs = ({ editing, course, inlineRoster, rosterLoading, roste
         <Form.Item name="lateUntil" label="Hạn cuối nộp trễ"><Input type="datetime-local" /></Form.Item>
         <Button onClick={() => setPreview(form.getFieldsValue())}>Xem trước đề</Button>
       </Form>
-    </Modal>
+    </ActivityFormSurface>
 
-    <Modal open={!!preview} title={'Xem trước · ' + (preview?.title || '')} onCancel={() => setPreview(null)} onOk={() => setPreview(null)} zIndex={1100}><Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>{preview?.instructions || 'Chưa có hướng dẫn'}</Typography.Paragraph><Typography.Paragraph>Bắt đầu: {formatDate(preview?.availableFrom)} · Hạn: {formatDate(preview?.dueAt)}</Typography.Paragraph><Typography.Paragraph>Điểm tối đa: {preview?.maxScore}</Typography.Paragraph><Input.TextArea rows={5} placeholder="Nội dung bài làm" /><Typography.Paragraph>Nộp file hoặc nội dung trực tuyến</Typography.Paragraph></Modal>
-    <Modal open={!!submitTarget} title={`Nộp bài: ${submitTarget?.title || ''}`} onCancel={() => { setSubmitTarget(null); setSubmitFile(null); }} onOk={() => submitForm.submit()}>
+    <ActivityFormSurface inline={standalone} open={!!preview} title={'Xem trước · ' + (preview?.title || '')} onCancel={() => setPreview(null)} onOk={() => setPreview(null)} zIndex={1100}><Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>{preview?.instructions || 'Chưa có hướng dẫn'}</Typography.Paragraph><Typography.Paragraph>Bắt đầu: {formatDate(preview?.availableFrom)} · Hạn: {formatDate(preview?.dueAt)}</Typography.Paragraph><Typography.Paragraph>Điểm tối đa: {preview?.maxScore}</Typography.Paragraph><Input.TextArea rows={5} placeholder="Nội dung bài làm" /><Typography.Paragraph>Nộp file hoặc nội dung trực tuyến</Typography.Paragraph></ActivityFormSurface>
+    <ActivityFormSurface inline={workPage} open={!!submitTarget} title={`Nộp bài: ${submitTarget?.title || ''}`} onCancel={() => { setSubmitTarget(null); setSubmitFile(null); if (workPage) onWorkDone?.(); }} onOk={() => submitForm.submit()} okText={workPage ? 'Nộp bài' : 'Đồng ý'} confirmLoading={submittingWork} cancelButtonProps={{ disabled: submittingWork }}>
       <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>{submitTarget?.instructions}</Typography.Paragraph>
       <Form form={submitForm} name="homework-submission" layout="vertical" initialValues={{ submissionMode: 'WEB' }} onFinish={async values => {
+        if (submitLock.current) return;
         if (values.submissionMode === 'FILE' && !submitFile) return message.error('Hãy chọn file bài làm');
-        const result = await submitHomeworkApi(submitTarget._id, values);
-        if (result?.EC !== 0) return message.error(result?.EM);
-        if (values.submissionMode === 'FILE') {
-          const uploaded = await uploadHomeworkAttachmentApi(submitTarget._id, submitFile);
-          if (uploaded?.EC !== 0) {
-            message.error(`Chưa hoàn tất nộp bài: ${uploaded?.EM || 'Không tải được file'}`);
-            await loadHomeworks();
-            return;
+        submitLock.current = true;
+        setSubmittingWork(true);
+        try {
+          const result = await submitHomeworkApi(submitTarget._id, values);
+          if (result?.EC !== 0) return message.error(result?.EM);
+          if (values.submissionMode === 'FILE') {
+            const uploaded = await uploadHomeworkAttachmentApi(submitTarget._id, submitFile);
+            if (uploaded?.EC !== 0) {
+              message.error('Chưa hoàn tất nộp bài: ' + (uploaded?.EM || 'Không tải được file'));
+              await loadHomeworks();
+              return;
+            }
           }
-        }
-        message.success(values.submissionMode === 'FILE' ? 'Đã nộp file bài làm' : 'Đã nộp bài trực tuyến');
-        setSubmitTarget(null);
-        setSubmitFile(null);
-        loadHomeworks();
+          message.success(values.submissionMode === 'FILE' ? 'Đã nộp file bài làm' : 'Đã nộp bài trực tuyến');
+          setSubmitTarget(null);
+          setSubmitFile(null);
+          if (workPage) onWorkDone?.();
+          else loadHomeworks();
+        } catch (error) { message.error(error.message || 'Không nộp được bài'); }
+        finally { submitLock.current = false; setSubmittingWork(false); }
       }}>
         <Form.Item name="submissionMode" label="Hình thức nộp" rules={[{ required: true }]}>
           <Radio.Group options={[{ value: 'WEB', label: 'Làm trực tuyến' }, { value: 'FILE', label: 'Nộp file' }]} />
@@ -102,7 +112,7 @@ const AssignmentDialogs = ({ editing, course, inlineRoster, rosterLoading, roste
           <input aria-label="File bài làm" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.docx,.xlsx,.pptx" onChange={event => setSubmitFile(event.target.files?.[0] || null)} />
         </Form.Item>}
       </Form>
-    </Modal>
+    </ActivityFormSurface>
 
     <RosterSurface inline={inlineRoster} open={!!gradeTarget} title={`Bài nộp: ${gradeTarget?.title || ''}`} onCancel={() => { if (!syncing) { setGradeTarget(null); setSyncSemester(null); setStatusFilter('ALL'); } }} footer={null} width={920}>
       <Space wrap style={{ marginBottom: 12 }}>

@@ -109,6 +109,14 @@ function createHomeworkService(dependencies) {
     if (!row.title) throw new ApiError(400, 'Thiếu tiêu đề bài tập');
     return persistence.updateHomeworkSave(row);
   };
+  const deleteHomework = async (actor, id) => {
+    const row = await getHomework(actor, id);
+    assertOwner(actor, row);
+    if (row.status !== 'DRAFT') throw new ApiError(409, 'Chỉ xóa được bài tập đang nháp');
+    const removed = await persistence.deleteDraft({ _id: row._id, status: 'DRAFT' });
+    if (!removed.deletedCount) throw new ApiError(409, 'Bài tập đã thay đổi trạng thái');
+    return true;
+  };
   const publishHomework = async (actor, id) => {
     const row = await getHomework(actor, id); assertOwner(actor, row);
     if (teachers.includes(actor.role)) await validateReferences(actor, row, row.schoolId);
@@ -181,7 +189,7 @@ function createHomeworkService(dependencies) {
       return { student, submission: submission?.status === 'UPLOADING' ? { status: 'UPLOADING' } : submission || null };
     });
   };
-  return { listRoster, assignmentScope, listHomeworks, getHomework, createHomework, updateHomework, publishHomework, closeHomework, submitHomework, listSubmissions, gradeSubmission, assertSubmissionOpen };
+  return { listRoster, assignmentScope, listHomeworks, getHomework, createHomework, updateHomework, deleteHomework, publishHomework, closeHomework, submitHomework, listSubmissions, gradeSubmission, assertSubmissionOpen };
   
 }
 

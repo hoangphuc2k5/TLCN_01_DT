@@ -41,6 +41,12 @@ class ExamRepository {
     return document.save();
   }
 
+  async deleteDraft(filter) {
+    const result = await this.models.exam.deleteOne(filter);
+    if (result.deletedCount) await this.models['course-item'].deleteMany({ resourceId: filter._id, type: 'EXAM' });
+    return result;
+  }
+
   activeFindOne(arg1, arg2) {
     return this.models["exam-attempt"].findOne(arg1).sort(arg2);
   }

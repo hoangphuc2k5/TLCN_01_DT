@@ -29,13 +29,15 @@ export const createExamApi = (data) => axios.post('/v1/api/exams', data);
 
 export const updateExamApi = (id, data) => axios.put(`/v1/api/exams/${id}`, data);
 
+export const deleteExamApi = id => axios.delete(`/v1/api/exams/${id}`);
+
 export const startAttemptApi = (examId) => axios.post(`/v1/api/exams/${examId}/attempts`);
 
 export const submitAttemptApi = (attemptId, answers) =>
     axios.post(`/v1/api/exam-attempts/${attemptId}/submit`, { answers });
 
-export const saveAttemptDraftApi = (attemptId, answers) =>
-    axios.patch(`/v1/api/exam-attempts/${attemptId}/draft`, { answers });
+export const saveAttemptDraftApi = (attemptId, answers, markedQuestionIds) =>
+    axios.patch(`/v1/api/exam-attempts/${attemptId}/draft`, { answers, markedQuestionIds });
 
 export const gradeAttemptApi = (attemptId, grades) =>
   axios.post(`/v1/api/exam-attempts/${attemptId}/grade`, { grades });
@@ -52,6 +54,8 @@ export const getHomeworkApi = (id) => axios.get(`/v1/api/homeworks/${id}`);
 export const createHomeworkApi = (data) => axios.post('/v1/api/homeworks', data);
 
 export const updateHomeworkApi = (id, data) => axios.put(`/v1/api/homeworks/${id}`, data);
+
+export const deleteHomeworkApi = id => axios.delete(`/v1/api/homeworks/${id}`);
 
 export const publishHomeworkApi = (id) => axios.patch(`/v1/api/homeworks/${id}/publish`);
 
@@ -100,5 +104,7 @@ export const createRetakeRequestApi = (data) => axios.post('/v1/api/retake-reque
 export const reviewRetakeRequestApi = (id, data) => axios.patch(`/v1/api/retake-requests/${id}/review`, data);
 
 export const createMaterialApi = (data) => axios.post('/v1/api/materials', data);
+
+export const updateMaterialApi = (id, data) => axios.put(`/v1/api/materials/${id}`, data);
 
 export const deleteMaterialApi = (id) => axios.delete(`/v1/api/materials/${id}`);

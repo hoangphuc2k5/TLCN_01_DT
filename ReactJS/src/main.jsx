@@ -34,6 +34,7 @@ const TimetablePage = lazy(() => import('./features/timetable/TimetablePage.jsx'
 const ProfilePage = lazy(() => import('./features/profile/ProfilePage.jsx'));
 const SubscriptionsPage = lazy(() => import('./features/subscriptions/SubscriptionsPage.jsx'));
 const CoursesPage = lazy(() => import('./features/courses/CoursesPage.jsx'));
+const CourseActivityPage = lazy(() => import('./features/courses/CourseActivityPage.jsx'));
 const ExamsPage = lazy(() => import('./features/exams/ExamsPage.jsx'));
 const MaterialsPage = lazy(() => import('./features/library/MaterialsPage.jsx'));
 const LibraryPage = lazy(() => import('./features/library/LibraryPage.jsx'));
@@ -104,6 +105,10 @@ const router = createBrowserRouter([
               { path: 'profile', element: <ProfilePage /> },
               { path: 'courses', element: <CoursesPage /> },
               { path: 'courses/:courseId', element: <CoursesPage /> },
+              { path: 'courses/:courseId/activity/:activityType/:resourceId', element: <CourseActivityPage /> },
+              { path: 'courses/:courseId/activity/:activityType/:resourceId/work', element: <CourseActivityPage mode="work" /> },
+              { path: 'courses/:courseId/activity/:activityType/:resourceId/attempt/:attemptId', element: <CourseActivityPage mode="work" /> },
+              { path: 'courses/:courseId/section/:sectionId/new/:activityType', element: <CourseActivityPage mode="create" /> },
               { path: 'exams', element: <ExamsPage /> },
               { path: 'materials', element: <MaterialsPage /> },
               { path: 'library', element: <LibraryPage /> },

@@ -305,6 +305,15 @@ function createExamService(dependencies) {
     return exam;
   };
   
+  const deleteExam = async (actor, id) => {
+    const exam = await examDocument(actor, id);
+    await validateExamRefs(actor, exam, exam.schoolId);
+    if (exam.status !== 'DRAFT' || await persistence.updateExamExists({ examId: exam._id })) throw new ApiError(409, 'Chỉ xóa được đề nháp chưa có bài làm');
+    const removed = await persistence.deleteDraft({ _id: exam._id, status: 'DRAFT' });
+    if (!removed.deletedCount) throw new ApiError(409, 'Đề đã thay đổi trạng thái');
+    return true;
+  };
+
   const startAttempt = async (actor, examId) => {
     if (actor.role !== ROLES.STUDENT) throw new ApiError(403, 'Chỉ học sinh được làm bài');
     const exam = await examDocument(actor, examId);
@@ -357,7 +366,7 @@ function createExamService(dependencies) {
     return presentAttempt(actor, saved, exam.showResults);
   };
   
-  const saveDraft = async (actor, attemptId, answers = []) => {
+  const saveDraft = async (actor, attemptId, answers = [], markedQuestionIds) => {
     const attempt = await scopedDocument(ExamAttempt, actor, attemptId);
     if (actor.role !== ROLES.STUDENT || String(attempt.studentId) !== String(actor._id)) throw new ApiError(403, 'Không phải bài của bạn');
     if (attempt.status !== 'IN_PROGRESS') throw new ApiError(409, 'Bài đã nộp');
@@ -367,7 +376,15 @@ function createExamService(dependencies) {
       throw new ApiError(409, 'Bài đã hết thời gian');
     }
     const safeAnswers = validateAttemptAnswers(exam, answers);
-    const saved = await persistence.savedFindOneAndUpdate2({ _id: attempt._id, status: 'IN_PROGRESS', studentId: actor._id }, { $set: { answers: safeAnswers } }, { new: true, runValidators: true });
+    const changes = { answers: safeAnswers };
+    if (markedQuestionIds !== undefined) {
+      const allowed = new Set((exam.questions || []).map(question => String(question._id)));
+      if (!Array.isArray(markedQuestionIds) || new Set(markedQuestionIds).size !== markedQuestionIds.length || markedQuestionIds.some(id => typeof id !== 'string' || !allowed.has(id))) {
+        throw new ApiError(400, 'Câu đánh dấu không thuộc đề hoặc bị trùng');
+      }
+      changes.markedQuestionIds = markedQuestionIds;
+    }
+    const saved = await persistence.savedFindOneAndUpdate2({ _id: attempt._id, status: 'IN_PROGRESS', studentId: actor._id }, { $set: changes }, { new: true, runValidators: true });
     if (!saved) throw new ApiError(409, 'Bài vừa được nộp');
     return presentAttempt(actor, saved, exam.showResults);
   };
@@ -460,6 +477,7 @@ function createExamService(dependencies) {
     getExam,
     createExam,
     updateExam,
+    deleteExam,
     startAttempt,
     submitAttempt,
     saveDraft,

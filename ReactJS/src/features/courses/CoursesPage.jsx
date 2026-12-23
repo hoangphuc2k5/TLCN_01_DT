@@ -5,9 +5,6 @@ import { Alert, Button, Card, Collapse, Dropdown, Empty, Form, Input, InputNumbe
 import { ArrowLeftOutlined, BookOutlined, FileTextOutlined, FormOutlined, PlusOutlined, ExperimentOutlined, CheckSquareOutlined, EditOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { getCoursesApi, getCourseApi, createCourseSectionApi, updateCourseSectionApi, placeCourseItemApi, getHomeworksApi, getAttemptsApi } from '../../services/api/learning.api';
-import MaterialsPage from '../library/MaterialsPage';
-import AssignmentsPage from '../assignments/AssignmentsPage';
-import ExamsPage from '../exams/ExamsPage';
 import AttendancePage from '../attendance/AttendancePage';
 import GradesPage from '../grades/GradesPage';
 import { can, canVisit } from '../../utils/permissions';
@@ -33,14 +30,13 @@ const CourseActivity = ({ item, sections, manage, onMove, onOpen, result }) => {
 };
 
 const CourseDetail = ({ id }) => {
+  const navigate = useNavigate();
   const user = useSelector(state => state.auth.user);
   const student = user?.role === 'STUDENT';
   const [results, setResults] = useState([]);
   const [course, setCourse] = useState(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
-  const [selected, setSelected] = useState(null);
-  const [creation, setCreation] = useState(null);
   const [academicTool, setAcademicTool] = useState(null);
   const [gradeEditState, setGradeEditState] = useState({ dirty: false, saving: false });
   const [sectionForm] = Form.useForm();
@@ -97,23 +93,8 @@ const CourseDetail = ({ id }) => {
     if (result?.EC === 0) { message.success('Đã chuyển chương'); await load(); }
     else message.error(result?.EM || 'Không thể chuyển chương');
   };
-  const openActivity = item => { setCreation(null); setSelected(item); };
-  const addActivity = (section, type) => {
-    setSelected(null);
-    setCreation({ type, sectionId: section._id, title: section.title, token: Date.now() });
-  };
-  const finishCreation = async (resourceId, type) => {
-    if (creation?.sectionId && resourceId) {
-      try {
-        const result = await placeCourseItemApi(id, { resourceId, type, sectionId: creation.sectionId });
-        if (result?.EC !== 0) message.warning(result?.EM || 'Đã lưu hoạt động. Có thể chuyển chương tại danh sách nội dung.');
-      } catch { message.warning('Đã lưu hoạt động. Chuyển chương lại tại danh sách nội dung.'); }
-    }
-    setCreation(null);
-    await load();
-  };
-  const creationRequest = creation?.token || null;
-  const cancelCreation = () => setCreation(null);
+  const openActivity = item => navigate('/courses/' + id + '/activity/' + itemType(item) + '/' + item.resourceId);
+  const addActivity = (section, type) => navigate('/courses/' + id + '/section/' + (section._id || 'general') + '/new/' + type);
   const closeAcademicTool = () => {
     if (gradeEditState.saving) return;
     if (gradeEditState.dirty) {
@@ -123,7 +104,6 @@ const CourseDetail = ({ id }) => {
   if (busy) return <Skeleton active paragraph={{ rows: 6 }} />;
   if (error || !course) return <Alert type="error" showIcon message={error || 'Không tìm thấy môn học'} action={<Button onClick={load}>Thử lại</Button>} />;
   const { permissions } = course;
-  const selectedType = selected ? itemType(selected) : null;
   const addOptions = [
     ...(permissions.materials && can(user, 'materials', 'create') ? [{ key: 'materials', label: 'Học liệu' }] : []),
     ...(permissions.assignments && can(user, 'assignments', 'create') && can(user, 'assignments', 'execute') ? [{ key: 'assignments', label: 'Bài tập nộp file' }] : []),
@@ -152,14 +132,6 @@ const CourseDetail = ({ id }) => {
       {academicTool === 'attendance' && <AttendancePage course={course} />}
       {academicTool === 'grades' && <GradesPage course={course} onEditStateChange={setGradeEditState} />}
     </Modal>
-    <Modal className="course-item-modal" open={!!selected} title={selected?.title} onCancel={() => setSelected(null)} footer={null} width={1120} destroyOnHidden>
-      {selectedType === 'materials' && <MaterialsPage key={selected.resourceId} course={course} selectedId={selected.resourceId} activityOnly onChanged={load} />}
-      {selectedType === 'assignments' && <AssignmentsPage key={selected.resourceId} course={course} selectedId={selected.resourceId} activityOnly onChanged={load} />}
-      {(selectedType === 'practice' || selectedType === 'exams') && <ExamsPage key={selected.resourceId} course={course} activityType={selectedType === 'practice' ? 'HOMEWORK' : 'EXAM'} selectedId={selected.resourceId} activityOnly onChanged={load} />}
-    </Modal>
-    {creation?.type === 'materials' && <MaterialsPage course={course} createRequest={creationRequest} onCreated={resourceId => finishCreation(resourceId, 'MATERIAL')} onCancelCreate={cancelCreation} onChanged={load} />}
-    {creation?.type === 'assignments' && <AssignmentsPage course={course} createRequest={creationRequest} onCreated={resourceId => finishCreation(resourceId, 'ASSIGNMENT')} onCancelCreate={cancelCreation} onChanged={load} />}
-    {(creation?.type === 'exams' || creation?.type === 'practice') && <ExamsPage course={course} activityType={creation.type === 'practice' ? 'HOMEWORK' : 'EXAM'} createRequest={creationRequest} onCreated={resourceId => finishCreation(resourceId, 'EXAM')} onCancelCreate={cancelCreation} onChanged={load} />}
     <Modal destroyOnHidden open={editing !== undefined} title={editing ? 'Chỉnh sửa chương' : 'Thêm chương'} onCancel={() => setEditing(undefined)} onOk={() => sectionForm.submit()} confirmLoading={saving}>
       <Form form={sectionForm} name="course-section-form" layout="vertical" onFinish={saveSection}>
         <Form.Item name="title" label="Tên chương / tuần" rules={[{ required: true, whitespace: true }]}><Input maxLength={120} /></Form.Item>

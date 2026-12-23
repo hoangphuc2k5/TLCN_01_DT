@@ -74,7 +74,8 @@ test('attendance and gradebook stay scoped to the selected course for teachers a
   }
 });
 
-test('teacher creates a question-based assignment in a course and student completes it', async ({ browser, baseURL }) => {
+
+test('teacher creates a question-based assignment on a page and student resumes marked questions', async ({ browser, baseURL }) => {
   test.setTimeout(120000);
   const teacherContext = await browser.newContext({ baseURL });
   const studentContext = await browser.newContext({ baseURL });
@@ -87,89 +88,106 @@ test('teacher creates a question-based assignment in a course and student comple
     await login(teacher, 'teacher0');
     await teacher.goto('/courses');
     await teacher.getByRole('button', { name: /QA Math.*QA Class 0/ }).click();
-    await expect(teacher.getByRole('heading', { name: 'QA Math · QA Class 0' })).toBeVisible();
+    await expect(teacher).toHaveURL(/\/courses\/[a-f0-9]+$/);
+    const courseUrl = teacher.url();
     await teacher.getByRole('button', { name: /Thêm chương/ }).click();
     const chapterDialog = teacher.getByRole('dialog');
     await chapterDialog.getByLabel('Tên chương / tuần').fill('Chương QA');
     await chapterDialog.getByRole('button').last().click();
-    const chapter = teacher.locator('.ant-card').filter({ hasText: 'Chương QA' });
-    await chapter.getByRole('button', { name: /Thêm hoạt động/ }).click();
+    await teacher.locator('.ant-card').filter({ hasText: 'Chương QA' }).getByRole('button', { name: /Thêm hoạt động/ }).click();
     await teacher.getByRole('menuitem', { name: 'Bài tập câu hỏi', exact: true }).click();
-    const dialog = teacher.getByRole('dialog');
-    await dialog.getByLabel('Tiêu đề đề thi').fill(title);
-    await dialog.getByLabel('Nội dung câu hỏi / câu dẫn').fill('2 + 2 bằng bao nhiêu?');
-    await dialog.getByLabel('Phương án A').fill('4');
-    await dialog.getByLabel('Phương án B').fill('5');
-    await dialog.getByRole('button', { name: /Thêm câu/ }).click();
-    await dialog.getByRole('button', { name: 'Xem trước đề', exact: true }).click();
-    const preview = teacher.getByRole('dialog').last();
-    await expect(preview.getByText('2 + 2 bằng bao nhiêu?', { exact: false })).toBeVisible();
-    await preview.getByRole('button', { name: 'Đóng xem trước' }).click();
+    await expect(teacher).toHaveURL(/\/new\/practice$/);
+    const builder = teacher.locator('.course-activity-page');
+    await builder.getByLabel('Tiêu đề đề thi').fill(title);
+    for (const prompt of ['2 + 2 bằng bao nhiêu?', 'Câu hỏi thứ hai?']) {
+      await builder.getByLabel('Nội dung câu hỏi / câu dẫn').fill(prompt);
+      await builder.getByLabel('Phương án A').fill('4');
+      await builder.getByLabel('Phương án B').fill('5');
+      await builder.getByRole('button', { name: /Thêm câu/ }).click();
+    }
+    await builder.getByRole('button', { name: 'Xem trước đề', exact: true }).click();
+    await expect(builder.getByText('2 + 2 bằng bao nhiêu?', { exact: false }).last()).toBeVisible();
+    await builder.getByRole('button', { name: 'Đóng xem trước' }).click();
+    await expect(teacher.getByRole('dialog')).toHaveCount(0);
     const created = teacher.waitForResponse(response => response.url().endsWith('/v1/api/exams') && response.request().method() === 'POST');
-    await dialog.getByRole('button', { name: 'Lưu nháp', exact: true }).click();
+    await builder.getByRole('button', { name: 'Lưu nháp', exact: true }).click();
     expect((await created).status()).toBe(201);
-    await expect(teacher.getByRole('radiogroup', { name: 'segmented control' })).toHaveCount(0);
-    await expect(teacher.getByRole('button', { name: 'Quản lý bài tập câu hỏi' })).toHaveCount(0);
-    await expect(chapter.getByRole('button', { name: title })).toBeVisible();
-    await chapter.getByRole('button', { name: title }).click();
-    const details = teacher.getByRole('dialog', { name: title, exact: true });
+    await expect(teacher).toHaveURL(/\/activity\/practice\/[a-f0-9]+$/);
+    const details = teacher.locator('.course-activity-page');
     await expect(details.getByText('Chưa làm', { exact: true }).first()).toBeVisible();
     await details.getByRole('button', { name: 'Xem / sửa đề' }).click();
-    await expect(teacher.getByRole('dialog').last().getByLabel('Tiêu đề đề thi')).toHaveValue(title);
-    await teacher.getByRole('dialog').last().getByRole('button', { name: 'Hủy', exact: true }).click();
+    await expect(details.getByLabel('Tiêu đề đề thi')).toHaveValue(title);
+    await details.getByRole('button', { name: 'Hủy', exact: true }).click();
     await details.getByRole('button', { name: 'Mở đề', exact: true }).click();
     await expect(details.getByRole('button', { name: 'Công bố kết quả' })).toBeVisible();
+
     await login(student, 'student0');
     await student.goto('/courses');
     await student.getByRole('button', { name: /QA Math.*QA Class 0/ }).click();
     await student.getByRole('button', { name: title, exact: true }).click();
-    const studentRow = student.getByRole('row').filter({ hasText: title });
-    await studentRow.getByRole('button', { name: 'Làm bài' }).click();
-    const taking = student.getByRole('dialog').last();
+    await expect(student).toHaveURL(/\/activity\/practice\/[a-f0-9]+$/);
+    await student.getByRole('button', { name: 'Làm bài', exact: true }).click();
+    await expect(student).toHaveURL(/\/attempt\/[a-f0-9]+$/);
+    const taking = student.locator('.exam-work-page');
+    await expect(taking.getByRole('button', { name: 'Câu 1, Chưa làm', exact: true })).toBeVisible();
     await taking.getByRole('radio', { name: 'A. 4' }).check();
-    await taking.getByRole('button', { name: 'Nộp bài' }).click();
+    await expect(taking.getByRole('button', { name: 'Câu 1, Đã làm', exact: true })).toBeVisible();
+    await taking.getByRole('button', { name: 'Câu 2, Chưa làm', exact: true }).click();
+    const saved = student.waitForResponse(response => response.url().endsWith('/draft') && response.request().method() === 'PATCH' && response.request().postDataJSON().markedQuestionIds?.length === 1);
+    await taking.getByRole('button', { name: 'Đánh dấu xem lại' }).click();
+    expect((await saved).status()).toBe(200);
+    await expect(taking.getByText('Đã lưu bài', { exact: true })).toBeVisible();
+    await student.reload();
+    await expect(taking.getByRole('button', { name: 'Câu 1, Đã làm', exact: true })).toBeVisible();
+    await expect(taking.getByRole('button', { name: 'Câu 2, Chưa làm, Đã đánh dấu', exact: true })).toBeVisible();
+    for (const width of [360, 768, 1280]) {
+      await student.setViewportSize({ width, height: 900 });
+      await expect(taking.getByRole('button', { name: 'Câu 2, Chưa làm, Đã đánh dấu', exact: true })).toBeVisible();
+      expect(await student.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+    }
+    await taking.getByRole('button', { name: 'Nộp bài', exact: true }).click();
+    await student.route('**/v1/api/exam-attempts/*/submit', async route => {
+      const response = await route.fetch();
+      expect(response.status()).toBe(200);
+      await route.fulfill({ status: 502, json: { EC: -1, EM: 'Lost submission response' } });
+    });
+    await taking.getByRole('button', { name: 'Xác nhận nộp' }).click();
+    await expect(student).toHaveURL(/\/activity\/practice\/[a-f0-9]+$/);
     await expect(student.getByText('Nộp bài thành công', { exact: false })).toBeVisible();
     await details.getByRole('button', { name: 'Làm mới' }).click();
     await expect(details.getByRole('row').filter({ hasText: 'student 0' })).toContainText('Đã nộp');
     await expect(details.getByText('Chưa làm', { exact: true }).first()).toBeVisible();
     await details.getByRole('button', { name: 'Công bố kết quả' }).click();
-    await student.reload();
-    const activity = student.locator('.course-activity').filter({ hasText: title });
-    await expect(activity).toContainText('Đã có điểm');
-    for (const width of [360, 768, 1280]) {
-      await student.setViewportSize({ width, height: 900 });
-      await student.goto('/courses');
-      await expect(student.getByRole('button', { name: /QA Math.*QA Class 0/ })).toBeVisible();
-      const scroll = await student.evaluate(() => ({ actual: document.documentElement.scrollWidth, viewport: window.innerWidth }));
-      expect(scroll.actual).toBeLessThanOrEqual(scroll.viewport + 1);
-    }
+    await expect(details.getByRole('button', { name: 'Công bố kết quả' })).toHaveCount(0);
+    await student.goto(courseUrl);
+    await expect(student.locator('.course-activity').filter({ hasText: title })).toContainText('Đã có điểm');
   } finally {
     await teacherContext.close().catch(() => {});
     await studentContext.close().catch(() => {});
   }
 });
 
-
-test('clicking a file assignment opens the class roster and permits grading', async ({ browser, baseURL }) => {
+test('file homework has dedicated teacher, student and submission pages', async ({ browser, baseURL }) => {
   test.setTimeout(60000);
   const teacherContext = await browser.newContext({ baseURL });
   const studentContext = await browser.newContext({ baseURL });
   const teacher = await teacherContext.newPage();
   const student = await studentContext.newPage();
+  teacher.setDefaultTimeout(15000);
+  student.setDefaultTimeout(15000);
   const title = 'QA Chapter File ' + Date.now();
   try {
     await login(teacher, 'teacher1');
     await teacher.goto('/courses');
     await teacher.getByRole('button', { name: /QA Math.*QA Class 1/ }).click();
-    const general = teacher.locator('.ant-card').filter({ hasText: 'Nội dung chung' });
-    await general.getByRole('button', { name: /Thêm hoạt động/ }).click();
+    await teacher.locator('.ant-card').filter({ hasText: 'Nội dung chung' }).getByRole('button', { name: /Thêm hoạt động/ }).click();
     await teacher.getByRole('menuitem', { name: 'Bài tập nộp file', exact: true }).click();
-    const builder = teacher.getByRole('dialog');
-    await builder.getByLabel('Tiêu đề', { exact: true }).fill(title);
-    await builder.getByLabel('Đề bài / hướng dẫn').fill('Nộp lời giải của em.');
-    await builder.getByRole('button', { name: 'Đồng ý', exact: true }).click();
-    await teacher.getByRole('button', { name: title, exact: true }).click();
-    const details = teacher.getByRole('dialog', { name: title, exact: true });
+    await expect(teacher).toHaveURL(/\/new\/assignments$/);
+    const details = teacher.locator('.course-activity-page');
+    await details.getByLabel('Tiêu đề', { exact: true }).fill(title);
+    await details.getByLabel('Đề bài / hướng dẫn').fill('Nộp lời giải của em.');
+    await details.getByRole('button', { name: 'Đồng ý', exact: true }).click();
+    await expect(teacher).toHaveURL(/\/activity\/assignments\/[a-f0-9]+$/);
     await details.getByRole('button', { name: 'Mở bài', exact: true }).click();
     await expect(details.getByRole('button', { name: 'Đóng bài', exact: true })).toBeVisible();
     await expect(details.getByText('Chưa nộp', { exact: true }).first()).toBeVisible();
@@ -178,10 +196,14 @@ test('clicking a file assignment opens the class roster and permits grading', as
     await student.goto('/courses');
     await student.getByRole('button', { name: /QA Math.*QA Class 1/ }).click();
     await student.getByRole('button', { name: title, exact: true }).click();
-    await student.getByRole('button', { name: 'Nộp bài', exact: true }).click();
-    const submission = student.getByRole('dialog').last();
+    await expect(student.getByText('Nộp lời giải của em.', { exact: true })).toBeVisible();
+    await student.getByRole('button', { name: 'Làm bài', exact: true }).click();
+    await expect(student).toHaveURL(/\/work$/);
+    await expect(student.getByRole('dialog')).toHaveCount(0);
+    const submission = student.locator('.course-activity-page');
     await submission.getByLabel('Nội dung bài làm', { exact: true }).fill('Bài làm từ chương học');
-    await submission.getByRole('button', { name: 'Đồng ý', exact: true }).click();
+    await submission.getByRole('button', { name: 'Nộp bài', exact: true }).click();
+    await expect(student).toHaveURL(/\/activity\/assignments\/[a-f0-9]+$/);
     await expect(student.getByText('Đã nộp bài trực tuyến', { exact: false })).toBeVisible();
 
     await details.getByRole('button', { name: 'Làm mới', exact: true }).click();
@@ -195,5 +217,46 @@ test('clicking a file assignment opens the class roster and permits grading', as
   } finally {
     await teacherContext.close().catch(() => {});
     await studentContext.close().catch(() => {});
+  }
+});
+
+test('material pages support create, edit, student view and teacher delete', async ({ browser, baseURL }) => {
+  test.setTimeout(60000);
+  const teacherContext = await browser.newContext({ baseURL });
+  const studentContext = await browser.newContext({ baseURL });
+  const teacher = await teacherContext.newPage();
+  const student = await studentContext.newPage();
+  teacher.setDefaultTimeout(15000);
+  student.setDefaultTimeout(15000);
+  const title = 'QA Material Page ' + Date.now();
+  try {
+    await login(teacher, 'teacher0');
+    await teacher.goto('/courses');
+    await teacher.getByRole('button', { name: /QA Math.*QA Class 0/ }).click();
+    await expect(teacher).toHaveURL(/\/courses\/[a-f0-9]+$/);
+    const coursePath = teacher.url();
+    await teacher.locator('.ant-card').filter({ hasText: 'Nội dung chung' }).getByRole('button', { name: 'Thêm hoạt động' }).click();
+    await teacher.getByRole('menuitem', { name: 'Học liệu', exact: true }).click();
+    await teacher.getByLabel('Tiêu đề', { exact: true }).fill(title);
+    await teacher.getByLabel('URL tài liệu').fill('https://example.invalid/math');
+    await teacher.getByLabel('Mô tả').fill('Tài liệu môn Toán');
+    await teacher.getByRole('button', { name: 'Đồng ý', exact: true }).click();
+    await expect(teacher).toHaveURL(/\/activity\/materials\/[a-f0-9]+$/);
+    await teacher.getByRole('button', { name: 'Chỉnh sửa', exact: true }).click();
+    await teacher.getByLabel('Mô tả').fill('Đã cập nhật tài liệu');
+    await teacher.getByRole('button', { name: 'Lưu thay đổi' }).click();
+    await expect(teacher.getByText('Đã cập nhật tài liệu', { exact: true })).toBeVisible();
+    await login(student, 'student0');
+    await student.goto(coursePath);
+    await student.getByRole('button', { name: title, exact: true }).click();
+    await expect(student.getByText('Đã cập nhật tài liệu', { exact: true })).toBeVisible();
+    await expect(student.getByRole('button', { name: 'Chỉnh sửa', exact: true })).toHaveCount(0);
+    await teacher.getByRole('button', { name: 'Xóa', exact: true }).click();
+    await teacher.locator('.ant-popconfirm:visible').getByRole('button', { name: 'Xóa', exact: true }).click();
+    await expect(teacher).toHaveURL(coursePath);
+    await expect(teacher.getByRole('button', { name: title, exact: true })).toHaveCount(0);
+  } finally {
+    await teacherContext.close();
+    await studentContext.close();
   }
 });

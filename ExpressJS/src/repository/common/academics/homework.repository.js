@@ -41,6 +41,12 @@ class HomeworkRepository {
     return document.save();
   }
 
+  async deleteDraft(filter) {
+    const result = await this.models.homework.deleteOne(filter);
+    if (result.deletedCount) await this.models['course-item'].deleteMany({ resourceId: filter._id, type: 'ASSIGNMENT' });
+    return result;
+  }
+
   updatedFindOneAndUpdate(arg1, arg2, arg3) {
     return this.models["homework"].findOneAndUpdate(arg1, arg2, arg3);
   }
