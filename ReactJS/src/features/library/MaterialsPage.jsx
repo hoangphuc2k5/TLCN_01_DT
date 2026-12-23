@@ -115,11 +115,16 @@ const MaterialsPage = () => {
 
 
   const load = useCallback(async () => {
-    const tasks = [getMaterialsApi()];
-    if (canManage && user?.schoolId) tasks.push(getFileUsageApi());
-    const [res, storage] = await Promise.all(tasks);
-    if (res?.EC === 0) setRows(res.data || []);
-    if (storage?.EC === 0) setUsage(storage.data);
+    const materials = getMaterialsApi().then(res => {
+      if (res?.EC === 0) setRows(res.data || []);
+      else message.error('Không tải được danh sách học liệu. Vui lòng thử tải lại trang.');
+    }).catch(() => {
+      message.error('Không tải được danh sách học liệu. Vui lòng thử tải lại trang.');
+    });
+    const storage = canManage && user?.schoolId
+      ? getFileUsageApi().then(res => setUsage(res?.EC === 0 ? res.data : null)).catch(() => setUsage(null))
+      : setUsage(null);
+    await Promise.all([materials, storage]);
   }, [canManage, user?.schoolId]);
 
   useEffect(() => {
