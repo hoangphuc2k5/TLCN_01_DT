@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Form, Modal, Select, Space, Table, Tag, Typography, message } from 'antd';
+import { Alert, Button, Form, Modal, Select, Space, Table, Tag, Typography, message } from 'antd';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import {
@@ -30,7 +30,7 @@ import './exams.css';
 const ExamBuilderModal = lazy(() => import('./ExamBuilderModal'));
 const scoreTenFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 
-const ExamsPage = ({ course, activityType = 'EXAM', selectedId, onChanged, createRequest, onCreated, onCancelCreate }) => {
+const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = false, onChanged, createRequest, onCreated, onCancelCreate }) => {
   const user = useSelector((s) => s.auth.user);
   const canManage = can(user, 'exams', 'create');
   const canPublish = can(user, 'exams', 'update');
@@ -48,6 +48,8 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, onChanged, creat
   const [editing, setEditing] = useState(null);
   const [roster, setRoster] = useState(null);
   const [rosterFilter, setRosterFilter] = useState('ALL');
+  const [rosterLoading, setRosterLoading] = useState(false);
+  const [rosterError, setRosterError] = useState('');
   const label = activityType === 'HOMEWORK' ? 'Bài tập' : 'Đề thi';
   const [taking, setTaking] = useState(null);
   const [attemptId, setAttemptId] = useState(null);
@@ -185,12 +187,19 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, onChanged, creat
     }
   }, [load, onChanged]);
 
-  const openRoster = async exam => {
-    const response = await getExamRosterApi(exam._id);
-    if (response?.EC !== 0) return message.error(response?.EM || 'Không tải được danh sách học sinh');
-    setRosterFilter('ALL');
-    setRoster({ exam, students: response.data || [] });
-  };
+  const openRoster = useCallback(async (exam, resetFilter = true) => {
+    setRosterLoading(true);
+    setRosterError('');
+    if (resetFilter) setRosterFilter('ALL');
+    try {
+      const response = await getExamRosterApi(exam._id);
+      if (response?.EC !== 0) throw new Error(response?.EM || 'Không tải được danh sách học sinh');
+      setRoster({ exam, students: response.data || [] });
+    } catch (error) {
+      setRosterError(error.message || 'Không tải được danh sách học sinh');
+      message.error(error.message || 'Không tải được danh sách học sinh');
+    } finally { setRosterLoading(false); }
+  }, []);
   const updateState = async (exam, data) => {
     const response = await updateExamApi(exam._id, data);
     if (response?.EC !== 0) return message.error(response?.EM || 'Không thể cập nhật');
@@ -281,16 +290,58 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, onChanged, creat
       setGradingAttempt(null);
       setGradingExam(null);
       load();
-      if (roster) await openRoster(roster.exam);
+      if (roster) await openRoster(roster.exam, false);
     } else message.error(response?.EM || 'Không lưu được điểm');
     setGradingBusy(false);
   };
 
-  return (
-    <PageShell
-      title={activityType === 'HOMEWORK' ? 'Bài tập câu hỏi' : 'Thi trực tuyến'}
-      description="Quản lý đề thi, theo dõi bài làm và thực hiện bài kiểm tra theo cấu trúc đã giao."
-      actions={canManage && (
+  const focusedExam = exams.find(exam => String(exam._id) === String(selectedId));
+  const directRoster = activityOnly && canPublish;
+  useEffect(() => {
+    if (directRoster && focusedExam) openRoster(focusedExam, false);
+  }, [directRoster, focusedExam, openRoster]);
+
+  const rosterExam = directRoster ? focusedExam : roster?.exam;
+  const rosterStudents = roster?.students || [];
+  const hasSubmitted = row => row.attempts.some(attempt => attempt.status !== 'IN_PROGRESS');
+  const hasPending = row => row.attempts.some(attempt => attempt.status !== 'IN_PROGRESS' && attempt.pendingManualGrading > 0);
+  const submittedCount = rosterStudents.filter(hasSubmitted).length;
+  const rosterContent = (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      {rosterExam && <Space wrap>
+        <Typography.Text type="secondary">Bắt đầu: {rosterExam.startAt ? dayjs(rosterExam.startAt).format('DD/MM/YYYY HH:mm') : '—'}</Typography.Text>
+        <Typography.Text type="secondary">Kết thúc: {rosterExam.endAt ? dayjs(rosterExam.endAt).format('DD/MM/YYYY HH:mm') : '—'}</Typography.Text>
+        {rosterExam.status === 'DRAFT' && <>
+          <Button onClick={() => editExam(rosterExam)}>Xem / sửa đề</Button>
+          <Button type="primary" onClick={() => publishExam(rosterExam)}>Mở đề</Button>
+        </>}
+        {rosterExam.status !== 'DRAFT' && <>
+          {!rosterExam.showResults && <Button onClick={() => updateState(rosterExam, { showResults: true })}>Công bố kết quả</Button>}
+          {rosterExam.status === 'PUBLISHED' && <Button onClick={() => updateState(rosterExam, { status: 'CLOSED' })}>Đóng đề</Button>}
+          <Button onClick={() => openRoster(rosterExam, false)}>Làm mới</Button>
+        </>}
+      </Space>}
+      {rosterError && <Alert type="error" showIcon message={rosterError} />}
+      <Space wrap>
+        <Tag>Tổng: {rosterStudents.length}</Tag>
+        <Tag color="green">Đã nộp: {submittedCount}</Tag>
+        <Tag color="gold">Chưa nộp: {rosterStudents.length - submittedCount}</Tag>
+        <Tag color="blue">Chờ chấm: {rosterStudents.filter(hasPending).length}</Tag>
+        <Select aria-label="Lọc trạng thái" value={rosterFilter} onChange={setRosterFilter} options={[{ value: 'ALL', label: 'Tất cả' }, { value: 'NONE', label: 'Chưa nộp' }, { value: 'IN_PROGRESS', label: 'Đang làm' }, { value: 'SUBMITTED', label: 'Đã nộp' }, { value: 'PENDING', label: 'Chờ chấm' }]} />
+      </Space>
+      <Table size="small" rowKey={row => row.student._id} scroll={{ x: 'max-content' }} loading={rosterLoading || (directRoster && loading)}
+        dataSource={rosterStudents.filter(row => rosterFilter === 'ALL' || (rosterFilter === 'NONE' ? !hasSubmitted(row) : rosterFilter === 'IN_PROGRESS' ? row.attempts.some(attempt => attempt.status === 'IN_PROGRESS') : rosterFilter === 'PENDING' ? hasPending(row) : hasSubmitted(row)))}
+        columns={[
+          { title: 'Học sinh', render: (_, row) => <Space direction="vertical" size={0}><Typography.Text strong>{row.student.name}</Typography.Text><Typography.Text type="secondary">{row.student.code || ''}</Typography.Text></Space> },
+          { title: 'Trạng thái', render: (_, row) => hasPending(row) ? <Tag color="orange">Chờ chấm</Tag> : hasSubmitted(row) ? <Tag color="green">Đã nộp</Tag> : row.attempts.length ? <Tag color="blue">Đang làm</Tag> : <Tag>Chưa làm</Tag> },
+          { title: 'Lượt làm / Điểm', render: (_, row) => <Space direction="vertical">{row.attempts.map(attempt => <span key={attempt._id}>Lượt {attempt.attemptNumber || 1} · {attempt.status === 'IN_PROGRESS' ? 'Đang làm' : attempt.pendingManualGrading ? 'Chờ chấm' : attempt.score + '/' + attempt.maxScore}</span>)}</Space> },
+          { title: 'Thời gian nộp', render: (_, row) => <Space direction="vertical">{row.attempts.filter(attempt => attempt.submittedAt).map(attempt => <span key={attempt._id}>{dayjs(attempt.submittedAt).format('DD/MM/YYYY HH:mm')}</span>)}</Space> },
+          { title: 'Thao tác', render: (_, row) => <Space direction="vertical">{row.attempts.filter(attempt => attempt.status !== 'IN_PROGRESS').map(attempt => <Button size="small" key={attempt._id} onClick={() => openEssayGrading({ ...attempt, studentId: row.student })}>{attempt.pendingManualGrading ? 'Chấm lượt ' : 'Xem lượt '}{attempt.attemptNumber || 1}</Button>)}</Space> },
+        ]} />
+    </Space>
+  );
+
+  const pageActions = canManage && (
         <Space wrap>
           <Button type="primary" onClick={openExamBuilder}>{activityType === 'HOMEWORK' ? 'Tạo bài tập câu hỏi' : 'Tạo đề thi'}</Button>
           {!course && activityType === 'EXAM' && <ImportExcelButton
@@ -306,10 +357,11 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, onChanged, creat
             }}
           />}
         </Space>
-      )}
-    >
+      );
+
+  const activityContent = (<>
       <section className="exam-page-section" aria-labelledby="exam-list-heading">
-        <Typography.Title id="exam-list-heading" level={2}>Danh sách {label.toLocaleLowerCase('vi')}</Typography.Title>
+        {!activityOnly && <Typography.Title id="exam-list-heading" level={2}>Danh sách {label.toLocaleLowerCase('vi')}</Typography.Title>}
         <ExamListTable
           exams={selectedId ? exams.filter(exam => String(exam._id) === String(selectedId)) : exams}
           loading={loading}
@@ -334,7 +386,10 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, onChanged, creat
           onSyncAttempt={async attempt => { const result = await syncExamGradeApi(attempt._id); if (result?.EC === 0) { message.success(result.EM); await load(); } else { message.error(result?.EM || 'Chưa ghi được điểm'); await load(); } }}
         />
       </section>
+    </>);
 
+  return (<>
+    {!createRequest && (activityOnly ? directRoster ? rosterContent : activityContent : <PageShell title={activityType === 'HOMEWORK' ? 'Bài tập câu hỏi' : 'Thi trực tuyến'} description="Quản lý đề thi, theo dõi bài làm và thực hiện bài kiểm tra theo cấu trúc đã giao." actions={pageActions}>{activityContent}</PageShell>)}
       <ExamAttemptModal
         taking={taking}
         setTaking={setTaking}
@@ -347,28 +402,14 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, onChanged, creat
         answers={answers}
         setAnswers={setAnswers}
       />
-      <Modal open={!!roster} title={'Theo dõi học sinh · ' + (roster?.exam.title || '')} onCancel={() => setRoster(null)} footer={null} width={900}>
-        <Space wrap style={{ marginBottom: 12 }}>
-          <Tag>Tổng: {roster?.students.length || 0}</Tag>
-          <Tag color="green">Đã nộp: {roster?.students.filter(row => row.attempts.some(attempt => attempt.status !== 'IN_PROGRESS')).length || 0}</Tag>
-          <Select aria-label="Lọc trạng thái" value={rosterFilter} onChange={setRosterFilter} options={[{ value: 'ALL', label: 'Tất cả' }, { value: 'NONE', label: 'Chưa làm' }, { value: 'IN_PROGRESS', label: 'Đang làm' }, { value: 'SUBMITTED', label: 'Đã nộp' }]} />
-        </Space>
-        <Table size="small" rowKey={row => row.student._id} scroll={{ x: 'max-content' }}
-          dataSource={(roster?.students || []).filter(row => rosterFilter === 'ALL' || (rosterFilter === 'NONE' ? !row.attempts.length : rosterFilter === 'IN_PROGRESS' ? row.attempts.some(attempt => attempt.status === 'IN_PROGRESS') : row.attempts.some(attempt => attempt.status !== 'IN_PROGRESS')))}
-          columns={[
-            { title: 'Học sinh', render: (_, row) => row.student.name },
-            { title: 'Trạng thái', render: (_, row) => row.attempts.length ? row.attempts[0].status === 'IN_PROGRESS' ? 'Đang làm' : row.attempts[0].pendingManualGrading ? 'Chờ chấm' : 'Đã hoàn thành' : 'Chưa làm' },
-            { title: 'Lượt làm', render: (_, row) => <Space direction="vertical">{row.attempts.map(attempt => <span key={attempt._id}>Lượt {attempt.attemptNumber || 1} · {attempt.status === 'IN_PROGRESS' ? 'Đang làm' : attempt.pendingManualGrading ? 'Chờ chấm' : attempt.score + '/' + attempt.maxScore} {attempt.submittedAt ? dayjs(attempt.submittedAt).format('DD/MM HH:mm') : ''}</span>)}</Space> },
-            { title: 'Thao tác', render: (_, row) => <Space direction="vertical">{row.attempts.filter(attempt => attempt.status !== 'IN_PROGRESS').map(attempt => <Button size="small" key={attempt._id} onClick={() => openEssayGrading({ ...attempt, studentId: row.student })}>{attempt.pendingManualGrading ? 'Chấm lượt ' : 'Xem lượt '}{attempt.attemptNumber || 1}</Button>)}</Space> },
-          ]} />
-      </Modal>
+      {!activityOnly && <Modal open={!!roster} title={'Theo dõi học sinh · ' + (roster?.exam.title || '')} onCancel={() => setRoster(null)} footer={null} width={900}>{rosterContent}</Modal>}
       <EssayGradingModal open={Boolean(gradingAttempt)} attempt={gradingAttempt} exam={gradingExam} grades={essayGrades} setGrades={setEssayGrades} saving={gradingBusy} onCancel={() => { setGradingAttempt(null); setGradingExam(null); }} onSubmit={saveEssayGrades} />
       {(canManage || editing) && open && (
         <Suspense fallback={null}>
           <ExamBuilderModal open={open} setOpen={value => { setOpen(value); if (!value) onCancelCreate?.(); }} form={form} draft={draft} classes={classes} subjects={subjects} onSubmit={createExam} saving={savingExam} editing={editing} activityType={activityType} course={course} />
         </Suspense>
       )}
-    </PageShell>
+    </>
   );
 };
 

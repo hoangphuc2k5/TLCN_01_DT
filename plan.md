@@ -9,7 +9,7 @@
 
 - Đã có `Course`, `CourseSection`, `CourseItem` và API theo phân công. Hoạt động khớp lớp/môn/năm học hiện tự xuất hiện trong Nội dung chung. `CourseItem` lưu vị trí khi giáo viên đưa hoạt động vào chương.
 - Bài tập có câu hỏi dùng chung model `Exam`/`ExamAttempt`, với `activityType = HOMEWORK` để sử dụng một trình biên soạn, làm bài, lưu nháp, chấm tự động và chấm tự luận. Bài tập nộp văn bản/tệp dùng `Homework`/`HomeworkSubmission`. Đây là phương án triển khai thay cho việc bổ sung một bộ câu hỏi thứ hai vào `Homework` ở mục 6.3.
-- Mỗi loại đều có lịch, lưu/sửa nháp, xem trước, công bố, danh sách học sinh và thao tác chấm. Trang Môn học có các nhóm nội dung và kết quả cá nhân cho học sinh, tiến độ tính trên bài tập/kiểm tra đã nộp. Các tài nguyên chưa đủ thông tin lớp/môn vẫn sử dụng đường dẫn nghiệp vụ cũ.
+- Mỗi loại đều có lịch, lưu/sửa nháp, xem trước, công bố, danh sách học sinh và thao tác chấm. Trang Môn học tổ chức mọi hoạt động trong từng chương. Nhấn vào bài tập hoặc bài kiểm tra mở trực tiếp danh sách học sinh cho giáo viên, thông tin làm bài và kết quả cá nhân cho học sinh. Tiến độ tính trên bài tập/kiểm tra đã nộp. Các tài nguyên chưa đủ thông tin lớp/môn vẫn sử dụng đường dẫn nghiệp vụ cũ.
 - Phần mở rộng tiếp theo gồm đánh dấu đọc học liệu, ảnh bìa tùy chỉnh, ngân hàng đề, thao tác quản lý chương/nội dung nâng cao và phân loại các tài nguyên cũ thiếu tham chiếu. Các mục dưới đây tiếp tục là đặc tả kế hoạch.
 
 ## 1. Mục tiêu
@@ -86,7 +86,7 @@ Môn học của tôi
 Toán - 10A1                         Năm học 2026–2027
 Giáo viên: Nguyễn A
 
- Nội dung    Bài tập    Bài kiểm tra    Kết quả
+ [+ Thêm chương]
 ─────────────────────────────────────────────────────
  HỌC KỲ 1
  ▾ Chương 1: Mệnh đề và tập hợp    [+ Thêm hoạt động]
@@ -104,7 +104,7 @@ Giáo viên: Nguyễn A
  ▸ Ôn tập và kiểm tra học kỳ
 ```
 
-Tab **Nội dung** hiển thị tất cả hoạt động theo chương/tuần do giáo viên sắp xếp. Hai tab **Bài tập** và **Bài kiểm tra** lọc nhanh hoạt động có thời hạn. Tab **Kết quả** hiển thị bài đã chấm và trạng thái công bố điểm trong phạm vi người xem. Các tab lấy từ cùng dữ liệu nguồn.
+Trang chi tiết hiển thị các chương/tuần và hoạt động được sắp xếp trong từng chương. Giáo viên thêm hoạt động ngay tại chương và mở trực tiếp bài tập hoặc bài kiểm tra để xem danh sách học sinh, số đã nộp/chưa nộp, lọc trạng thái, chỉnh sửa đề nháp, công bố và chấm bài. Học sinh nhấn vào hoạt động để mở thông tin và làm bài, trạng thái nộp và điểm đã công bố hiển thị ngay tại hoạt động trong chương.
 
 ### 3.3 Luồng sử dụng
 
@@ -140,7 +140,7 @@ Môn học của em                    Lớp 10A1 · 2026–2027
 └───────────────────┘ └───────────────────┘ └───────────────────┘
 
 Toán — 10A1
-Nội dung | Bài tập | Bài kiểm tra | Kết quả
+Danh sách chương và hoạt động
 
 ▾ Chương 1: Mệnh đề và tập hợp
   Bài giảng.pdf          Đã đọc               [Xem tài liệu]
@@ -167,11 +167,11 @@ Các trạng thái và hành động được xác định từ dữ liệu củ
 2. Màn hình làm bài sử dụng trình làm bài hiện có với câu hỏi, điều hướng, đồng hồ đếm ngược và trạng thái lưu nháp.
 3. Nếu tải lại hoặc mất kết nối, hệ thống phục hồi lượt và câu trả lời đã lưu, tiếp tục theo hạn nộp từ backend.
 4. Nộp thủ công hoặc tự chốt theo hạn nộp. Hiển thị xác nhận đã nộp và trạng thái chờ chấm/công bố.
-5. Sau khi có quyền xem kết quả, học sinh trở lại tab **Kết quả** của môn để xem điểm đã công bố và điểm được đồng bộ nếu bài có cấu hình ghi sổ.
+5. Sau khi có quyền xem kết quả, học sinh xem trạng thái và điểm đã công bố ngay tại hoạt động trong chương hoặc mở chi tiết bài làm.
 
-**Tab Bài tập và Bài kiểm tra**
+**Trạng thái bài tập và bài kiểm tra trong chương**
 
-Cho phép tìm nhanh hoạt động của môn theo thời hạn và trạng thái cá nhân. Các bài chưa hoàn thành sắp theo thời hạn gần nhất. Trạng thái quá hạn được tính theo thời gian máy chủ và chính sách nộp muộn hoặc lịch thi sẵn có. Các thao tác nộp/thi được quyết định lại bởi backend khi học sinh thực hiện.
+Hoạt động trong mỗi chương hiển thị hạn nộp, trạng thái cá nhân và kết quả được công bố. Trạng thái quá hạn được xác định từ lịch và chính sách hiện hành. Các thao tác nộp/thi được quyết định lại bởi backend khi học sinh thực hiện.
 
 **Tiến độ (P1)**
 
@@ -493,7 +493,7 @@ npm run test:e2e
 - [ ] Giáo viên và học sinh mở được danh sách môn đúng lớp/năm học/phân công.
 - [ ] Mỗi môn có trang chi tiết, chương/tuần và chức năng thêm tài liệu, bài tập, bài kiểm tra.
 - [ ] Học sinh từ môn có thể học, nộp bài, thi và xem kết quả đã công bố.
-- [ ] Các thẻ và danh sách hoạt động phía học sinh hiển thị trạng thái riêng của từng em, hỗ trợ truy cập đúng hành động từ chương hoặc tab tương ứng.
+- [ ] Các thẻ và danh sách hoạt động phía học sinh hiển thị trạng thái riêng của từng em, hỗ trợ truy cập trực tiếp hành động từ chương tương ứng.
 - [ ] Giáo viên quản lý nội dung, chấm bài và đồng bộ điểm từ môn học.
 - [ ] Bài tập và bài kiểm tra đều hỗ trợ năm loại câu hỏi, thời gian bắt đầu/kết thúc, chỉnh sửa chi tiết khi còn nháp, xem trước và công bố.
 - [ ] Cả hai loại đều có danh sách toàn bộ học sinh theo trạng thái thực hiện, mở chi tiết bài làm, chấm tự động/thủ công và công bố kết quả.

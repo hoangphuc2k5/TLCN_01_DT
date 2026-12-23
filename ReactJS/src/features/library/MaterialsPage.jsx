@@ -16,7 +16,7 @@ import { can } from '../../utils/permissions';
 import { ROLES } from '../../constants/roles';
 import MaterialsDialogs from './MaterialsDialogs';
 
-const MaterialsPage = ({ course, selectedId, onChanged, createRequest, onCreated, onCancelCreate }) => {
+const MaterialsPage = ({ course, selectedId, activityOnly = false, onChanged, createRequest, onCreated, onCancelCreate }) => {
   const user = useSelector((s) => s.auth.user);
   const canManage = can(user, 'materials', 'create');
   const canViewDownloads = can(user, 'materials', 'update');
@@ -150,12 +150,13 @@ const MaterialsPage = ({ course, selectedId, onChanged, createRequest, onCreated
 
   return (
     <div>
-      {canManage && (
+      {!createRequest && <>
+      {!activityOnly && canManage && (
         <Button type="primary" style={{ marginBottom: 16 }} onClick={() => { if (course) form.setFieldsValue({ classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId }); setOpen(true); }}>
           Thêm học liệu
         </Button>
       )}
-      {usage && <Typography.Paragraph type="secondary">Dung lượng trường: {(usage.usedBytes / 1024 ** 2).toFixed(2)} / {(usage.quotaBytes / 1024 ** 2).toFixed(2)} MB · Tối đa {(usage.maxFileBytes / 1024 ** 2).toFixed(0)} MB/file</Typography.Paragraph>}
+      {!activityOnly && usage && <Typography.Paragraph type="secondary">Dung lượng trường: {(usage.usedBytes / 1024 ** 2).toFixed(2)} / {(usage.quotaBytes / 1024 ** 2).toFixed(2)} MB · Tối đa {(usage.maxFileBytes / 1024 ** 2).toFixed(0)} MB/file</Typography.Paragraph>}
       <Table
         rowKey="_id"
         scroll={{ x: 'max-content' }}
@@ -241,6 +242,7 @@ const MaterialsPage = ({ course, selectedId, onChanged, createRequest, onCreated
             : {},
         ].filter((c) => c.title)}
       />
+      </>}
       <MaterialsDialogs downloads={downloads} setDownloads={setDownloads} open={open} setOpen={setOpen} saving={saving} setSaving={setSaving} form={form} source={source} setSource={setSource} file={file} setFile={setFile} usage={usage} load={() => { load(); onChanged?.(); }} course={course} onCreated={onCreated} onCancelCreate={onCancelCreate} subjects={subjects} classes={classes} preview={preview} closePreview={closePreview} />
     </div>
   );

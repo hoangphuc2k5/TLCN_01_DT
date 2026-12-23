@@ -1,14 +1,23 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Radio, Select, Space, Table, Tag, Typography, message } from 'antd';
 import useTeachingScope from '../../hooks/useTeachingScope';
 import GradeTargetField, { gradeTargetLabel } from '../../components/GradeTargetField';
 import { createHomeworkApi, updateHomeworkApi, submitHomeworkApi, uploadHomeworkAttachmentApi, getHomeworkSubmissionsApi, gradeHomeworkApi, downloadHomeworkAttachmentApi, syncHomeworkGradeApi, createRetakeRequestApi } from '../../services/api/learning.api';
 
-const AssignmentDialogs = ({ editing, course, roster, onCreated, onCancelCreate, open, createTitle, setOpen, form, classes, subjects, years, teachers, isTeacher, canSyncGrades, loadHomeworks, submitTarget, setSubmitTarget, submitFile, setSubmitFile, submitForm, submissionMode, gradeTarget, setGradeTarget, submissions, setSubmissions, gradeForm, retakeOpen, setRetakeOpen, retakeForm, loadRetakes, formatDate, modeLabels, requestTypeLabels }) => {
+const RosterSurface = ({ inline, open, children, ...props }) => inline ? (open ? <div className="assignment-roster">{children}</div> : null) : <Modal open={open} {...props}>{children}</Modal>;
+
+const AssignmentDialogs = ({ editing, course, inlineRoster, rosterLoading, roster, onCreated, onCancelCreate, open, createTitle, setOpen, form, classes, subjects, years, teachers, isTeacher, canSyncGrades, loadHomeworks, submitTarget, setSubmitTarget, submitFile, setSubmitFile, submitForm, submissionMode, gradeTarget, setGradeTarget, submissions, setSubmissions, gradeForm, retakeOpen, setRetakeOpen, retakeForm, loadRetakes, formatDate, modeLabels, requestTypeLabels }) => {
   const teaching = useTeachingScope({ form, classes, subjects, years, enabled: open });
   const [preview, setPreview] = useState(null);
   const [syncSemester, setSyncSemester] = useState(null);
   const [syncing, setSyncing] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [gradingStudent, setGradingStudent] = useState('');
+  const gradeFormRef = useRef(null);
+  const selectedSubmissionId = Form.useWatch('submissionId', gradeForm);
+  const submittedIds = new Set(submissions.map(item => String(item.studentId?._id || item.studentId)));
+  const rosterRows = [...submissions, ...(roster || []).filter(row => !submittedIds.has(String(row.student._id))).map(row => ({ _id: String(row.student._id), studentId: row.student, status: row.submission?.status || 'NOT_STARTED' }))];
+  const filteredRoster = rosterRows.filter(row => statusFilter === 'ALL' || (statusFilter === 'SUBMITTED' ? ['SUBMITTED', 'GRADED'].includes(row.status) : statusFilter === 'NONE' ? ['NOT_STARTED', 'UPLOADING'].includes(row.status) : statusFilter === 'PENDING' ? row.status === 'SUBMITTED' : row.status === statusFilter));
   const configuredTarget = gradeTarget?.gradeTarget;
   const activeSemester = configuredTarget?.semester || syncSemester;
   const columnLabel = configuredTarget ? gradeTargetLabel(configuredTarget) : '15p';
@@ -95,7 +104,7 @@ const AssignmentDialogs = ({ editing, course, roster, onCreated, onCancelCreate,
       </Form>
     </Modal>
 
-    <Modal open={!!gradeTarget} title={`Bài nộp: ${gradeTarget?.title || ''}`} onCancel={() => { if (!syncing) { setGradeTarget(null); setSyncSemester(null); } }} footer={null} width={920}>
+    <RosterSurface inline={inlineRoster} open={!!gradeTarget} title={`Bài nộp: ${gradeTarget?.title || ''}`} onCancel={() => { if (!syncing) { setGradeTarget(null); setSyncSemester(null); setStatusFilter('ALL'); } }} footer={null} width={920}>
       <Space wrap style={{ marginBottom: 12 }}>
         {canSyncGrades && <><Select
           aria-label="Học kỳ đồng bộ điểm"
@@ -117,11 +126,17 @@ const AssignmentDialogs = ({ editing, course, roster, onCreated, onCancelCreate,
           Đồng bộ tất cả bài đã chấm
         </Button><span>Điểm được quy đổi về thang 10.{configuredTarget ? ` Tự ghi vào ${columnLabel} khi chấm xong.` : ''}</span></>}
       </Space>
-      <Space wrap style={{ marginBottom: 12 }}><Tag>Tổng số học sinh: {roster?.length || 0}</Tag><Tag color="green">Đã nộp: {submissions.length}</Tag><Tag>Chưa nộp: {(roster || []).filter(row => !submissions.some(item => String(item.studentId?._id) === String(row.student._id))).length}</Tag></Space>
-      <Table size="small" rowKey="_id" scroll={{ x: 'max-content' }} dataSource={[...submissions, ...(roster || []).filter(row => !submissions.some(item => String(item.studentId?._id) === String(row.student._id))).map(row => ({ _id: String(row.student._id), studentId: row.student, status: row.submission?.status || 'NOT_STARTED' }))]} columns={[
-        { title: 'Học sinh', render: (_, row) => row.studentId?.name || '' },
+      <Space wrap style={{ marginBottom: 12 }}>
+        <Tag>Tổng số học sinh: {rosterRows.length}</Tag>
+        <Tag color="green">Đã nộp: {submissions.length}</Tag>
+        <Tag color="gold">Chưa nộp: {rosterRows.length - submissions.length}</Tag>
+        <Tag color="blue">Chờ chấm: {submissions.filter(row => row.status === 'SUBMITTED').length}</Tag>
+        <Select aria-label="Lọc trạng thái" value={statusFilter} onChange={setStatusFilter} options={[{ value: 'ALL', label: 'Tất cả' }, { value: 'SUBMITTED', label: 'Đã nộp' }, { value: 'NONE', label: 'Chưa nộp' }, { value: 'PENDING', label: 'Chờ chấm' }, { value: 'GRADED', label: 'Đã chấm' }]} />
+      </Space>
+      <Table size="small" rowKey="_id" scroll={{ x: 'max-content' }} dataSource={filteredRoster} loading={rosterLoading} columns={[
+        { title: 'Học sinh', render: (_, row) => <Space direction="vertical" size={0}><Typography.Text strong>{row.studentId?.name || ''}</Typography.Text><Typography.Text type="secondary">{row.studentId?.code || ''}</Typography.Text></Space> },
         { title: 'Hình thức', dataIndex: 'submissionMode', render: value => modeLabels[value] || value },
-        { title: 'Trạng thái', render: (_, row) => ({ NOT_STARTED: 'Chưa nộp', UPLOADING: 'Đang tải file', SUBMITTED: 'Đã nộp', GRADED: 'Đã chấm' }[row.status] || row.status) },
+        { title: 'Trạng thái', render: (_, row) => <Tag color={row.status === 'GRADED' ? 'green' : row.status === 'SUBMITTED' ? 'orange' : undefined}>{({ NOT_STARTED: 'Chưa nộp', UPLOADING: 'Đang tải file', SUBMITTED: 'Đã nộp · Chờ chấm', GRADED: 'Đã chấm' }[row.status] || row.status)}</Tag> },
         { title: 'Nội dung', dataIndex: 'answerText', render: value => <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', maxWidth: 240 }}>{value || '—'}</Typography.Paragraph> },
         { title: 'File', render: (_, row) => <Space direction="vertical">{(row.attachmentIds || []).map(file => <Button type="link" size="small" key={file._id} onClick={() => downloadHomeworkAttachmentApi(file._id, file.originalName)}>{file.originalName}</Button>)}</Space> },
         { title: 'Thời gian nộp', dataIndex: 'submittedAt', render: formatDate },
@@ -133,7 +148,7 @@ const AssignmentDialogs = ({ editing, course, roster, onCreated, onCancelCreate,
           render: (_, row) => (
             <Space>
               {row.status === 'SUBMITTED' ? (
-                <Button size="small" onClick={() => { gradeForm.resetFields(); gradeForm.setFieldsValue({ submissionId: row._id }); }}>Chấm bài</Button>
+                <Button size="small" onClick={() => { gradeForm.resetFields(); gradeForm.setFieldsValue({ submissionId: row._id }); setGradingStudent(row.studentId?.name || ''); gradeFormRef.current?.scrollIntoView({ block: 'nearest' }); }}>Chấm bài</Button>
               ) : (
                 row.status === 'GRADED' ? <Tag color="green">Đã chấm</Tag> : null
               )}
@@ -152,13 +167,14 @@ const AssignmentDialogs = ({ editing, course, roster, onCreated, onCancelCreate,
           ),
         },
       ]} />
-      <Form form={gradeForm} layout="inline" onFinish={async values => { const result = await gradeHomeworkApi(values.submissionId, values); if (result?.EC === 0) { const refreshed = await getHomeworkSubmissionsApi(gradeTarget._id); setSubmissions(refreshed.data || []); gradeForm.resetFields(); if (result.data?.gradeSyncStatus === 'FAILED') message.warning(`Đã chấm bài; chưa ghi được sổ điểm: ${result.data.gradeSyncError}`); else message.success(result.EM); } else message.error(result?.EM); }} style={{ marginTop: 16 }}>
+      <div ref={gradeFormRef} style={{ marginTop: 16 }}><Typography.Text strong>{gradingStudent ? 'Chấm bài · ' + gradingStudent : 'Chọn học sinh đã nộp để chấm bài'}</Typography.Text>
+      <Form form={gradeForm} layout="inline" onFinish={async values => { const result = await gradeHomeworkApi(values.submissionId, values); if (result?.EC === 0) { const refreshed = await getHomeworkSubmissionsApi(gradeTarget._id); setSubmissions(refreshed.data || []); gradeForm.resetFields(); setGradingStudent(''); loadHomeworks(); if (result.data?.gradeSyncStatus === 'FAILED') message.warning(`Đã chấm bài; chưa ghi được sổ điểm: ${result.data.gradeSyncError}`); else message.success(result.EM); } else message.error(result?.EM); }} style={{ marginTop: 16 }}>
         <Form.Item name="submissionId" hidden><Input /></Form.Item>
         <Form.Item name="score" label="Điểm" rules={[{ required: true }]}><InputNumber min={0} max={gradeTarget?.maxScore} /></Form.Item>
         <Form.Item name="feedback" label="Nhận xét"><Input style={{ width: 300 }} maxLength={10000} /></Form.Item>
-        <Button htmlType="submit" type="primary">Lưu</Button>
-      </Form>
-    </Modal>
+        <Button htmlType="submit" type="primary" disabled={!selectedSubmissionId}>Lưu</Button>
+      </Form></div>
+    </RosterSurface>
 
     <Modal open={retakeOpen} title="Yêu cầu thi lại / học lại" onCancel={() => setRetakeOpen(false)} onOk={() => retakeForm.submit()}>
       <Form form={retakeForm} layout="vertical" onFinish={async values => { const result = await createRetakeRequestApi(values); if (result?.EC === 0) { message.success(result.EM); setRetakeOpen(false); retakeForm.resetFields(); loadRetakes(); } else message.error(result?.EM); }}>

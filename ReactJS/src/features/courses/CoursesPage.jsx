@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { Alert, Button, Card, Dropdown, Empty, Form, Input, InputNumber, Modal, Progress, Segmented, Select, Skeleton, Space, Table, Tag, Typography, message } from 'antd';
+import { Alert, Button, Card, Dropdown, Empty, Form, Input, InputNumber, Modal, Progress, Select, Skeleton, Space, Tag, Typography, message } from 'antd';
 import { ArrowLeftOutlined, BookOutlined, FileTextOutlined, FormOutlined, PlusOutlined, ExperimentOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { getCoursesApi, getCourseApi, createCourseSectionApi, updateCourseSectionApi, placeCourseItemApi, getHomeworksApi, getAttemptsApi } from '../../services/api/learning.api';
@@ -15,17 +15,17 @@ const itemType = item => item.type === 'MATERIAL' ? 'materials' : item.type === 
 const labels = { materials: 'Học liệu', assignments: 'Bài tập nộp file', practice: 'Bài tập câu hỏi', exams: 'Bài kiểm tra' };
 const icons = { materials: <FileTextOutlined />, assignments: <FormOutlined />, practice: <FormOutlined />, exams: <ExperimentOutlined /> };
 
-const CourseActivity = ({ item, sections, manage, onMove, onOpen }) => {
+const CourseActivity = ({ item, sections, manage, onMove, onOpen, result }) => {
   const type = itemType(item);
   const now = Date.now();
   const status = item.type === 'MATERIAL' ? item.isShared ? '' : 'Riêng tư' : item.status === 'DRAFT' ? 'Bản nháp' : item.status === 'CLOSED' || (item.endAt && new Date(item.endAt).getTime() <= now) ? 'Đã kết thúc' : item.startAt && new Date(item.startAt).getTime() > now ? 'Chưa tới giờ' : 'Đang mở';
   return <div className="course-activity">
     <div className="course-activity-icon">{icons[type]}</div>
     <div className="course-activity-text">
-      <Button type="link" className="course-activity-title" onClick={() => onOpen(type, item.resourceId)}>{item.title}</Button>
+      <Button type="link" className="course-activity-title" onClick={() => onOpen(item)}>{item.title}</Button>
       <Typography.Text type="secondary">{labels[type]}{item.endAt ? ' · Hạn ' + dayjs(item.endAt).format('DD/MM/YYYY HH:mm') : item.topic ? ' · ' + item.topic : ''}</Typography.Text>
     </div>
-    {status && <Tag color={status === 'Đang mở' ? 'green' : undefined}>{status}</Tag>}
+    {result ? <Tag color={result.completed ? 'green' : undefined}>{result.resultStatus}{result.score !== '—' ? ' · ' + result.score : ''}</Tag> : status && <Tag color={status === 'Đang mở' ? 'green' : undefined}>{status}</Tag>}
     {manage && <Select aria-label={'Chuyển chương cho ' + item.title} value={item.sectionId || 'general'} style={{ minWidth: 150 }} options={sections.map(section => ({ value: section._id || 'general', label: section.title }))} onChange={value => onMove(item, value)} />}
   </div>;
 };
@@ -37,7 +37,6 @@ const CourseDetail = ({ id }) => {
   const [course, setCourse] = useState(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState('content');
   const [selected, setSelected] = useState(null);
   const [creation, setCreation] = useState(null);
   const [sectionForm] = Form.useForm();
@@ -94,35 +93,27 @@ const CourseDetail = ({ id }) => {
     if (result?.EC === 0) { message.success('Đã chuyển chương'); await load(); }
     else message.error(result?.EM || 'Không thể chuyển chương');
   };
-  const openActivity = (type, resourceId) => { setCreation(null); setSelected(resourceId); setTab(type); };
-  const selectTab = value => { setCreation(null); setSelected(null); setTab(value); };
+  const openActivity = item => { setCreation(null); setSelected(item); };
   const addActivity = (section, type) => {
     setSelected(null);
     setCreation({ type, sectionId: section._id, title: section.title, token: Date.now() });
-    setTab(type);
   };
   const finishCreation = async (resourceId, type) => {
     if (creation?.sectionId && resourceId) {
       try {
         const result = await placeCourseItemApi(id, { resourceId, type, sectionId: creation.sectionId });
-        if (result?.EC !== 0) message.warning(result?.EM || 'Đã lưu hoạt động. Có thể chuyển chương trong tab Nội dung.');
-      } catch { message.warning('Đã lưu hoạt động. Chuyển chương lại trong tab Nội dung.'); }
+        if (result?.EC !== 0) message.warning(result?.EM || 'Đã lưu hoạt động. Có thể chuyển chương tại danh sách nội dung.');
+      } catch { message.warning('Đã lưu hoạt động. Chuyển chương lại tại danh sách nội dung.'); }
     }
     setCreation(null);
     await load();
   };
-  const creationRequest = creation?.type === tab ? creation.token : null;
+  const creationRequest = creation?.token || null;
   const cancelCreation = () => setCreation(null);
   if (busy) return <Skeleton active paragraph={{ rows: 6 }} />;
   if (error || !course) return <Alert type="error" showIcon message={error || 'Không tìm thấy môn học'} action={<Button onClick={load}>Thử lại</Button>} />;
   const { permissions } = course;
-  const tabs = [
-    { value: 'content', label: 'Nội dung' },
-    ...(permissions.materials ? [{ value: 'materials', label: 'Học liệu' }] : []),
-    ...(permissions.assignments ? [{ value: 'assignments', label: 'Bài tập nộp file' }] : []),
-    ...(permissions.exams ? [{ value: 'practice', label: 'Bài tập câu hỏi' }, { value: 'exams', label: 'Bài kiểm tra' }] : []),
-    ...(student ? [{ value: 'results', label: 'Kết quả' }] : []),
-  ];
+  const selectedType = selected ? itemType(selected) : null;
   const addOptions = [
     ...(permissions.materials && can(user, 'materials', 'create') ? [{ key: 'materials', label: 'Học liệu' }] : []),
     ...(permissions.assignments && can(user, 'assignments', 'create') && can(user, 'assignments', 'execute') ? [{ key: 'assignments', label: 'Bài tập nộp file' }] : []),
@@ -136,23 +127,21 @@ const CourseDetail = ({ id }) => {
         <div><Typography.Title level={2}>{course.subjectName} · {course.className}</Typography.Title><Typography.Text type="secondary">Năm học {course.academicYearName} · {course.teachers.join(', ')}</Typography.Text></div>
       </Space>
     </Card>
-    <div className="course-tabs"><Segmented options={tabs} value={tab} onChange={selectTab} /></div>
     {student && results.length > 0 && <Card size="small"><Typography.Text strong>Tiến độ bài tập và kiểm tra · {results.filter(row => row.completed).length}/{results.length} đã nộp</Typography.Text><Progress percent={Math.round(results.filter(row => row.completed).length / results.length * 100)} /></Card>}
-    {tab === 'results' && <Table rowKey={row => row.type + ':' + row.resourceId} dataSource={results} scroll={{ x: 'max-content' }} columns={[
-      { title: 'Hoạt động', dataIndex: 'title' }, { title: 'Trạng thái', dataIndex: 'resultStatus' }, { title: 'Điểm', dataIndex: 'score' }, { title: 'Nhận xét', dataIndex: 'feedback' },
-      { title: 'Thao tác', render: (_, item) => <Button onClick={() => openActivity(itemType(item), item.resourceId)}>Xem bài</Button> },
-    ]} />}
-    {creation && <Alert type="info" message={'Thêm nội dung vào: ' + creation.title} action={<Button onClick={cancelCreation}>Hủy chọn chương</Button>} />}
-    {selected && <Button onClick={() => setSelected(null)}>Xem toàn bộ {labels[tab]?.toLocaleLowerCase('vi')}</Button>}
-    {tab === 'content' && <div className="course-sections">
-      {permissions.manage && <Space wrap><Button type="primary" icon={<PlusOutlined />} onClick={() => openSection(null)}>Thêm chương</Button>{tabs.slice(1).map(option => <Button key={option.value} onClick={() => selectTab(option.value)}>Quản lý {option.label.toLocaleLowerCase('vi')}</Button>)}</Space>}
+    <div className="course-sections">
+      {permissions.manage && <div><Button type="primary" icon={<PlusOutlined />} onClick={() => openSection(null)}>Thêm chương</Button></div>}
       {course.sections.map(section => <Card key={section._id || 'general'} title={<Space wrap>{section.title}{section.semester && <Tag>Học kỳ {section.semester}</Tag>}</Space>} extra={<Space wrap>{permissions.manage && section._id && <Button type="link" onClick={() => openSection(section)}>Chỉnh sửa</Button>}{addOptions.length > 0 && <Dropdown trigger={['click']} menu={{ items: addOptions, onClick: ({ key }) => addActivity(section, key) }}><Button icon={<PlusOutlined />}>Thêm hoạt động</Button></Dropdown>}</Space>}>
-        {section.items.length ? section.items.map(item => <CourseActivity key={item.type + ':' + item.resourceId} item={item} sections={course.sections} manage={permissions.manage} onMove={move} onOpen={openActivity} />) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có hoạt động" />}
+        {section.items.length ? section.items.map(item => <CourseActivity key={item.type + ':' + item.resourceId} item={item} sections={course.sections} manage={permissions.manage} onMove={move} onOpen={openActivity} result={results.find(row => row.type === item.type && String(row.resourceId) === String(item.resourceId))} />) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có hoạt động" />}
       </Card>)}
-    </div>}
-    {tab === 'materials' && <MaterialsPage course={course} selectedId={selected} onChanged={load} createRequest={creationRequest} onCreated={resourceId => finishCreation(resourceId, 'MATERIAL')} onCancelCreate={cancelCreation} />}
-    {tab === 'assignments' && <AssignmentsPage course={course} selectedId={selected} onChanged={load} createRequest={creationRequest} onCreated={resourceId => finishCreation(resourceId, 'ASSIGNMENT')} onCancelCreate={cancelCreation} />}
-    {(tab === 'exams' || tab === 'practice') && <ExamsPage key={tab} course={course} activityType={tab === 'practice' ? 'HOMEWORK' : 'EXAM'} selectedId={selected} onChanged={load} createRequest={creationRequest} onCreated={resourceId => finishCreation(resourceId, 'EXAM')} onCancelCreate={cancelCreation} />}
+    </div>
+    <Modal className="course-item-modal" open={!!selected} title={selected?.title} onCancel={() => setSelected(null)} footer={null} width={1120} destroyOnHidden>
+      {selectedType === 'materials' && <MaterialsPage key={selected.resourceId} course={course} selectedId={selected.resourceId} activityOnly onChanged={load} />}
+      {selectedType === 'assignments' && <AssignmentsPage key={selected.resourceId} course={course} selectedId={selected.resourceId} activityOnly onChanged={load} />}
+      {(selectedType === 'practice' || selectedType === 'exams') && <ExamsPage key={selected.resourceId} course={course} activityType={selectedType === 'practice' ? 'HOMEWORK' : 'EXAM'} selectedId={selected.resourceId} activityOnly onChanged={load} />}
+    </Modal>
+    {creation?.type === 'materials' && <MaterialsPage course={course} createRequest={creationRequest} onCreated={resourceId => finishCreation(resourceId, 'MATERIAL')} onCancelCreate={cancelCreation} onChanged={load} />}
+    {creation?.type === 'assignments' && <AssignmentsPage course={course} createRequest={creationRequest} onCreated={resourceId => finishCreation(resourceId, 'ASSIGNMENT')} onCancelCreate={cancelCreation} onChanged={load} />}
+    {(creation?.type === 'exams' || creation?.type === 'practice') && <ExamsPage course={course} activityType={creation.type === 'practice' ? 'HOMEWORK' : 'EXAM'} createRequest={creationRequest} onCreated={resourceId => finishCreation(resourceId, 'EXAM')} onCancelCreate={cancelCreation} onChanged={load} />}
     <Modal destroyOnHidden open={editing !== undefined} title={editing ? 'Chỉnh sửa chương' : 'Thêm chương'} onCancel={() => setEditing(undefined)} onOk={() => sectionForm.submit()} confirmLoading={saving}>
       <Form form={sectionForm} name="course-section-form" layout="vertical" onFinish={saveSection}>
         <Form.Item name="title" label="Tên chương / tuần" rules={[{ required: true, whitespace: true }]}><Input maxLength={120} /></Form.Item>
