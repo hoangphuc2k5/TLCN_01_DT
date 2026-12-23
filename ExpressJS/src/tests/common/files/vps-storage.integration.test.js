@@ -20,19 +20,19 @@ test('VPS driver uploads, streams and deletes private files through signed reque
   await once(server, 'listening');
   const origin = `http://127.0.0.1:${server.address().port}`;
   const fetchHttp = global.fetch;
-  const oldUrl = process.env.FILE_VPS_URL;
-  const oldSecret = process.env.FILE_VPS_SIGNING_SECRET;
+  const oldUrl = process.env.STORAGE_URL;
+  const oldSecret = process.env.STORAGE_SECRET;
   t.after(() => {
-    if (oldUrl === undefined) delete process.env.FILE_VPS_URL;
-    else process.env.FILE_VPS_URL = oldUrl;
-    if (oldSecret === undefined) delete process.env.FILE_VPS_SIGNING_SECRET;
-    else process.env.FILE_VPS_SIGNING_SECRET = oldSecret;
+    if (oldUrl === undefined) delete process.env.STORAGE_URL;
+    else process.env.STORAGE_URL = oldUrl;
+    if (oldSecret === undefined) delete process.env.STORAGE_SECRET;
+    else process.env.STORAGE_SECRET = oldSecret;
   });
-  process.env.FILE_VPS_URL = 'https://storage.example.invalid';
+  process.env.STORAGE_URL = 'https://storage.example.invalid';
   const storage = new Storage();
-  delete process.env.FILE_VPS_SIGNING_SECRET;
+  delete process.env.STORAGE_SECRET;
   assert.throws(() => storage.adapter('vps'), /Invalid VPS storage configuration/);
-  process.env.FILE_VPS_SIGNING_SECRET = secret;
+  process.env.STORAGE_SECRET = secret;
   let replay;
   t.mock.method(global, 'fetch', (url, options) => {
     replay = options?.headers.Authorization;

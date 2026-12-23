@@ -23,7 +23,7 @@ docker run -d --name edumoet-storage --restart unless-stopped \
   -p 127.0.0.1:3001:3001 edumoet-storage:staging
 ```
 
-Trong tệp env của kho đặt `FILE_VPS_SIGNING_SECRET` bằng giá trị ngẫu nhiên riêng tối thiểu 32 byte và `FILE_MAX_BYTES` bằng giới hạn cần dùng. Đặt Cloudflare Tunnel trỏ hostname `storage.edumoet.ap.vn` đến `http://127.0.0.1:3001` nếu tunnel chạy trên host. Nếu tunnel chạy container, dùng mạng riêng chung và tên container. Giữ bộ nhớ cache của Cloudflare ở chế độ bypass cho toàn bộ `/api/*`. Kiểm tra `GET /api/health` qua HTTPS.
+Trong tệp env của kho đặt `STORAGE_SECRET` bằng giá trị ngẫu nhiên riêng tối thiểu 32 byte và `FILE_MAX_BYTES` bằng giới hạn cần dùng. Đặt Cloudflare Tunnel trỏ hostname `storage.edumoet.ap.vn` đến `http://127.0.0.1:3001` nếu tunnel chạy trên host. Nếu tunnel chạy container, dùng mạng riêng chung và tên container. Giữ bộ nhớ cache của Cloudflare ở chế độ bypass cho toàn bộ `/api/*`. Kiểm tra `GET /api/health` qua HTTPS.
 
 ## Hợp đồng HTTP
 
@@ -40,7 +40,7 @@ Trừ health, các route yêu cầu JWT HS256 phát hành bởi backend với is
 
 ## Kiểm thử và chuyển đổi
 
-1. Giữ production ở driver đang dùng. Trong staging, đặt `FILE_STORAGE_DRIVER=vps`, `FILE_VPS_URL=https://storage.edumoet.ap.vn` hoặc hostname staging và cùng `FILE_VPS_SIGNING_SECRET`. Giữ biến S3/local nếu staging cần đọc tệp từ kho cũ. API giới hạn kích thước request của nơi chạy backend vẫn áp dụng cho upload đi qua backend.
+1. Giữ production ở driver đang dùng. Trong staging, đặt `FILE_STORAGE_DRIVER=vps`, `STORAGE_URL=https://storage.edumoet.ap.vn` hoặc hostname staging và cùng `STORAGE_SECRET`. Giữ biến S3/local nếu staging cần đọc tệp từ kho cũ. API giới hạn kích thước request của nơi chạy backend vẫn áp dụng cho upload đi qua backend.
 2. Chạy upload, xem, tải xuống và xóa với cả ba luồng trên. Kiểm tra tài khoản trường khác bị từ chối, tệp quá giới hạn bị từ chối và worker có thể xử lý lại lượt xóa lỗi. So sánh nội dung tải xuống với tệp gốc.
 3. Sao lưu MongoDB cùng tệp ở mọi driver đang dùng. Sao lưu riêng thư mục VPS, lưu bản sao ngoài VPS và kiểm thử restore vào môi trường cô lập.
 4. Sau khi người quản trị xác nhận, cấu hình API và worker production với URL và secret mới rồi đổi driver ghi mới sang `vps`. Theo dõi lỗi upload, đọc, xóa và dung lượng. Nếu cần rollback, đổi driver ghi về kho cũ và giữ cấu hình VPS để đọc các tệp đã ghi lên VPS.

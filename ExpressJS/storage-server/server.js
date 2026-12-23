@@ -87,7 +87,7 @@ function createApp({ root, secret, maxBytes = 10 * 1024 ** 2 }) {
 if (require.main === module) {
   createApp({
     root: process.env.STORAGE_ROOT || '/opt/file-storage/uploads',
-    secret: process.env.FILE_VPS_SIGNING_SECRET,
+    secret: process.env.STORAGE_SECRET,
     maxBytes: Number(process.env.FILE_MAX_BYTES || 10 * 1024 ** 2),
   }).listen(3001, '0.0.0.0');
 }

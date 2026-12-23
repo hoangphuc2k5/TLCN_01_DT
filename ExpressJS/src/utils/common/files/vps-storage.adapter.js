@@ -5,8 +5,8 @@ const audience = 'edumoet-storage';
 const issuer = 'edumoet-api';
 
 function createAdapter() {
-  const origin = new URL(process.env.FILE_VPS_URL);
-  const secret = process.env.FILE_VPS_SIGNING_SECRET;
+  const origin = new URL(process.env.STORAGE_URL);
+  const secret = process.env.STORAGE_SECRET;
   if (origin.protocol !== 'https:' || !secret || Buffer.byteLength(secret) < 32) {
     throw new Error('Invalid VPS storage configuration');
   }
