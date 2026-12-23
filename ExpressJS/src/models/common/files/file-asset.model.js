@@ -8,7 +8,7 @@ const schema = new mongoose.Schema({
   mimeType: { type: String, required: true },
   sizeBytes: { type: Number, required: true, min: 1 },
   sha256: { type: String, required: true },
-  driver: { type: String, enum: ['local', 's3'], required: true },
+  driver: { type: String, enum: ['local', 's3', 'vps'], required: true },
   bucket: { type: String, default: '' },
   key: { type: String, required: true, unique: true },
   status: { type: String, enum: ['UPLOADING', 'READY', 'DELETING'], default: 'UPLOADING', index: true },
