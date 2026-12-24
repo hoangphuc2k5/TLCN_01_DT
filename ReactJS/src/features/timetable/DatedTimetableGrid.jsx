@@ -4,6 +4,7 @@ import TimetableGrid from './TimetableGrid';
 import { scheduleKinds, weekdays } from './timetable-grid';
 
 export default function DatedTimetableGrid({ rows, fromDate, toDate, view, onRequestLeave }) {
+  const today = dayjs().startOf('day');
   const weeks = [];
   const end = dayjs(toDate);
   for (let date = dayjs(fromDate); date.isValid() && end.isValid() && !date.isAfter(end, 'day'); date = date.add(1, 'day')) {
@@ -30,7 +31,8 @@ export default function DatedTimetableGrid({ rows, fromDate, toDate, view, onReq
           {view === 'class' && slot.className && <span>{slot.className}</span>}
           {slot.kind !== 'REGULAR' && scheduleKinds[slot.kind] && <Tag color={scheduleKinds[slot.kind][1]} className="timetable-lesson-status">{scheduleKinds[slot.kind][0]}</Tag>}
           {slot.kind === 'MAKEUP' && <small>Bù tiết {slot.originalPeriod} ngày {dayjs(slot.originalDate).format('DD/MM')}</small>}
-          {onRequestLeave && slot.timetableId && (slot.kind === 'REGULAR' || (slot.kind === 'CANCELLED' && slot.absenceId)) && <Button
+          {onRequestLeave && slot.timetableId && (slot.kind === 'REGULAR' || (slot.kind === 'CANCELLED' && slot.absenceId))
+            && (slot.kind === 'CANCELLED' || !dayjs(slot.date).isBefore(today, 'day')) && <Button
             type={slot.kind === 'REGULAR' ? 'link' : 'default'} size="small"
             className={`${slot.kind === 'REGULAR' ? 'timetable-absence-action' : 'timetable-request-action'} timetable-no-print`}
             aria-label={`${slot.kind === 'CANCELLED' ? 'Đề xuất dạy bù cho' : 'Xin nghỉ'} tiết ${slot.period} ngày ${dayjs(slot.date).format('DD/MM/YYYY')}, ${slot.className}`}

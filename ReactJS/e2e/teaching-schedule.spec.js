@@ -25,6 +25,11 @@ async function showSchedule(page, end = '2026-09-08') {
   ]);
   expect(response.status()).toBe(200);
 }
+test('teacher cannot open a leave request for a past timetable lesson', async ({ page }) => {
+  await login(page, 'teacher0');
+  await showSchedule(page);
+  await expect(page.getByRole('button', { name: /Xin nghỉ tiết 1 ngày 07\/09\/2026/ })).toHaveCount(0);
+});
 test('teacher submits absence and structured makeup; admin approval updates parent timetable', async ({ browser }) => {
   const teacherContext = await browser.newContext();
   const adminContext = await browser.newContext();

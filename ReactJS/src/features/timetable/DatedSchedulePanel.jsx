@@ -51,6 +51,14 @@ export default function DatedSchedulePanel({ classId, teacherId, active, gridVie
   const initialDateRange = useRef({ fromDate, toDate });
   const latestRequest = useRef(0);
 
+  const requestLeave = slot => {
+    if (slot.kind === 'REGULAR' && dayjs(slot.date).isBefore(dayjs(), 'day')) {
+      message.warning('Không thể xin nghỉ cho tiết đã qua');
+      return;
+    }
+    setLeaveSlot(slot);
+  };
+
   const loadSchedule = useCallback(async (from, to) => {
     const request = ++latestRequest.current;
     setLoading(true);
@@ -178,7 +186,7 @@ export default function DatedSchedulePanel({ classId, teacherId, active, gridVie
       <div className={active ? 'timetable-print' : undefined}>
       {gridView ? <Spin spinning={loading}>
         {rows.length && displayedRange ? <DatedTimetableGrid rows={rows} {...displayedRange} view={gridView}
-          onRequestLeave={canRequestLeave && !loading ? setLeaveSlot : undefined} /> :
+          onRequestLeave={canRequestLeave && !loading ? requestLeave : undefined} /> :
           <Empty description={loading ? 'Đang tải lịch…' : 'Chưa có lịch cho khoảng thời gian này'} />}
       </Spin> : <Table
         size="small"

@@ -24,6 +24,20 @@ export default function LeaveRequestModal({ typeOptions = [], slot, onClose, onC
 
   const submit = async values => {
     if (submitLock.current) return;
+    const today = dayjs().startOf('day');
+    if (slot?.kind === 'REGULAR' && dayjs(slot.date).isBefore(today, 'day')) {
+      message.error('Không thể xin nghỉ cho tiết đã qua');
+      onClose();
+      return;
+    }
+    if (isTeacherAbsence && !slot && dayjs(values.fromDate).isBefore(today, 'day')) {
+      form.setFields([{ name: 'fromDate', errors: ['Không thể xin nghỉ dạy vào ngày đã qua'] }]);
+      return;
+    }
+    if (isMakeup && dayjs(values.makeup?.date).isBefore(today, 'day')) {
+      form.setFields([{ name: ['makeup', 'date'], errors: ['Ngày dạy bù không thể ở quá khứ'] }]);
+      return;
+    }
     submitLock.current = true;
     setSubmitting(true);
     const payload = { type, reason: values.reason.trim(), fromDate: values.fromDate, toDate: values.toDate };
