@@ -30,6 +30,26 @@ class AcademicRepository {
     return this.shared.assignmentRepo.find(arg1, arg2);
   }
 
+  assignmentFindOne(arg1) {
+    return this.shared.assignmentRepo.findOne(arg1);
+  }
+
+  attendanceFindOne(arg1) {
+    return this.shared.attendanceRepo.findOne(arg1);
+  }
+
+  gradeFindOne(arg1) {
+    return this.shared.gradeRepo.findOne(arg1);
+  }
+
+  timetableFindOne(arg1) {
+    return this.shared.timetableRepo.findOne(arg1);
+  }
+
+  subjectDeleteById(arg1) {
+    return this.shared.subjectRepo.deleteById(arg1);
+  }
+
   listClassesFind(arg1, arg2) {
     return this.shared.classRepo.find(arg1, arg2);
   }
@@ -72,6 +92,10 @@ class AcademicRepository {
 
   createAssignmentCreate(arg1) {
     return this.shared.assignmentRepo.create(arg1);
+  }
+
+  assignmentUpdateById(arg1, arg2) {
+    return this.shared.assignmentRepo.updateById(arg1, arg2);
   }
 
   deleteAssignmentDeleteById(arg1) {

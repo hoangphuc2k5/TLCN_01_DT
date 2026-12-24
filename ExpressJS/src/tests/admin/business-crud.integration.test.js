@@ -87,8 +87,10 @@ test('class and subject CRUD keeps references and tenant fields under server con
   await rejects(() => s.createSubject(f.admin, { name: 'Missing code' }), 400);
   const subject = await s.createSubject(f.admin, { name: 'Physics', code: 'PHY', gradeLevels: [10] });
   assert.equal((await s.updateSubject(f.admin, subject._id, { name: 'Science', schoolId: f.foreignSchool._id })).name, 'Science');
-  assert.equal((await s.listSubjects(f.superAdmin, { schoolId: f.school._id })).length, 2);
-  assert.equal((await s.listSubjects(f.admin)).length, 2);
+  assert.equal(await s.deleteSubject(f.admin, subject._id), true);
+  await rejects(() => s.deleteSubject(f.admin, f.subject._id), 409);
+  assert.equal((await s.listSubjects(f.superAdmin, { schoolId: f.school._id })).length, 1);
+  assert.equal((await s.listSubjects(f.admin)).length, 1);
 });
 
 test('class and assignment lists intersect personal, teacher, year and class scopes', async () => {
@@ -99,7 +101,12 @@ test('class and assignment lists intersect personal, teacher, year and class sco
   assert.equal((await s.listClasses(f.admin)).length, 2);
   await rejects(() => s.createAssignment(f.admin, {}), 400);
   const assignment = await s.createAssignment(f.admin, { teacherId: f.otherTeacher._id, classId: second._id, subjectId: f.subject._id, academicYearId: f.year._id });
-  assert.deepEqual(ids(await s.listAssignments(f.teacher, { teacherId: f.otherTeacher._id, academicYearId: f.year._id })), [String(f.assignment._id)]);
+  const updatedAssignment = await s.updateAssignment(f.admin, assignment._id, { teacherId: f.teacher._id });
+  assert.equal(String(updatedAssignment.teacherId), String(f.teacher._id));
+  assert.deepEqual(
+    ids(await s.listAssignments(f.teacher, { academicYearId: f.year._id })).sort(),
+    [String(f.assignment._id), String(updatedAssignment._id)].sort(),
+  );
   assert.deepEqual(ids(await s.listAssignments(f.admin, { classId: second._id, academicYearId: f.year._id })), [String(assignment._id)]);
   assert.equal((await s.listAssignments(f.admin)).length, 2);
   assert.deepEqual(ids(await s.listStudentsInClass(f.parent, f.cls._id)), [String(f.student._id)]);

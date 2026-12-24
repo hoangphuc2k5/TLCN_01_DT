@@ -1,24 +1,25 @@
 import { Alert, Form, Input, Modal, Select, message } from 'antd';
-import { createAcademicYearApi, createAssignmentApi, createClassApi, createSubjectApi } from '../../services/api.service';
+import { createAcademicYearApi, createAssignmentApi, createClassApi, createSubjectApi, updateAssignmentApi, updateClassApi, updateSubjectApi } from '../../services/api.service';
 import { gradeOptions, schoolEducationLevels } from '../../utils/education-levels';
 
-const ClassAdminDialogs = ({ openClass, setOpenClass, classForm, classSchools, years, load, openSubject, setOpenSubject, subjectForm, openAssign, setOpenAssign, assignForm, teachers, classes, subjects, openYear, setOpenYear, yearForm }) => {
+const ClassAdminDialogs = ({ openClass, setOpenClass, classForm, classSchools, years, load, openSubject, setOpenSubject, subjectForm, openAssign, setOpenAssign, assignForm, teachers, classes, subjects, openYear, setOpenYear, yearForm, editingClass, setEditingClass, editingSubject, setEditingSubject, editingAssignment, setEditingAssignment }) => {
   const schoolId = Form.useWatch('schoolId', classForm);
   const school = classSchools.find(item => item._id === schoolId);
   const grades = gradeOptions(schoolEducationLevels(school));
   const schoolYears = years.filter(year => String(year.schoolId?._id || year.schoolId) === schoolId);
   return (
   <>
-      <Modal open={openClass} title="Thêm lớp" onCancel={() => setOpenClass(false)} onOk={() => classForm.submit()}>
+      <Modal open={openClass} title={editingClass ? 'Sửa lớp' : 'Thêm lớp'} onCancel={() => setOpenClass(false)} onOk={() => classForm.submit()}>
         <Form
           form={classForm}
           layout="vertical"
           onFinish={async (v) => {
-            const res = await createClassApi(v);
+            const res = editingClass ? await updateClassApi(editingClass._id, v) : await createClassApi(v);
             if (res?.EC === 0) {
               message.success(res.EM);
               setOpenClass(false);
               classForm.resetFields();
+              setEditingClass(null);
               load();
             } else message.error(res?.EM);
           }}
@@ -33,6 +34,9 @@ const ClassAdminDialogs = ({ openClass, setOpenClass, classForm, classSchools, y
           <Form.Item name="gradeLevel" label="Khối" rules={[{ required: true }]}>
             <Select options={grades} disabled={!grades.length} placeholder="Chọn khối trường quản lý" />
           </Form.Item>
+          <Form.Item name="homeroomTeacherId" label="Giáo viên chủ nhiệm">
+            <Select allowClear placeholder="Chọn giáo viên chủ nhiệm" options={teachers.map((teacher) => ({ value: teacher._id, label: teacher.name }))} />
+          </Form.Item>
           {school && !grades.length && <Alert type="warning" showIcon message="Trường chưa có cấp học phổ thông để tạo lớp" />}
           <Form.Item name="academicYearId" label="Năm học" rules={[{ required: true }]}>
             <Select disabled={!school} options={schoolYears.map((y) => ({ value: y._id, label: y.name }))} />
@@ -43,16 +47,17 @@ const ClassAdminDialogs = ({ openClass, setOpenClass, classForm, classSchools, y
         </Form>
       </Modal>
 
-      <Modal open={openSubject} title="Thêm môn" onCancel={() => setOpenSubject(false)} onOk={() => subjectForm.submit()}>
+      <Modal open={openSubject} title={editingSubject ? 'Sửa môn' : 'Thêm môn'} onCancel={() => setOpenSubject(false)} onOk={() => subjectForm.submit()}>
         <Form
           form={subjectForm}
           layout="vertical"
           onFinish={async (v) => {
-            const res = await createSubjectApi(v);
+            const res = editingSubject ? await updateSubjectApi(editingSubject._id, v) : await createSubjectApi(v);
             if (res?.EC === 0) {
               message.success(res.EM);
               setOpenSubject(false);
               subjectForm.resetFields();
+              setEditingSubject(null);
               load();
             } else message.error(res?.EM);
           }}
@@ -66,16 +71,17 @@ const ClassAdminDialogs = ({ openClass, setOpenClass, classForm, classSchools, y
         </Form>
       </Modal>
 
-      <Modal open={openAssign} title="Phân công" onCancel={() => setOpenAssign(false)} onOk={() => assignForm.submit()}>
+      <Modal open={openAssign} title={editingAssignment ? 'Sửa phân công giảng dạy' : 'Phân công'} onCancel={() => setOpenAssign(false)} onOk={() => assignForm.submit()}>
         <Form
           form={assignForm}
           layout="vertical"
           onFinish={async (v) => {
-            const res = await createAssignmentApi(v);
+            const res = editingAssignment ? await updateAssignmentApi(editingAssignment._id, v) : await createAssignmentApi(v);
             if (res?.EC === 0) {
               message.success(res.EM);
               setOpenAssign(false);
               assignForm.resetFields();
+              setEditingAssignment(null);
               load();
             } else message.error(res?.EM);
           }}

@@ -5,6 +5,10 @@ export const getAssignmentsApi = (params) => axios.get('/v1/api/assignments', { 
 
 export const createAssignmentApi = (data) => axios.post('/v1/api/assignments', data);
 
+export const updateAssignmentApi = (id, data) => axios.put(`/v1/api/assignments/${id}`, data);
+
+export const deleteAssignmentApi = (id) => axios.delete(`/v1/api/assignments/${id}`);
+
 export const getAttendanceApi = (params) => axios.get('/v1/api/attendance', { params });
 
 export const recordAttendanceApi = (data) => axios.post('/v1/api/attendance', data);
