@@ -31,6 +31,8 @@ export const updateExamApi = (id, data) => axios.put(`/v1/api/exams/${id}`, data
 
 export const deleteExamApi = id => axios.delete(`/v1/api/exams/${id}`);
 
+export const correctExamAnswersApi = (id, data) => axios.post(`/v1/api/exams/${id}/answer-corrections`, data);
+
 export const startAttemptApi = (examId) => axios.post(`/v1/api/exams/${examId}/attempts`);
 
 export const submitAttemptApi = (attemptId, answers) =>

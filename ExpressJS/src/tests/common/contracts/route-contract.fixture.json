@@ -156,6 +156,7 @@
   "router.post('/exams', authorizePermissionAction('create', PERMISSIONS.MANAGE_EXAMS), audit('CREATE', 'Exam'), createExam);\r",
   "router.put('/exams/:id', authorizePermissionAction('update', PERMISSIONS.MANAGE_EXAMS), audit('UPDATE', 'Exam'), updateExam);\r",
   "router.delete('/exams/:id', authorizePermissionAction('delete', PERMISSIONS.MANAGE_EXAMS), audit('DELETE', 'Exam'), controller.deleteExam);\r",
+  "router.post('/exams/:id/answer-corrections', authorizePermissionAction('update', PERMISSIONS.MANAGE_EXAMS), audit('REGRADE', 'Exam'), controller.correctAnswers);\r",
   "router.post('/exams/:id/attempts', authorizePermissionAction('execute', PERMISSIONS.TAKE_EXAMS), startAttempt);\r",
   "router.post('/exam-attempts/:attemptId/submit', authorizePermissionAction('execute', PERMISSIONS.TAKE_EXAMS), submitAttempt);\r",
   "router.patch('/exam-attempts/:attemptId/draft', authorizePermissionAction('execute', PERMISSIONS.TAKE_EXAMS), saveAttemptDraft);\r",

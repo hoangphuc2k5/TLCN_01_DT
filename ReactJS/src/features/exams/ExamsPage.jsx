@@ -23,6 +23,7 @@ import ExamAttemptModal from './ExamAttemptModal';
 import ExamAttemptsTable from './ExamAttemptsTable';
 import ExamListTable from './ExamListTable';
 import EssayGradingModal from './EssayGradingModal';
+import ExamAnswerCorrectionModal from './ExamAnswerCorrectionModal';
 import useExamQuestionDrafts from './useExamQuestionDrafts';
 import { buildAttemptAnswers } from './exam-question.utils';
 import './exams.css';
@@ -55,6 +56,7 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
   const [starting, setStarting] = useState(false);
   const startLock = useRef(false);
   const [readOnlyExam, setReadOnlyExam] = useState(null);
+  const [correctionExam, setCorrectionExam] = useState(null);
   const [attemptId, setAttemptId] = useState(null);
   const [deadlineAt, setDeadlineAt] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -313,6 +315,13 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
   const activeAttempt = ownAttempts.some(attempt => attempt.status === 'IN_PROGRESS');
   const hasAttemptsLeft = activeAttempt || ownAttempts.length < (focusedExam?.maxAttempts || 1);
   const viewExam = async exam => { const response = await getExamApi(exam._id); if (response?.EC === 0) setReadOnlyExam(response.data); else message.error(response?.EM || 'Không tải được đề'); };
+  const openCorrection = async exam => {
+    try {
+      const response = await getExamApi(exam._id);
+      if (response?.EC === 0) setCorrectionExam(response.data);
+      else message.error(response?.EM || 'Không tải được đề');
+    } catch (error) { message.error(error.message || 'Không tải được đề'); }
+  };
   const directRoster = activityOnly && canPublish;
   useEffect(() => {
     if (directRoster && focusedExam) openRoster(focusedExam, false);
@@ -336,6 +345,7 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
         </>}
         {rosterExam.status !== 'DRAFT' && <>
           {standalone && <Button onClick={() => viewExam(rosterExam)}>Xem đề</Button>}
+          {canPublish && <Button onClick={() => openCorrection(rosterExam)}>Sửa đáp án / chấm lại</Button>}
           {!rosterExam.showResults && <Button onClick={() => updateState(rosterExam, { showResults: true })}>Công bố kết quả</Button>}
           {rosterExam.status === 'PUBLISHED' && <Button onClick={() => updateState(rosterExam, { status: 'CLOSED' })}>Đóng đề</Button>}
           <Button onClick={() => openRoster(rosterExam, false)}>Làm mới</Button>
@@ -397,6 +407,7 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
           onStartExam={startExam}
           onPublishExam={publishExam}
           onEditExam={editExam}
+          onCorrectAnswers={openCorrection}
           onRoster={openRoster}
           onUpdateState={updateState}
         />}
@@ -440,6 +451,7 @@ const ExamsPage = ({ course, activityType = 'EXAM', selectedId, activityOnly = f
       />
       {!activityOnly && <Modal open={!!roster} title={'Theo dõi học sinh · ' + (roster?.exam.title || '')} onCancel={() => setRoster(null)} footer={null} width={900}>{rosterContent}</Modal>}
       <EssayGradingModal open={Boolean(gradingAttempt)} attempt={gradingAttempt} exam={gradingExam} grades={essayGrades} setGrades={setEssayGrades} saving={gradingBusy} onCancel={() => { if (!gradingBusy) { setGradingAttempt(null); setGradingExam(null); } }} onSubmit={saveEssayGrades} />
+      {correctionExam && <ExamAnswerCorrectionModal exam={correctionExam} onClose={() => setCorrectionExam(null)} onChanged={async () => { await load(); if (roster && !directRoster) await openRoster(roster.exam, false); onChanged?.(); }} />}
       {(canManage || editing) && open && (
         <Suspense fallback={null}>
           <ExamBuilderModal open={open} setOpen={value => { setOpen(value); if (!value && createRequest) onCancelCreate?.(); }} form={form} draft={draft} classes={classes} subjects={subjects} onSubmit={createExam} saving={savingExam} editing={editing} activityType={activityType} course={course} inline={standalone} />

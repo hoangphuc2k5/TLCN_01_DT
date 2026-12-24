@@ -11,7 +11,7 @@ const statusLabel = exam => {
   return 'Đã mở';
 };
 
-const ExamListTable = ({ exams, loading, isStudent, canPublish, onStartExam, onPublishExam, onEditExam, onRoster, onUpdateState }) => {
+const ExamListTable = ({ exams, loading, isStudent, canPublish, onStartExam, onPublishExam, onEditExam, onRoster, onUpdateState, onCorrectAnswers }) => {
   const columns = useMemo(() => [
     { title: 'Đề thi / Bài tập', dataIndex: 'title' },
     { title: 'Môn', render: (_, exam) => exam.subjectId?.name || '—' },
@@ -31,13 +31,14 @@ const ExamListTable = ({ exams, loading, isStudent, canPublish, onStartExam, onP
           </>}
           {canPublish && exam.status !== 'DRAFT' && <>
             <Button size="small" onClick={() => onRoster(exam)}>Học sinh / Chấm bài</Button>
+            <Button size="small" onClick={() => onCorrectAnswers(exam)}>Sửa đáp án / chấm lại</Button>
             {!exam.showResults && <Button size="small" onClick={() => onUpdateState(exam, { showResults: true })}>Công bố kết quả</Button>}
             {exam.status === 'PUBLISHED' && <Button size="small" onClick={() => onUpdateState(exam, { status: 'CLOSED' })}>Đóng đề</Button>}
           </>}
         </Space>
       ),
     },
-  ], [isStudent, canPublish, onStartExam, onPublishExam, onEditExam, onRoster, onUpdateState]);
+  ], [isStudent, canPublish, onStartExam, onPublishExam, onEditExam, onRoster, onUpdateState, onCorrectAnswers]);
 
   return <Table rowKey="_id" loading={loading} dataSource={exams} columns={columns} pagination={{ pageSize: 10 }} scroll={{ x: 'max-content' }} locale={{ emptyText: 'Chưa có hoạt động nào.' }} />;
 };

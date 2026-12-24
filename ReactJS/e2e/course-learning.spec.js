@@ -325,3 +325,62 @@ test('course essay grading opens a popup and can revise an awarded score', async
     await studentContext.close().catch(() => {});
   }
 });
+
+test('published course exam answer correction refreshes student results and the gradebook', async ({ browser, baseURL }) => {
+  test.setTimeout(60000);
+  const teacherContext = await browser.newContext({ baseURL });
+  const studentContext = await browser.newContext({ baseURL });
+  const teacher = await teacherContext.newPage();
+  const student = await studentContext.newPage();
+  try {
+    await login(teacher, 'teacher0');
+    await login(student, 'student0');
+    const teacherHeaders = { Authorization: 'Bearer ' + await teacher.evaluate(() => localStorage.getItem('access_token')) };
+    const studentHeaders = { Authorization: 'Bearer ' + await student.evaluate(() => localStorage.getItem('access_token')) };
+    const course = (await (await teacher.request.get('/v1/api/courses', { headers: teacherHeaders })).json()).data.find(row => row.className === 'QA Class 0' && row.subjectName === 'QA Math');
+    const created = await teacher.request.post('/v1/api/exams', { headers: teacherHeaders, data: {
+      title: 'QA Answer Correction ' + Date.now(), classId: course.classId, subjectId: course.subjectId, activityType: 'EXAM',
+      status: 'PUBLISHED', showResults: true, durationMinutes: 45, maxAttempts: 1, gradeTarget: { semester: 1, type: 'MIDTERM' },
+      startAt: new Date(Date.now() - 60000).toISOString(), endAt: new Date(Date.now() + 3600000).toISOString(),
+      questions: [{ type: 'MCQ', prompt: 'Đáp án cần điều chỉnh', options: [{ key: 'A', text: 'Cũ' }, { key: 'B', text: 'Mới' }], correctKey: 'A', points: 5 }],
+    } });
+    expect(created.status()).toBe(201);
+    const exam = (await created.json()).data;
+    const started = await student.request.post('/v1/api/exams/' + exam._id + '/attempts', { headers: studentHeaders });
+    expect(started.status()).toBe(201);
+    const attempt = (await started.json()).data;
+    const submitted = await student.request.post('/v1/api/exam-attempts/' + attempt._id + '/submit', { headers: studentHeaders, data: { answers: [{ questionId: exam.questions[0]._id, answerKey: 'B' }] } });
+    expect((await submitted.json()).data).toMatchObject({ gradeSyncStatus: 'SYNCED', score: 0 });
+    const activityPath = '/courses/' + course._id + '/activity/exams/' + exam._id;
+    await teacher.goto(activityPath);
+    const row = teacher.getByRole('row').filter({ hasText: 'student 0' });
+    await expect(row).toContainText('0/5');
+    await teacher.getByRole('button', { name: 'Sửa đáp án / chấm lại', exact: true }).click();
+    const modal = teacher.getByRole('dialog', { name: 'Sửa đáp án và chấm lại' });
+    await expect(modal.getByRole('radio', { name: 'A. Cũ' })).toBeChecked();
+    await modal.getByRole('radio', { name: 'B. Mới' }).check();
+    await modal.getByLabel('Lý do sửa đáp án').fill('Đáp án chính thức');
+    const corrected = teacher.waitForResponse(response => response.url().endsWith('/answer-corrections') && response.request().method() === 'POST');
+    await modal.getByRole('button', { name: 'Chấm lại toàn bộ (1 câu sửa)' }).click();
+    const result = await corrected;
+    expect(result.status()).toBe(200);
+    expect((await result.json()).data).toMatchObject({ submittedCount: 1, changedScoreCount: 1, syncedStudents: 1, syncStatus: 'SYNCED' });
+    await expect(modal.getByText('Đã ghi sổ điểm cho 1/1 học sinh.')).toBeVisible();
+    await modal.getByRole('button', { name: 'Đóng', exact: true }).click();
+    await expect(row).toContainText('5/5');
+    await row.getByRole('button', { name: 'Xem lượt 1' }).click();
+    const work = teacher.getByRole('dialog', { name: /Xem bài làm/ });
+    await work.getByText('Lịch sử chấm lại', { exact: true }).click();
+    await expect(work.getByText(/0 → 5\/5/)).toBeVisible();
+    await work.getByRole('button', { name: 'Đóng', exact: true }).click();
+    await student.goto(activityPath);
+    await expect(student.getByRole('cell', { name: /5\/5/ })).toBeVisible();
+    await expect(student.getByRole('button', { name: 'Sửa đáp án / chấm lại' })).toHaveCount(0);
+    await teacher.goto('/courses/' + course._id);
+    await teacher.getByRole('button', { name: 'Sổ điểm', exact: true }).click();
+    await expect(teacher.getByRole('dialog').getByLabel('Giữa kỳ — student 0', { exact: true })).toHaveValue('10');
+  } finally {
+    await teacherContext.close().catch(() => {});
+    await studentContext.close().catch(() => {});
+  }
+});

@@ -21,6 +21,11 @@ const updateExam = asyncHandler(async (req, res) => {
 
 const deleteExam = asyncHandler(async (req, res) => success(res, await examService.deleteExam(req.user, req.params.id), 'Đã xóa đề nháp'));
 
+const correctAnswers = asyncHandler(async (req, res) => {
+  const result = await examService.correctAnswers(req.user, req.params.id, requestDto.body(req));
+  return success(res, responseDto.fromService(result), 'Đã xử lý chấm lại và đồng bộ điểm');
+});
+
 const startAttempt = asyncHandler(async (req, res) => {
   return success(res, responseDto.fromService(await examService.startAttempt(req.user, requestDto.params(req).id)), 'Bắt đầu làm bài', 201);
 });
@@ -42,4 +47,4 @@ const listAttempts = asyncHandler(async (req, res) => {
 });
 
 const roster = asyncHandler(async (req, res) => success(res, responseDto.fromService(await examService.listRoster(req.user, req.params.id))));
-module.exports = { roster, listExams, getExam, createExam, updateExam, deleteExam, startAttempt, submitAttempt, saveAttemptDraft, gradeAttempt, listAttempts };
+module.exports = { roster, listExams, getExam, createExam, updateExam, deleteExam, correctAnswers, startAttempt, submitAttempt, saveAttemptDraft, gradeAttempt, listAttempts };

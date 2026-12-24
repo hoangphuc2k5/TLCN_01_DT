@@ -142,3 +142,95 @@ test('exam grade targets retain their academic year if the class is later reassi
   assert.equal(attempt.gradeSyncStatus, 'FAILED');
   assert.equal(await f.models.grade.countDocuments(), 0);
 });
+
+test('published answer correction regrades every submitted attempt, retains essays and updates the linked grade', async () => {
+  const exam = await createExam({ maxAttempts: 2, questions: [
+    ...questions(),
+    { type: 'MCQ_MULTI', prompt: 'Choose two', options: ['A', 'B', 'C'].map(key => ({ key, text: key })), correctKeys: ['A', 'B'], points: 2 },
+    { type: 'TRUE_FALSE_4', prompt: 'True or false', statements: [true, false, true, false].map((correctAnswer, index) => ({ text: `Statement ${index}`, correctAnswer })), points: 2 },
+    { type: 'SHORT_ANSWER', prompt: 'Answer', acceptedAnswers: ['old'], points: 2 },
+    { type: 'ESSAY', prompt: 'Explain', points: 2 },
+  ] });
+  const [single, multi, flags, short, essay] = exam.questions;
+  const responses = [
+    { questionId: single._id, answerKey: 'B' }, { questionId: multi._id, answerKeys: ['B', 'C'] },
+    { questionId: flags._id, answerFlags: [false, true, false, true] },
+    { questionId: short._id, answerText: 'NEW' }, { questionId: essay._id, answerText: 'My reasoning' },
+  ];
+  const first = await f.services.exam.startAttempt(f.student, exam._id);
+  await f.services.exam.submitAttempt(f.student, first._id, responses);
+  await f.services.exam.gradeEssay(f.teacher, first._id, [{ questionId: essay._id, pointsAwarded: 1.5 }]);
+  const before = await f.models.grade.findOne({ studentId: f.student._id });
+  assert.equal(before.average, 1.5);
+  const second = await f.services.exam.startAttempt(f.student, exam._id);
+  const peer = await f.services.exam.startAttempt(f.peer, exam._id);
+  await f.services.exam.submitAttempt(f.peer, peer._id, responses);
+  const changes = [
+    { questionId: single._id, correctKey: 'B' }, { questionId: multi._id, correctKeys: ['B', 'C'] },
+    { questionId: flags._id, correctFlags: [false, true, false, true] },
+    { questionId: short._id, acceptedAnswers: ['new'] },
+  ];
+  await rejects(() => f.services.exam.correctAnswers(f.student, exam._id, { expectedRevision: 0, changes }), 403);
+  await rejects(() => f.services.exam.correctAnswers(f.teacher, exam._id, { expectedRevision: 0, changes: [{ ...changes[0], points: 10 }] }), 400);
+  const result = await f.services.exam.correctAnswers(f.teacher, exam._id, { expectedRevision: 0, changes, reason: 'Corrected key' });
+  assert.equal(result.revision, 1);
+  assert.equal(result.submittedCount, 2);
+  assert.equal(result.changedScoreCount, 2);
+  assert.equal(result.pendingManualCount, 1);
+  assert.equal(result.syncedStudents, 1);
+  const firstSaved = await f.models['exam-attempt'].findById(first._id).select('+regradeHistory');
+  assert.equal(firstSaved.score, 9.5);
+  assert.equal(firstSaved.answers[4].answerText, 'My reasoning');
+  assert.equal(firstSaved.answers[4].pointsAwarded, 1.5);
+  assert.equal(firstSaved.answers[0].answerKey, 'B');
+  assert.equal(firstSaved.answerRevision, 1);
+  assert.equal(firstSaved.regradeHistory[0].previousScore, 1.5);
+  assert.equal(firstSaved.regradeHistory[0].newScore, 9.5);
+  const after = await f.models.grade.findById(before._id);
+  assert.equal(after.average, 9.5);
+  assert.equal(after.scores.length, 1);
+  assert.equal(String(after.scores[0]._id), String(before.scores[0]._id));
+  assert.equal(await f.models.grade.countDocuments({ studentId: f.peer._id }), 0);
+  const detail = await f.services.exam.getExam(f.teacher, exam._id);
+  assert.equal(detail.answerCorrections[0].changes.length, 4);
+  assert.equal(detail.answerCorrections[0].correctedBy.name, f.teacher.name);
+  const personal = await f.services.exam.getExam(f.student, exam._id);
+  assert.equal(personal.answerCorrections, undefined);
+  assert.equal(personal.questions[0].correctKey, undefined);
+  await rejects(() => f.services.exam.correctAnswers(f.teacher, exam._id, { expectedRevision: 0, changes }), 409);
+  await f.services.exam.submitAttempt(f.student, second._id, responses);
+  assert.equal((await f.models['exam-attempt'].findById(second._id)).score, 8);
+  assert.equal((await f.models['exam-attempt'].findById(second._id)).answerRevision, 1);
+});
+
+test('closed exam correction can choose a grade column and retry a conflict without regrading', async () => {
+  const exam = await createExam({ gradeTarget: null });
+  const attempt = await take(exam, 'B');
+  await f.services.exam.updateExam(f.teacher, exam._id, { status: 'CLOSED' });
+  await f.services.grade.upsertGrade(f.teacher, { ...refs(), studentId: f.student._id, semester: 2, scores: [{ type: 'FINAL', score: 7, weight: 3 }] });
+  const result = await f.services.exam.correctAnswers(f.teacher, exam._id, { expectedRevision: 0, changes: [{ questionId: exam.questions[0]._id, correctKey: 'B' }], gradeTarget: target('FINAL') });
+  assert.equal(result.syncStatus, 'FAILED');
+  assert.equal((await f.models['exam-attempt'].findById(attempt._id)).score, 2);
+  assert.equal((await f.models.grade.findOne()).average, 7);
+  await f.services.grade.upsertGrade(f.teacher, { ...refs(), studentId: f.student._id, semester: 2, scores: [] });
+  const retry = await f.services.exam.correctAnswers(f.teacher, exam._id, { expectedRevision: 1, retrySync: true });
+  assert.equal(retry.syncStatus, 'SYNCED');
+  assert.equal((await f.models.grade.findOne()).average, 10);
+  assert.equal((await f.models['exam-attempt'].findById(attempt._id).select('+regradeHistory')).regradeHistory.length, 1);
+});
+
+test('submission racing answer correction always receives the corrected score', async () => {
+  const exam = await createExam({ showResults: false });
+  const attempt = await f.services.exam.startAttempt(f.student, exam._id);
+  const [, result] = await Promise.all([
+    f.services.exam.submitAttempt(f.student, attempt._id, [{ questionId: exam.questions[0]._id, answerKey: 'B' }]),
+    f.services.exam.correctAnswers(f.teacher, exam._id, { expectedRevision: 0, changes: [{ questionId: exam.questions[0]._id, correctKey: 'B' }] }),
+  ]);
+  assert.equal(result.syncStatus, 'WAITING_PUBLICATION');
+  const saved = await f.models['exam-attempt'].findById(attempt._id);
+  assert.equal(saved.score, 2);
+  assert.equal(saved.answerRevision, 1);
+  assert.equal(await f.models.grade.countDocuments(), 0);
+  await f.services.exam.updateExam(f.teacher, exam._id, { showResults: true });
+  assert.equal((await f.models.grade.findOne()).average, 10);
+});

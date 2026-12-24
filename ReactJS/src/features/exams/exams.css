@@ -194,3 +194,26 @@
 .question-legend-swatch { display: inline-block; width: 17px; height: 17px; border: 1px solid #c4d0da; border-radius: 4px; }
 .exam-work-navigation > .ant-card-body > .ant-btn { min-height: 44px; }
 @media (max-width: 800px) { .exam-work-layout { grid-template-columns: 1fr; } .exam-work-navigation { position: static; } .exam-work-header { padding: 12px 16px; } }
+.exam-answer-correction-list {
+  display: grid;
+  gap: 12px;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.exam-answer-correction-list .ant-radio-group,
+.exam-answer-correction-list .ant-checkbox-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.exam-correction-statement {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+}

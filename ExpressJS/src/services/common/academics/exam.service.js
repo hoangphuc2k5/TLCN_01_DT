@@ -8,6 +8,8 @@ function createExamService(dependencies) {
   const Subject = "subject";
   const cache = dependencies.services["role-permission-cache"];
   const { randomInt } = require('node:crypto');
+  const { isTransactionUnavailable } = require('../../../utils/common/database/transaction-error.util');
+  const { correctQuestions, regradeAnswers } = require('../../../utils/common/academics/exam-answer-correction.util');
   const {
     gradeAnswers,
     validateExamSections,
@@ -50,8 +52,8 @@ function createExamService(dependencies) {
     }
     return { $and: filters };
   };
-  const examDocument = async (actor, id) => {
-    const exam = await persistence.examFindOne({ ...await examScope(actor), _id: objectId(id) });
+  const examDocument = async (actor, id, includeCorrections = false) => {
+    const exam = await persistence.examFindOne({ ...await examScope(actor), _id: objectId(id) }, includeCorrections);
     if (!exam) throw new ApiError(404, 'Không tìm thấy đề trong phạm vi');
     return exam;
   };
@@ -101,10 +103,10 @@ function createExamService(dependencies) {
   };
   
   const attemptDeadline = (attempt, exam) => attempt.expiresAt || new Date(new Date(attempt.startedAt).getTime() + (exam.durationMinutes || 45) * 60 * 1000);
-  const syncReadyAttempt = async (attempt, exam) => {
+  const syncReadyAttempt = async (attempt, exam, gradingActor) => {
     if (!attempt || !exam.gradeTarget || !exam.showResults || attempt.pendingManualGrading || !['SUBMITTED', 'GRADED'].includes(attempt.status)) return attempt;
     try {
-      const owner = await persistence.gradeSyncOwner(exam.createdBy, exam.schoolId);
+      const owner = gradingActor || await persistence.gradeSyncOwner(exam.createdBy, exam.schoolId);
       if (!owner) throw new ApiError(409, 'Người tạo đề không còn hoạt động; cần giáo viên có quyền thử ghi điểm lại');
       await dependencies.services.grade.syncExamScore(owner, attempt._id);
       attempt.gradeSyncStatus = 'SYNCED'; attempt.gradeSyncError = '';
@@ -116,12 +118,37 @@ function createExamService(dependencies) {
     return attempt;
   };
   
+  // Submission and answer correction acquire the same exam document in a transaction.
+  // Standalone deployments can still submit legacy exams; atomic answer correction requires a replica set.
+  const finalizeAttempt = async (attempt, exam, providedAnswers, now, timeoutOnly = false) => {
+    const work = async session => {
+      const currentExam = session ? await persistence.lockExamForScoring(exam._id, session) : exam;
+      const current = session ? await persistence.attemptForScoring(attempt._id, session) : attempt;
+      if (!currentExam || !current) throw new ApiError(404, 'Không tìm thấy bài làm hoặc đề');
+      if (current.status !== 'IN_PROGRESS') return { attempt: current, exam: currentExam, finalized: false };
+      const timedOut = attemptDeadline(current, currentExam) <= now;
+      if (timeoutOnly && !timedOut) return { attempt: current, exam: currentExam, finalized: false };
+      const answers = timedOut ? (current.answers || []).map(answer => answer.toObject ? answer.toObject() : answer) : validateAttemptAnswers(currentExam, providedAnswers);
+      const { graded, score, pendingManualGrading } = gradeAnswers(currentExam, answers);
+      const saved = await persistence.savedFindOneAndUpdate(
+        { _id: current._id, status: 'IN_PROGRESS', studentId: current.studentId },
+        { answers: graded, score, pendingManualGrading, status: 'SUBMITTED', submittedAt: now, autoSubmitted: timedOut, submissionReason: timedOut ? 'TIMEOUT' : 'MANUAL', answerRevision: currentExam.answerRevision || 0 },
+        { new: true, runValidators: true, ...(session ? { session } : {}) }
+      );
+      return { attempt: saved, exam: currentExam, finalized: !!saved };
+    };
+    let result;
+    try { result = await persistence.scoringTransaction(work); }
+    catch (error) {
+      if (!isTransactionUnavailable(error)) throw error;
+      result = await work(null);
+    }
+    if (result.finalized) await syncReadyAttempt(result.attempt, result.exam);
+    return result;
+  };
   const expireAttempt = async (attempt, exam, now = new Date()) => {
     if (attempt.status !== 'IN_PROGRESS' || attemptDeadline(attempt, exam) > now) return attempt;
-    const answers = Array.isArray(attempt.answers) ? attempt.answers.map(a => ({ questionId: a.questionId, answerKey: a.answerKey || '', answerKeys: a.answerKeys || [], answerFlags: a.answerFlags || [], answerText: a.answerText || '' })) : [];
-    const { graded, score, pendingManualGrading } = gradeAnswers(exam, answers);
-    const saved = await persistence.expireAttemptFindOneAndUpdate({ _id: attempt._id, status: 'IN_PROGRESS' }, { answers: graded, score, pendingManualGrading, status: 'SUBMITTED', submittedAt: now, autoSubmitted: true, submissionReason: 'TIMEOUT' }, { new: true, runValidators: true });
-    return syncReadyAttempt(saved, exam);
+    return (await finalizeAttempt(attempt, exam, [], now, true)).attempt || attempt;
   };
   const validateAttemptAnswers = (exam, answers) => {
     if (!Array.isArray(answers)) throw new ApiError(400, 'answers phải là danh sách');
@@ -157,6 +184,7 @@ function createExamService(dependencies) {
   };
   const presentAttempt = (actor, attempt, showResults) => {
     const result = attempt.toObject ? attempt.toObject() : attempt;
+    if (personalActor(actor)) delete result.regradeHistory;
     const rawScore = result.score;
     const hasPendingManual = Number(result.pendingManualGrading || 0) > 0;
     result.scoreOutOfTen = rawScore == null || !result.maxScore || hasPendingManual ? null : roundScore((rawScore / result.maxScore) * 10);
@@ -184,11 +212,13 @@ function createExamService(dependencies) {
   };
   
   const getExam = async (actor, id) => {
-    const exam = await examDocument(actor, id);
-    await persistence.getExamPopulate(exam, [{ path: 'subjectId', select: 'name' }, { path: 'classId', select: 'name' }]);
+    const canEdit = !personalActor(actor) && await cache.canAccess(actor.role, 'exams', 'update');
+    const exam = await examDocument(actor, id, canEdit);
+    await persistence.getExamPopulate(exam, [{ path: 'subjectId', select: 'name' }, { path: 'classId', select: 'name' }, ...(canEdit ? [{ path: 'answerCorrections.correctedBy', select: 'name code' }] : [])]);
     if (!exam) throw new ApiError(404, 'Không tìm thấy đề thi');
-    if (personalActor(actor) || !(await cache.canAccess(actor.role, 'exams', 'update'))) {
+    if (!canEdit) {
       const obj = exam.toObject();
+      delete obj.answerCorrections;
       obj.questionCount = (obj.questions || []).length;
       if (!questionsAvailable(exam)) { obj.questions = []; return obj; }
       obj.questions = (obj.questions || []).map((q) => {
@@ -270,6 +300,7 @@ function createExamService(dependencies) {
     validateSchedule(updated);
     if (exam.scheduleRequired && exam.status !== 'DRAFT' && allowed.some(key => !['status', 'showResults'].includes(key) && data[key] !== undefined)) throw new ApiError(409, 'Chỉ sửa nội dung hoạt động khi còn nháp');
     if (exam.scheduleRequired && exam.status !== 'DRAFT' && data.status === 'DRAFT') throw new ApiError(409, 'Hoạt động đã công bố');
+    if (exam.answerRevision && exam.status !== 'DRAFT' && (data.questions !== undefined || data.status === 'DRAFT')) throw new ApiError(409, 'Dùng chức năng sửa đáp án cho đề đã chấm lại');
     if (data.classId !== undefined && String(data.classId) !== String(exam.classId)) updated.academicYearId = undefined;
     const gradeTarget = await dependencies.services.grade.validateTarget(actor, updated.gradeTarget);
     if (gradeTarget && (!updated.classId || !updated.subjectId)) throw new ApiError(400, 'Cần chọn lớp và môn để ghi kết quả vào sổ điểm');
@@ -305,6 +336,83 @@ function createExamService(dependencies) {
     return exam;
   };
   
+  const syncCorrectedExam = async (actor, exam) => {
+    const ready = await persistence.readyAttemptsForSync(exam._id);
+    const latest = new Map();
+    for (const attempt of ready) if (!latest.has(String(attempt.studentId))) latest.set(String(attempt.studentId), attempt);
+    const summary = { eligibleStudents: latest.size, syncedStudents: 0, failed: [], syncStatus: 'SYNCED' };
+    if (!exam.gradeTarget) return { ...summary, syncStatus: 'NO_TARGET' };
+    if (!exam.showResults) return { ...summary, syncStatus: 'WAITING_PUBLICATION' };
+    const canWrite = await cache.canAccess(actor.role, 'grades', 'create') && await cache.canAccess(actor.role, 'grades', 'update');
+    for (const attempt of latest.values()) {
+      await syncReadyAttempt(attempt, exam, canWrite ? actor : undefined);
+      if (attempt.gradeSyncStatus === 'SYNCED') summary.syncedStudents += 1;
+      else summary.failed.push({ studentId: attempt.studentId, attemptId: attempt._id, error: attempt.gradeSyncError || 'Chưa ghi được điểm' });
+    }
+    if (summary.failed.length) summary.syncStatus = 'FAILED';
+    return summary;
+  };
+
+  const correctAnswers = async (actor, id, data = {}) => {
+    if (personalActor(actor) || !await cache.canAccess(actor.role, 'exams', 'update')) throw new ApiError(403, 'Không có quyền sửa đáp án');
+    if (Object.keys(data).some(key => !['expectedRevision', 'changes', 'reason', 'gradeTarget', 'retrySync'].includes(key))) throw new ApiError(400, 'Chỉ được sửa đáp án và chọn cột điểm khi chưa có cấu hình');
+    if (!Number.isInteger(data.expectedRevision) || data.expectedRevision < 0) throw new ApiError(400, 'Thiếu phiên bản đáp án');
+    if (data.reason !== undefined && (typeof data.reason !== 'string' || data.reason.length > 500)) throw new ApiError(400, 'Lý do sửa đáp án không hợp lệ');
+    const original = await examDocument(actor, id, true);
+    await validateExamRefs(actor, original, original.schoolId);
+    if (!['PUBLISHED', 'CLOSED'].includes(original.status)) throw new ApiError(409, 'Chỉ chấm lại đề đã công bố');
+    if ((original.answerRevision || 0) !== data.expectedRevision) throw new ApiError(409, 'Đáp án đã được sửa. Vui lòng tải lại đề');
+    if (data.retrySync === true) {
+      if (data.gradeTarget !== undefined || data.changes?.length) throw new ApiError(400, 'Thử ghi lại điểm không thay đổi đáp án');
+      return { revision: original.answerRevision || 0, ...(await syncCorrectedExam(actor, original)) };
+    }
+    let corrected;
+    try {
+      corrected = await persistence.scoringTransaction(async session => {
+        const exam = await persistence.lockExamForScoring(original._id, session, true);
+        if (!exam || !['PUBLISHED', 'CLOSED'].includes(exam.status) || (exam.answerRevision || 0) !== data.expectedRevision) throw new ApiError(409, 'Đề vừa thay đổi. Vui lòng tải lại');
+        await validateExamRefs(actor, exam, exam.schoolId);
+        const changes = correctQuestions(exam, data.changes || []);
+        let gradeTargetAdded = null;
+        if (data.gradeTarget !== undefined && data.gradeTarget !== null) {
+          if (exam.gradeTarget) throw new ApiError(409, 'Đề đã có cột điểm được cấu hình');
+          if (!exam.classId || !exam.subjectId) throw new ApiError(400, 'Cần chọn lớp và môn trước khi ghi sổ điểm');
+          gradeTargetAdded = await dependencies.services.grade.validateTarget(actor, data.gradeTarget);
+          exam.gradeTarget = gradeTargetAdded;
+        }
+        if (!changes.length && !gradeTargetAdded) throw new ApiError(400, 'Chưa có đáp án hoặc cột điểm nào thay đổi');
+        const revision = (exam.answerRevision || 0) + 1;
+        const correctedAt = new Date();
+        const attempts = await persistence.submittedAttempts(exam._id, session);
+        let changedScoreCount = 0;
+        const operations = attempts.map(attempt => {
+          const result = regradeAnswers(exam, attempt);
+          if (result.score !== attempt.score) changedScoreCount += 1;
+          const update = { ...result, answerRevision: revision };
+          if (exam.gradeTarget || attempt.gradeSyncStatus === 'SYNCED') {
+            update.gradeSyncStatus = 'NOT_REQUESTED';
+            update.gradeSyncError = '';
+          }
+          if (result.pendingManualGrading) update.status = 'SUBMITTED';
+          return { updateOne: { filter: { _id: attempt._id }, update: {
+            $set: update,
+            $push: { regradeHistory: { revision, correctedAt, previousScore: attempt.score, newScore: result.score } },
+          } } };
+        });
+        if (operations.length) await persistence.writeRegradedAttempts(operations, session);
+        exam.answerRevision = revision;
+        exam.answerCorrections.push({ revision, correctedAt, correctedBy: actor._id, reason: String(data.reason || '').trim(), changes, gradeTargetAdded, submittedCount: attempts.length, changedScoreCount });
+        await persistence.saveCorrectedExam(exam, session);
+        return { exam, revision, submittedCount: attempts.length, changedScoreCount, pendingManualCount: operations.filter(operation => operation.updateOne.update.$set.pendingManualGrading > 0).length };
+      });
+    } catch (error) {
+      if (isTransactionUnavailable(error)) throw new ApiError(503, 'Chấm lại toàn bộ cần MongoDB replica set để lưu đề và bài làm nhất quán');
+      throw error;
+    }
+    const { exam, ...summary } = corrected;
+    return { ...summary, ...(await syncCorrectedExam(actor, exam)) };
+  };
+
   const deleteExam = async (actor, id) => {
     const exam = await examDocument(actor, id);
     await validateExamRefs(actor, exam, exam.schoolId);
@@ -340,6 +448,7 @@ function createExamService(dependencies) {
       status: 'IN_PROGRESS',
       expiresAt,
       questionOrder,
+      answerRevision: exam.answerRevision || 0,
     }); } catch (error) {
       if (error.code === 11000) throw new ApiError(409, 'Lượt làm bài đã được tạo');
       throw error;
@@ -355,15 +464,9 @@ function createExamService(dependencies) {
     if (attempt.status !== 'IN_PROGRESS') throw new ApiError(400, 'Bài đã nộp');
   
     const exam = await examDocument(actor, attempt.examId);
-    const now = new Date();
-    const timedOut = attemptDeadline(attempt, exam) <= now;
-    const selectedAnswers = timedOut ? (attempt.answers || []) : validateAttemptAnswers(exam, answers);
-    const { graded, score, pendingManualGrading } = gradeAnswers(exam, selectedAnswers);
-  
-    const saved = await persistence.savedFindOneAndUpdate({ _id: attempt._id, status: 'IN_PROGRESS', studentId: actor._id }, { answers: graded, score, pendingManualGrading, status: 'SUBMITTED', submittedAt: now, autoSubmitted: timedOut, submissionReason: timedOut ? 'TIMEOUT' : 'MANUAL' }, { new: true, runValidators: true });
-    if (!saved) throw new ApiError(409, 'Bài đã được nộp');
-    await syncReadyAttempt(saved, exam);
-    return presentAttempt(actor, saved, exam.showResults);
+    const result = await finalizeAttempt(attempt, exam, answers, new Date());
+    if (!result.finalized) throw new ApiError(409, 'Bài đã được nộp');
+    return presentAttempt(actor, result.attempt, result.exam.showResults);
   };
   
   const saveDraft = async (actor, attemptId, answers = [], markedQuestionIds) => {
@@ -444,7 +547,7 @@ function createExamService(dependencies) {
     if (query.examId) filter.examId = query.examId;
     if (actor.role === ROLES.STUDENT) filter.studentId = actor._id;
     if (actor.role === ROLES.PARENT) filter.studentId = { $in: actor.parentOf || [] };
-    const attempts = await persistence.attemptsFind(filter, { createdAt: -1 });
+    const attempts = await persistence.attemptsFind(filter, { createdAt: -1 }, !personalActor(actor) && await cache.canAccess(actor.role, 'exams', 'update'));
     const now = new Date();
     const inProgressExamIds = [...new Set(
       attempts
@@ -492,6 +595,7 @@ function createExamService(dependencies) {
     getExam,
     createExam,
     updateExam,
+    correctAnswers,
     deleteExam,
     startAttempt,
     submitAttempt,

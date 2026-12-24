@@ -7,19 +7,35 @@ class ExamRepository {
   }
 
   rosterStudents(filter) { return this.models.user.find(filter).select('name code').sort({ name: 1 }).lean(); }
-  rosterAttempts(filter) { return this.models['exam-attempt'].find(filter).sort({ attemptNumber: -1, startedAt: -1 }); }
+  rosterAttempts(filter) { return this.models['exam-attempt'].find(filter).select('+regradeHistory').sort({ attemptNumber: -1, startedAt: -1 }); }
 
   studentsFind(arg1) {
     return this.models["user"].find(arg1).select('classId');
   }
 
-  examFindOne(arg1) {
-    return this.models["exam"].findOne(arg1);
+  examFindOne(filter, includeCorrections = false) {
+    const query = this.models.exam.findOne(filter);
+    return includeCorrections ? query.select('+answerCorrections') : query;
   }
 
-  expireAttemptFindOneAndUpdate(arg1, arg2, arg3) {
-    return this.models["exam-attempt"].findOneAndUpdate(arg1, arg2, arg3);
+  scoringTransaction(work) { return this.database.connection.transaction(work); }
+
+  lockExamForScoring(id, session, includeCorrections = false) {
+    const query = this.models.exam.findOneAndUpdate({ _id: id }, { $inc: { scoringVersion: 1 } }, { new: true, timestamps: false, session });
+    return includeCorrections ? query.select('+answerCorrections') : query;
   }
+
+  attemptForScoring(id, session) { return this.models['exam-attempt'].findById(id).session(session); }
+
+  submittedAttempts(examId, session) {
+    return this.models['exam-attempt'].find({ examId, status: { $in: ['SUBMITTED', 'GRADED'] } }).session(session);
+  }
+
+  writeRegradedAttempts(operations, session) {
+    return this.models['exam-attempt'].bulkWrite(operations, { session });
+  }
+
+  saveCorrectedExam(exam, session) { return exam.save({ session }); }
 
   listExamsFind(arg1, arg2, arg3) {
     return this.models["exam"].find(arg1).populate('subjectId', 'name code').populate('classId', 'name').populate('createdBy', 'name').select(arg2).sort(arg3).limit(200);
@@ -71,8 +87,9 @@ class ExamRepository {
     return this.models["exam"].find(arg1).select('_id');
   }
 
-  attemptsFind(arg1, arg2) {
-    return this.models["exam-attempt"].find(arg1).populate('studentId', 'name code').populate('examId', 'title showResults gradeTarget').sort(arg2).limit(100);
+  attemptsFind(arg1, arg2, includeHistory = false) {
+    const query = this.models["exam-attempt"].find(arg1).populate('studentId', 'name code').populate('examId', 'title showResults gradeTarget').sort(arg2).limit(100);
+    return includeHistory ? query.select('+regradeHistory') : query;
   }
 
   examsByIdsFind(ids) {
