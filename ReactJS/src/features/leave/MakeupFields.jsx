@@ -3,7 +3,7 @@ import { Alert, Button, Form, Input, Select, message } from 'antd';
 import dayjs from 'dayjs';
 import { getDatedScheduleApi, getMakeupAvailabilityApi } from '../../services/api.service';
 
-export default function MakeupFields({ form, teacherId, refresh = 0 }) {
+export default function MakeupFields({ form, teacherId, refresh = 0, sourceSlot }) {
   const originalDate = Form.useWatch(['makeup', 'originalDate'], form);
   const [options, setOptions] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -11,6 +11,9 @@ export default function MakeupFields({ form, teacherId, refresh = 0 }) {
   const timetableId = Form.useWatch(['makeup', 'timetableId'], form);
   const originalPeriod = Form.useWatch(['makeup', 'originalPeriod'], form);
   const date = Form.useWatch(['makeup', 'date'], form);
+  const today = dayjs().startOf('day');
+  const earliestMakeupDate = originalDate ? dayjs(originalDate).add(1, 'day') : today;
+  const makeupDateMinimum = earliestMakeupDate.isBefore(today, 'day') ? today.format('YYYY-MM-DD') : earliestMakeupDate.format('YYYY-MM-DD');
   const room = Form.useWatch(['makeup', 'room'], form) || '';
   const [availability, setAvailability] = useState({ key: '', choices: [], loading: false, error: '' });
   const [retry, setRetry] = useState(0);
@@ -35,6 +38,7 @@ export default function MakeupFields({ form, teacherId, refresh = 0 }) {
     return () => { active = false; clearTimeout(timer); };
   }, [absenceId, timetableId, originalDate, originalPeriod, date, room, form, ready, requestKey, retry, refresh]);
   useEffect(() => {
+    if (sourceSlot) return undefined;
     let active = true;
     setOptions([]);
     form.setFieldsValue({ makeupSource: undefined, makeup: { absenceId: undefined, timetableId: undefined, originalPeriod: undefined } });
@@ -47,23 +51,25 @@ export default function MakeupFields({ form, teacherId, refresh = 0 }) {
     }).catch(() => { if (active) message.error('Không tải được tiết nghỉ'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [originalDate, teacherId, form]);
+  }, [originalDate, teacherId, form, sourceSlot]);
   return <>
     {['absenceId', 'timetableId', 'originalPeriod'].map(field => <Form.Item key={field} name={['makeup', field]} hidden><Input /></Form.Item>)}
-    <Alert type="info" showIcon style={{ marginBottom: 12 }} message="Chọn tiết thuộc đơn nghỉ dạy đã duyệt. Lịch bù chỉ xuất hiện trên TKB sau khi được duyệt." />
-    <Form.Item name={['makeup', 'originalDate']} label="Ngày nghỉ cần dạy bù" rules={[{ required: true }]}>
+    <Alert type="info" showIcon style={{ marginBottom: 12 }} message={sourceSlot
+      ? 'Chọn ngày và tiết còn trống. Lịch bù sẽ lên thời khóa biểu sau khi được duyệt.'
+      : 'Chọn tiết thuộc đơn nghỉ dạy đã duyệt. Lịch bù chỉ xuất hiện trên TKB sau khi được duyệt.'} />
+    <Form.Item name={['makeup', 'originalDate']} hidden={Boolean(sourceSlot)} label="Ngày nghỉ cần dạy bù" rules={[{ required: true }]}>
       <Input type="date" />
     </Form.Item>
-    <Form.Item name="makeupSource" label="Tiết nghỉ" rules={[{ required: true }]}>
+    {!sourceSlot && <Form.Item name="makeupSource" label="Tiết nghỉ" rules={[{ required: true }]}>
       <Select loading={loading} placeholder="Chọn tiết nghỉ" notFoundContent="Không có tiết nghỉ đã duyệt trong ngày này"
         options={options.map(s => ({ value: s.key, label: `${s.classId?.name} · Tiết ${s.period} · ${s.subjectId?.name}` }))}
         onChange={key => {
           const slot = options.find(s => s.key === key);
           if (slot) form.setFieldsValue({ makeup: { absenceId: slot.absenceId, timetableId: slot.timetableId, originalPeriod: slot.period } });
         }} />
-    </Form.Item>
+    </Form.Item>}
     <Form.Item name={['makeup', 'date']} label="Ngày dạy bù" rules={[{ required: true }]}>
-      <Input type="date" min={originalDate ? dayjs(originalDate).add(1, 'day').format('YYYY-MM-DD') : undefined} />
+      <Input type="date" min={makeupDateMinimum} />
     </Form.Item>
     <Form.Item name={['makeup', 'room']} label="Phòng dạy bù">
       <Input maxLength={100} placeholder="Để trống nếu không sử dụng phòng cố định" />
