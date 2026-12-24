@@ -52,9 +52,11 @@ test('SYSTEM announcement authors expose only display fields even across schools
 });
 
 test('attendance, grades and timetables retain names and IDs without teacher or student profiles', async () => {
-  for (const actor of [f.teacher, f.student, f.peer]) await privateProfile(actor);
+  for (const actor of [f.teacher, f.otherTeacher, f.student, f.peer]) await privateProfile(actor);
   await f.models['teacher-assignment'].create({ schoolId: f.school._id, academicYearId: f.year._id, teacherId: f.otherTeacher._id, classId: f.cls._id, subjectId: f.subject._id });
-  await f.models.timetable.create({ schoolId: f.school._id, classId: f.cls._id, academicYearId: f.year._id, status: 'APPROVED', slots: [{ dayOfWeek: 1, period: 1, subjectId: f.subject._id, teacherId: f.teacher._id }] });
+  await f.models.timetable.create({ schoolId: f.school._id, classId: f.cls._id, academicYearId: f.year._id, status: 'APPROVED', slots:
+    [f.teacher, f.otherTeacher].map((teacher, index) => ({ dayOfWeek: 1, period: index + 1, subjectId: f.subject._id, teacherId: teacher._id })),
+  });
   const attendance = await call(f.teacher, 'POST', '/attendance', { ...refs(), date: '2026-12-21', period: 1, records: [f.student, f.peer].map(student => ({ studentId: String(student._id), status: 'PRESENT' })) });
   assert.equal(attendance.status, 200, attendance.EM);
   const grade = await call(f.teacher, 'POST', '/grades', { ...refs(), studentId: String(f.student._id), semester: 1, scores: [{ type: 'ORAL', score: 8 }] });
@@ -69,7 +71,10 @@ test('attendance, grades and timetables retain names and IDs without teacher or 
     assert.equal(grades.data.length, 1); assertDisplay(grades.data[0].studentId, f.student); assertDisplay(grades.data[0].teacherId, f.teacher);
     assert.equal(grades.data[0].average, 8); assert.equal(grades.data[0].subjectId.name, f.subject.name);
     const tables = await call(actor, 'GET', '/timetables'); assert.equal(tables.status, 200, tables.EM);
-    assert.equal(tables.data.length, 1); assertDisplay(tables.data[0].slots[0].teacherId, f.teacher);
+    assert.equal(tables.data.length, 1);
+    const visibleTeachers = actor === f.otherTeacher ? [f.otherTeacher] : [f.teacher, f.otherTeacher];
+    assert.equal(tables.data[0].slots.length, visibleTeachers.length);
+    tables.data[0].slots.forEach((slot, index) => assertDisplay(slot.teacherId, visibleTeachers[index]));
     assert.equal(tables.data[0].classId.name, f.cls.name);
   }
   for (const url of ['/attendance', '/grades', '/timetables']) {

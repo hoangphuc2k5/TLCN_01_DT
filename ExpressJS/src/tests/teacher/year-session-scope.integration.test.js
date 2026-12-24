@@ -84,7 +84,8 @@ for (const role of ['SUBJECT_TEACHER', 'HOMEROOM_TEACHER']) {
     assert.equal((await f.models.attendance.findById(old._id)).records[0].note, 'Old private note');
     await f.models['teacher-assignment'].create({ schoolId: f.school._id, teacherId: actor._id, classId: f.cls._id, subjectId: f.subject._id, academicYearId: f.year._id });
     assert.equal((await call(actor, 'GET', '/attendance')).data.length, 2);
-    assert.equal((await call(actor, 'GET', '/timetables')).data.length, 2);
+    const expectedTables = role === 'SUBJECT_TEACHER' ? [currentTable._id] : [table._id, currentTable._id];
+    assert.deepEqual((await call(actor, 'GET', '/timetables')).data.map(row => row._id).sort(), expectedTables.map(String).sort());
   });
 
   test(`${role}: academic date scope includes canonical and legacy Vietnam boundary days only`, async () => {

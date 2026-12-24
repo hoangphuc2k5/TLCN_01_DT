@@ -105,9 +105,13 @@ function createTeachingScheduleService(dependencies) {
   
   const schedule = async (actor, query) => {
     const days = dates.daysBetween(query.fromDate, query.toDate);
-    const scope = await scopeFor(actor, query);
-    const teacherId = query.teacherId ? objectId(query.teacherId, 'teacherId') : null;
-    const tables = await persistence.tablesFind({ $and: [scope, approved] }, populate);
+    const { filter, teacherId } = await scopeFor(actor, query);
+    const tableScope = [filter, approved];
+    if (teacherId) tableScope.push({ 'slots.teacherId': teacherId });
+    const tables = await persistence.tablesFind({ $and: tableScope }, populate);
+    if (teacherId) {
+      for (const table of tables) table.slots = table.slots.filter(slot => same(slot.teacherId, teacherId));
+    }
     // Reuse class/tenant scope for exceptions, even if a weekly table is currently a draft.
     const remap = value => {
       if (Array.isArray(value)) return value.map(remap);
@@ -116,14 +120,13 @@ function createTeachingScheduleService(dependencies) {
         ['classId', 'academicYearId'].includes(key) ? `makeup.${key}` : key, remap(child),
       ]));
     };
-    const makeupScope = remap(scope.$and);
+    const makeupScope = remap(filter.$and);
     if (teacherId) makeupScope.push({ 'makeup.teacherId': teacherId });
     const makeups = await persistence.makeupsFind({ $and: makeupScope, ...approved, type: 'MAKEUP_CLASS', 'makeup.date': { $gte: days[0], $lte: days.at(-1) } }, ['classId', 'subjectId', 'teacherId', 'academicYearId'].map(field => ({ path: `makeup.${field}`, select: 'name' })));
     const schoolIds = [...new Set(tables.map(t => String(t.schoolId)))];
-    const absences = await persistence.absencesFind({ schoolId: { $in: schoolIds }, ...approved, type: 'TEACHER_ABSENCE',
+    const absences = await persistence.absencesFind({ schoolId: { $in: schoolIds }, ...approved, type: 'TEACHER_ABSENCE', ...(teacherId ? { requesterId: teacherId } : {}),
       fromDate: { $lt: new Date(Date.parse(days.at(-1)) + dates.DAY) }, toDate: { $gte: new Date(days[0]) } });
-    const rows = project(tables, absences, makeups, days);
-    return teacherId ? rows.filter(row => same(row.teacherId, teacherId)) : rows;
+    return project(tables, absences, makeups, days);
   };
   
   const prepareMakeup = async (actor, input, session = null) => {

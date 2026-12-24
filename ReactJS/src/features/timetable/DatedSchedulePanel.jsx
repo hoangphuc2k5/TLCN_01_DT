@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Card, Input, Select, Space, Table, Tag, message } from 'antd';
+import { Button, Card, Empty, Input, Select, Space, Spin, Table, Tag, message } from 'antd';
 import dayjs from 'dayjs';
 import { getAcademicYearsApi, getDatedScheduleApi } from '../../services/api.service';
+import DatedTimetableGrid from './DatedTimetableGrid';
 import { exportTimetableCsv } from './timetable-export';
+import { scheduleKinds as kinds } from './timetable-grid';
 
-const kinds = { REGULAR: ['Theo TKB', 'blue'], CANCELLED: ['Nghỉ dạy', 'red'], MAKEUP: ['Dạy bù', 'green'] };
+const mondayOf = date => date.subtract((date.day() + 6) % 7, 'day');
 
 const generateWeeks = (year) => {
   if (!year?.startDate || !year?.endDate) return [];
@@ -12,7 +14,7 @@ const generateWeeks = (year) => {
   const end = dayjs(year.endDate);
   const today = dayjs().format('YYYY-MM-DD');
   const list = [];
-  let monday = start.day() === 0 ? start.subtract(6, 'day') : start.subtract(start.day() - 1, 'day');
+  let monday = mondayOf(start);
   let idx = 1;
   while (monday.isBefore(end) || monday.isSame(end, 'day')) {
     const sunday = monday.add(6, 'day');
@@ -33,10 +35,11 @@ const generateWeeks = (year) => {
   return list;
 };
 
-export default function DatedSchedulePanel({ classId, teacherId, active }) {
+export default function DatedSchedulePanel({ classId, teacherId, active, gridView }) {
   const [fromDate, setFrom] = useState(dayjs().format('YYYY-MM-DD'));
   const [toDate, setTo] = useState(dayjs().add(6, 'day').format('YYYY-MM-DD'));
   const [rows, setRows] = useState([]);
+  const [displayedRange, setDisplayedRange] = useState(null);
   const [loading, setLoading] = useState(false);
   const [years, setYears] = useState([]);
   const [selectedYearId, setSelectedYearId] = useState(null);
@@ -52,7 +55,10 @@ export default function DatedSchedulePanel({ classId, teacherId, active }) {
     try {
       const res = await getDatedScheduleApi({ fromDate: from, toDate: to, classId, teacherId });
       if (request !== latestRequest.current) return;
-      if (res?.EC === 0) setRows(res.data || []);
+      if (res?.EC === 0) {
+        setRows(res.data || []);
+        setDisplayedRange({ fromDate: from, toDate: to });
+      }
       else { setRows([]); message.error(res?.EM || 'Không tải được lịch'); }
     } catch {
       if (request === latestRequest.current) { setRows([]); message.error('Không tải được lịch'); }
@@ -122,7 +128,7 @@ export default function DatedSchedulePanel({ classId, teacherId, active }) {
   };
 
   return (
-    <Card title="Lịch theo ngày" style={{ marginBottom: 20 }}>
+    <Card title="Lịch theo ngày" className="timetable-dated-panel" style={{ marginBottom: 20 }}>
       <p>Lịch đã duyệt, bao gồm tiết nghỉ và dạy bù. Chọn năm học và tuần học để xem lịch học thực tế.</p>
       <Space wrap style={{ marginBottom: 16 }}>
         {years.length > 0 && (
@@ -136,7 +142,7 @@ export default function DatedSchedulePanel({ classId, teacherId, active }) {
         )}
         {weeks.length > 0 && (
           <Select
-            style={{ minWidth: 280 }}
+            className="timetable-week-picker"
             aria-label="Chọn tuần học" placeholder="Chọn tuần học"
             value={selectedWeek}
             onChange={handleWeekChange}
@@ -147,8 +153,9 @@ export default function DatedSchedulePanel({ classId, teacherId, active }) {
         <label>Đến ngày <Input type="date" aria-label="Lịch đến ngày" value={toDate} onChange={e => { dateRangeEdited.current = true; setTo(e.target.value); setSelectedWeek(null); }} /></label>
         <Button aria-label="Xem lịch" onClick={() => loadSchedule(fromDate, toDate)} loading={loading}>Xem lịch</Button>
         <Button onClick={() => {
-          const start = dayjs().startOf('week').format('YYYY-MM-DD');
-          const end = dayjs().endOf('week').format('YYYY-MM-DD');
+          const monday = mondayOf(dayjs());
+          const start = monday.format('YYYY-MM-DD');
+          const end = monday.add(6, 'day').format('YYYY-MM-DD');
           setFrom(start); setTo(end);
           setSelectedWeek(null);
           loadSchedule(start, end);
@@ -167,7 +174,10 @@ export default function DatedSchedulePanel({ classId, teacherId, active }) {
         ]))}>Xuất CSV</Button>
       </Space>
       <div className={active ? 'timetable-print' : undefined}>
-      <Table
+      {gridView ? <Spin spinning={loading}>
+        {rows.length && displayedRange ? <DatedTimetableGrid rows={rows} {...displayedRange} view={gridView} /> :
+          <Empty description={loading ? 'Đang tải lịch…' : 'Chưa có lịch cho khoảng thời gian này'} />}
+      </Spin> : <Table
         size="small"
         rowKey="key"
         loading={loading}
@@ -185,7 +195,7 @@ export default function DatedSchedulePanel({ classId, teacherId, active }) {
           { title: 'Lịch', dataIndex: 'kind', render: v => <Tag color={kinds[v]?.[1]}>{kinds[v]?.[0] || v}</Tag> },
           { title: 'Bù cho tiết', render: (_, r) => r.kind === 'MAKEUP' ? `${dayjs(r.originalDate).format('DD/MM/YYYY')} · Tiết ${r.originalPeriod}` : '—' },
         ]}
-      />
+      />}
       </div>
     </Card>
   );

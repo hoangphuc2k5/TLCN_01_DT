@@ -12,6 +12,31 @@
   min-width: 180px;
 }
 
+.timetable-dated-panel {
+  min-width: 0;
+}
+
+.timetable-week-picker {
+  width: min(280px, calc(100vw - 92px));
+}
+
+.timetable-dated-grids {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.timetable-date-label {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  font-weight: normal;
+}
+
+.timetable-lesson-status {
+  width: fit-content;
+  margin: 0;
+}
+
 .timetable-config {
   display: grid;
   grid-template-columns: minmax(220px, 1fr) auto;
@@ -31,6 +56,11 @@
   overflow-x: auto;
   border: 1px solid #d5dce7;
   border-radius: 10px;
+}
+
+.timetable-grid-wrap:focus-visible {
+  outline: 2px solid #224f9e;
+  outline-offset: 2px;
 }
 
 .timetable-grid {

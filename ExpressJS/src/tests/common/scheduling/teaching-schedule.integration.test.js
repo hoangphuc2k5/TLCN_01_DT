@@ -170,6 +170,45 @@ test('foreign review, wrong teacher source and forbidden schedule reads are deni
   assert.equal((await calendar(actors.parent, '2026-09-07', '2026-09-09', `&classId=${classes[1]._id}`)).data.length, 0);
   assert.equal((await calendar(actors.teacher, '2026-09-07', '2026-09-09', `&classId=${classes[1]._id}`)).data.length, 0);
 });
+
+test('teacher and student timetable reads restrict both regular and dated results', async t => {
+  const homeroom = await User.create({ name: 'Homeroom', email: 'homeroom@schedule.invalid', role: 'HOMEROOM_TEACHER', schoolId: school._id });
+  await Class.updateOne({ _id: classes[0]._id }, { homeroomTeacherId: homeroom._id });
+  t.after(async () => {
+    await Class.updateOne({ _id: classes[0]._id }, { $unset: { homeroomTeacherId: 1 } });
+    await User.deleteOne({ _id: homeroom._id });
+  });
+  const lessons = [
+    { teacherId: actors.other._id, room: 'Other teacher class A' },
+    { teacherId: homeroom._id, room: 'Homeroom class A' },
+  ].map((lesson, index) => ({ ...lesson, subjectId: subject._id, dayOfWeek: 1, period: index + 3 }));
+  await Timetable.updateOne({ _id: tables[0]._id }, {
+    $set: { plan: { days: [1], periods: 5, lessons: lessons.map(lesson => ({ ...lesson, count: 1 })) } },
+    $push: { slots: { $each: lessons } },
+  });
+  const regular = (actor, query = '') => call('GET', `/timetables${query ? `?${query}` : ''}`, actor);
+
+  for (const teacher of [actors.teacher, homeroom]) {
+    const timetable = await regular(teacher);
+    assert.equal(timetable.status, 200);
+    assert.deepEqual(timetable.data.map(row => row.classId._id), [String(classes[0]._id)]);
+    assert.equal(timetable.data[0].plan, undefined);
+    assert.deepEqual(timetable.data[0].slots.map(slot => slot.period), teacher === homeroom ? [4] : [1, 2]);
+    const week = await calendar(teacher);
+    assert.deepEqual(week.data.map(slot => slot.teacherId._id), timetable.data[0].slots.map(slot => slot.teacherId._id));
+    assert.equal((await regular(teacher, `teacherId=${actors.other._id}`)).status, 403);
+    assert.equal((await calendar(teacher, '2026-09-07', '2026-09-09', `&teacherId=${actors.other._id}`)).status, 403);
+    assert.deepEqual((await regular(teacher, `classId=${classes[1]._id}`)).data, []);
+  }
+  const student = await regular(actors.student);
+  assert.deepEqual(student.data.map(row => row.classId._id), [String(classes[0]._id)]);
+  assert.deepEqual(student.data[0].slots.map(slot => slot.period), [1, 2, 3, 4]);
+  assert.deepEqual((await calendar(actors.student)).data.map(slot => slot.period), [1, 2, 3, 4]);
+  assert.deepEqual((await regular(actors.student, `classId=${classes[1]._id}`)).data, []);
+  assert.deepEqual((await calendar(actors.student, '2026-09-07', '2026-09-09', `&classId=${classes[1]._id}`)).data, []);
+  assert.equal((await regular(actors.admin)).data.length, 2);
+  assert.equal((await regular(actors.reader)).status, 403);
+});
 test('structured dates, integer periods, school year and approved absence are required', async () => {
   const leave = await absence(actors.teacher, '2026-09-07', '2026-09-07', false);
   assert.equal((await makeup(leave._id)).status, 409);

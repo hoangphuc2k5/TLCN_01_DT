@@ -17,14 +17,17 @@ const options = entries => [...entries].map(([value, label]) => ({ value, label 
 
 export default function TimetablePage() {
   const user = useSelector((s) => s.auth.user);
-  const canEdit = can(user, 'timetable', 'create') && can(user, 'timetable', 'update');
+  const teacher = [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(user?.role);
+  const personalGrid = teacher || user?.role === ROLES.STUDENT;
+  const canEdit = !personalGrid && can(user, 'timetable', 'create') && can(user, 'timetable', 'update');
   const canApprove = user?.role === ROLES.SCHOOL_ADMIN && can(user, 'timetable', 'execute');
   const personalScheduleRoles = [ROLES.STUDENT, ROLES.PARENT, ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER];
   const canViewDated = can(user, 'timetable', 'view')
     || (personalScheduleRoles.includes(user?.role) && can(user, 'own_data', 'view'));
   const [rows, setRows] = useState([]);
   const [classes, setClasses] = useState([]);
-  const [view, setView] = useState('class');
+  const [viewMode, setView] = useState('class');
+  const view = teacher ? 'teacher' : personalGrid ? 'class' : viewMode;
   const [tab, setTab] = useState(() => canViewDated ? 'dated' : 'regular');
   const [classFilter, setClassFilter] = useState(null);
   const [teacherFilter, setTeacherFilter] = useState(null);
@@ -60,32 +63,33 @@ export default function TimetablePage() {
   }
   const subjects = new Map(allSlots.map(slot => [entityId(slot.subjectId), slot.subjectId?.name]));
   const teachers = new Map(allSlots.map(slot => [entityId(slot.teacherId), slot.teacherId?.name]));
-  const classId = classNames.has(classFilter) ? classFilter : classNames.keys().next().value;
-  const teacherId = teachers.has(teacherFilter) ? teacherFilter : (teachers.has(user?._id) ? user._id : teachers.keys().next().value);
+  const classId = !personalGrid && classNames.has(classFilter) ? classFilter : classNames.keys().next().value;
+  const teacherId = teacher ? user._id : teachers.has(teacherFilter) ? teacherFilter : (teachers.has(user?._id) ? user._id : teachers.keys().next().value);
   const table = yearRows.find(row => entityId(row.classId) === classId);
   const selectedSlots = allSlots.filter(slot => view === 'class' ? slot.classId === classId : entityId(slot.teacherId) === teacherId);
   const chosen = classes.find(item => item._id === activeClass);
   const existing = yearRows.find(row => entityId(row.classId) === activeClass);
   const preview = <div className={tab === 'regular' ? 'timetable-print' : undefined}>
-    <h2>{view === 'class' ? classNames.get(classId) : teachers.get(teacherId)}</h2>
+    <h2>{teacher ? 'Lịch dạy của tôi' : view === 'class' ? classNames.get(classId) : teachers.get(teacherId)}</h2>
     {selectedSlots.length ? <TimetableGrid slots={selectedSlots} days={[...new Set([1, 2, 3, 4, 5, ...selectedSlots.map(slot => slot.dayOfWeek)])].sort()}
       periods={Math.max(5, ...selectedSlots.map(slot => slot.period))}
-      subjects={subjects} teachers={teachers} view={view}
+      subjects={subjects} teachers={teachers} view={view} label={personalGrid ? 'Bảng thời khóa biểu định kỳ' : undefined}
+      lessonDetails={teacher ? slot => slot.status === 'DRAFT' && <Tag color="gold" className="timetable-lesson-status">Bản nháp</Tag> : undefined}
       onEditClass={canEdit && view === 'teacher' ? slot => setActiveClass(slot.classId) : undefined} /> :
       <Empty description={loading ? 'Đang tải lịch…' : 'Chưa có thời khóa biểu'} />}
   </div>;
 
-  return <PageShell title="Thời khóa biểu" description="Xem lịch theo lớp hoặc giáo viên và lập lịch theo phân công giảng dạy.">
+  return <PageShell title="Thời khóa biểu" description={teacher ? 'Xem lịch dạy của bạn.' : personalGrid ? 'Xem lịch học của lớp bạn.' : 'Xem lịch theo lớp hoặc giáo viên và lập lịch theo phân công giảng dạy.'}>
     <div className="timetable-page">
       <Space wrap className="timetable-toolbar">
-        <Segmented aria-label="Loại thời khóa biểu" value={view} onChange={setView}
-          options={[{ value: 'class', label: 'Theo lớp' }, { value: 'teacher', label: 'Theo giáo viên' }]} />
+        {!personalGrid && <Segmented aria-label="Loại thời khóa biểu" value={view} onChange={setView}
+          options={[{ value: 'class', label: 'Theo lớp' }, { value: 'teacher', label: 'Theo giáo viên' }]} />}
         {tab === 'regular' && yearNames.size > 1 && <Select aria-label="Năm của lịch định kỳ"
           value={yearId} onChange={setYearFilter} options={options(yearNames)} />}
-        {view === 'class' ? <Select allowClear={tab === 'dated'} showSearch optionFilterProp="label" aria-label="Lớp học" placeholder="Tất cả lớp"
+        {!personalGrid && (view === 'class' ? <Select allowClear={tab === 'dated'} showSearch optionFilterProp="label" aria-label="Lớp học" placeholder="Tất cả lớp"
           value={tab === 'dated' ? classFilter : classId} onChange={setClassFilter} options={options(classNames)} /> :
           <Select allowClear={tab === 'dated'} showSearch optionFilterProp="label" aria-label="Giáo viên" placeholder="Tất cả giáo viên"
-            value={tab === 'dated' ? teacherFilter : teacherId} onChange={setTeacherFilter} options={options(teachers)} />}
+            value={tab === 'dated' ? teacherFilter : teacherId} onChange={setTeacherFilter} options={options(teachers)} />)}
         {tab === 'regular' && selectedSlots.length > 0 && <>
           <Button icon={<PrinterOutlined />} onClick={() => window.print()}>In</Button>
           <Button icon={<DownloadOutlined />} onClick={() => exportTimetableCsv(selectedSlots.map(slot => [
@@ -118,7 +122,8 @@ export default function TimetablePage() {
           {preview}
         </> },
         ...(canViewDated ? [{ key: 'dated', label: 'Lịch theo tuần', destroyOnHidden: true, children: <DatedSchedulePanel active={tab === 'dated'}
-          classId={view === 'class' ? classFilter : undefined} teacherId={view === 'teacher' ? teacherFilter : undefined} /> }] : []),
+          gridView={personalGrid ? view : undefined}
+          classId={!personalGrid && view === 'class' ? classFilter : undefined} teacherId={!personalGrid && view === 'teacher' ? teacherFilter : undefined} /> }] : []),
       ]} />
       <Modal open={Boolean(chosen)} title={chosen && `Lập thời khóa biểu · ${chosen.name}`} width={1150} footer={null}
         onCancel={() => setActiveClass(null)} destroyOnHidden>
