@@ -2,7 +2,7 @@ class ImportAttendanceHandlers {
   constructor(dependencies) {
     const context = dependencies.context;
     const { attendanceService, ATTENDANCE_STATUS, parseWorkbook, pick, requireSchoolActor, findClassByName, findStudentByCode } = context;
-    const importAttendance = async (actor, buffer) => {
+    const importAttendance = async (actor, buffer, course) => {
       requireSchoolActor(actor);
       const rows = parseWorkbook(buffer);
       const groups = new Map();
@@ -30,7 +30,8 @@ class ImportAttendanceHandlers {
             throw new Error(`Trạng thái không hợp lệ: ${status}`);
           }
 
-          const cls = await findClassByName(actor.schoolId, className, classCache);
+          if (course && className !== course.className) throw new Error('Dòng điểm danh không thuộc lớp đang mở');
+          const cls = course ? { _id: course.classId } : await findClassByName(actor.schoolId, className, classCache);
           if (!cls) throw new Error(`Không tìm thấy lớp ${className}`);
           const student = await findStudentByCode(actor.schoolId, studentCode, studentCache);
           if (!student) throw new Error(`Không tìm thấy HS mã ${studentCode}`);
@@ -58,10 +59,11 @@ class ImportAttendanceHandlers {
         try {
           await attendanceService.recordAttendance(actor, {
             classId: group.classId,
+            ...(course ? { subjectId: course.subjectId, academicYearId: course.academicYearId } : {}),
             date: group.date,
             period: group.period,
             records: group.records,
-          }, { inferSubject: true });
+          }, { inferSubject: !course, strictSubject: !!course });
           result.success += group.records.length;
         } catch (err) {
           result.failed += group.records.length;

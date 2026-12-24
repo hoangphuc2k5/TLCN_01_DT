@@ -18,6 +18,8 @@ class ResourceRepository {
     return this.models["learning-material"].create(arg1);
   }
 
+  updateMaterialSave(document) { return document.save(); }
+
   deleteMaterialDeleteOne(document) {
     return document.deleteOne();
   }

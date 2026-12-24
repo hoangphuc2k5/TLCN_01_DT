@@ -88,7 +88,7 @@ test('teacher can save homework and grades for the assigned Literature class', a
   await dialog.getByLabel('Tiêu đề', { exact: true }).fill('QA Literature scoped homework');
   await choose(page, dialog, 'Lớp', className);
   await choose(page, dialog, 'Môn', 'QA Literature Selectors');
-  await dialog.getByLabel('Hạn nộp', { exact: true }).fill(new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 16));
+  await dialog.getByLabel('Thời gian kết thúc / Hạn nộp', { exact: true }).fill(new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 16));
   let saved = page.waitForResponse(r => r.url().endsWith('/v1/api/homeworks') && r.request().method() === 'POST');
   await dialog.getByRole('button', { name: 'Đồng ý', exact: true }).click();
   expect((await saved).status()).toBe(201);

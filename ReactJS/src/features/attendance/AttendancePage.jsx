@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Form, Select, Space, Table, Tag, message, DatePicker, InputNumber } from 'antd';
+import { Alert, Button, Form, Input, Select, Space, Table, Tag, message, DatePicker, InputNumber } from 'antd';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import {
@@ -30,7 +30,7 @@ const ATTENDANCE_STATUS_TAGS = {
   ABSENT_UNEXCUSED: { label: 'Không phép', color: 'red' },
 };
 
-const AttendancePage = () => {
+const AttendancePage = ({ course } = {}) => {
   const user = useSelector((s) => s.auth.user);
   const canTake = can(user, 'attendance', 'create') && can(user, 'attendance', 'update');
 
@@ -48,30 +48,32 @@ const AttendancePage = () => {
   const attendanceDate = Form.useWatch('date', form);
   const period = Form.useWatch('period', form);
   const selectedDate = attendanceDate;
-  const schedule = useAttendanceSchedule({ user, form, enabled: canTake });
+  const schedule = useAttendanceSchedule({ user, form, enabled: canTake, course });
+  const filters = useMemo(() => course ? { schoolId: course.schoolId, classId: course.classId, subjectId: course.subjectId } : undefined, [course]);
   const canSubmitAttendance = Boolean(classId && subjectId && attendanceDate && period)
     && schedule.valid && !saving && !studentsLoading
     && students.length > 0
     && students.every(student => Boolean(records[student._id]));
 
   const loadHistory = useCallback(async () => {
-    const res = await getAttendanceApi();
+    const res = await getAttendanceApi(filters);
     if (res?.EC === 0) setRows(res.data || []);
-  }, []);
+    else message.error(res?.EM || 'Không tải được lịch sử điểm danh');
+  }, [filters]);
 
   useEffect(() => {
     (async () => {
       const [c, s, lv] = await Promise.all([
-        getClassesApi(),
-        getSubjectsApi(),
-        getLeavesApi({ status: 'APPROVED' }).catch(() => ({ EC: -1 })),
+        !course && canTake ? getClassesApi() : null,
+        !course && canTake ? getSubjectsApi() : null,
+        canTake ? getLeavesApi({ status: 'APPROVED' }).catch(() => ({ EC: -1 })) : null,
         loadHistory(),
       ]);
       if (c?.EC === 0) setClasses(c.data || []);
       if (s?.EC === 0) setSubjects(s.data || []);
       if (lv?.EC === 0) setLeaves(lv.data || []);
     })().catch(() => message.error('Không tải được dữ liệu điểm danh. Vui lòng tải lại trang.'));
-  }, [loadHistory, user?._id]);
+  }, [loadHistory, user?._id, course, canTake]);
 
   const leaveByStudentId = useMemo(() => {
     const map = new Map();
@@ -104,7 +106,7 @@ const AttendancePage = () => {
     let cancelled = false;
     setStudents([]);
     setRecords({});
-    if (!classId) {
+    if (!classId || !canTake) {
       setStudentsLoading(false);
       return undefined;
     }
@@ -129,7 +131,7 @@ const AttendancePage = () => {
       if (!cancelled) message.error('Không tải được danh sách học sinh');
     }).finally(() => { if (!cancelled) setStudentsLoading(false); });
     return () => { cancelled = true; };
-  }, [classId, attendanceDate, subjectId, period, getLeaveForStudent]);
+  }, [classId, attendanceDate, subjectId, period, getLeaveForStudent, canTake]);
 
   const applySlot = (slot) => {
     form.setFieldsValue({
@@ -159,6 +161,7 @@ const AttendancePage = () => {
     const payload = {
       classId: values.classId,
       subjectId: values.subjectId,
+      ...(course ? { academicYearId: course.academicYearId, courseId: course._id } : {}),
       date: values.date.format('YYYY-MM-DD'),
       period: values.period || 1,
       records: Object.entries(records).map(([studentId, status]) => ({ studentId, status })),
@@ -180,15 +183,15 @@ const AttendancePage = () => {
   return (
     <PageShell
       title="Điểm danh"
-      description="Ghi nhận chuyên cần theo lớp, môn học và ngày học; xem lại lịch sử ở bên dưới."
+      description={course ? undefined : 'Ghi nhận chuyên cần theo lớp, môn học và ngày học; xem lại lịch sử ở bên dưới.'}
       actions={(canTake || canExport(user, 'attendance')) && (
         <Space wrap>
-          {canTake && <ImportExcelButton type="attendance" onDone={loadHistory} />}
+          {canTake && <ImportExcelButton type="attendance" onDone={loadHistory} course={course} />}
           {canExport(user, 'attendance') && (
             <Button
               onClick={async () => {
                 try {
-                  await downloadExport('attendance');
+                  await downloadExport('attendance', filters);
                 } catch {
                   message.error('Xuất Excel thất bại');
                 }
@@ -234,16 +237,20 @@ const AttendancePage = () => {
           disabled={saving}
           onValuesChange={(changed) => {
             if ('date' in changed) {
-              form.setFieldsValue({ classId: undefined, subjectId: undefined, period: undefined });
+              form.setFieldsValue(course ? { period: undefined } : { classId: undefined, subjectId: undefined, period: undefined });
               if (changed.date) schedule.changeMonth(changed.date);
             } else if ('classId' in changed) form.setFieldsValue({ subjectId: undefined, period: undefined });
             else if ('subjectId' in changed) form.setFieldValue('period', undefined);
           }}
-          initialValues={{ date: dayjs() }}
+          initialValues={{ date: dayjs(), ...(course ? { classId: course.classId, subjectId: course.subjectId } : {}) }}
         >
           <Form.Item name="date" label="Ngày" rules={[{ required: true, message: 'Chọn ngày dạy' }]}>
             <DatePicker format="DD/MM/YYYY" allowClear={false} disabledDate={schedule.disabledDate} onPanelChange={schedule.changeMonth} style={{ width: 180 }} />
           </Form.Item>
+          {course ? <>
+            <Form.Item name="classId" hidden><Input /></Form.Item>
+            <Form.Item name="subjectId" hidden><Input /></Form.Item>
+          </> : <>
           <Form.Item name="classId" label="Lớp" rules={[{ required: true, message: 'Chọn lớp' }]}>
             <Select
               placeholder="Lớp"
@@ -262,6 +269,7 @@ const AttendancePage = () => {
               options={schedule.restricted ? schedule.subjectOptions : subjects.map((s) => ({ value: s._id, label: s.name }))}
             />
           </Form.Item>
+          </>}
           <Form.Item name="period" label="Tiết" rules={[{ required: true, message: 'Chọn tiết dạy' }]}>
             {schedule.restricted ? <Select placeholder="Tiết" style={{ width: 120 }} options={schedule.periodOptions} disabled={saving || schedule.blocked || !subjectId} /> : <InputNumber min={1} max={10} placeholder="Tiết" />}
           </Form.Item>

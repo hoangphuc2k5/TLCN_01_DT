@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Empty, Form, Modal, Select, Spin, message } from 'antd';
+import { Alert, Button, Empty, Form, Input, Modal, Select, Spin, message } from 'antd';
 import { getClassStudentsApi, getGradesApi, upsertGradeApi } from '../../services/api.service';
 import useTeachingScope from '../../hooks/useTeachingScope';
 import ImportExcelButton from '../../components/ImportExcelButton';
@@ -9,8 +9,8 @@ import GradeScoreDetails from './GradeScoreDetails';
 import './grade-entry.css';
 
 const numberFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
-const GradeEntryPanel = ({ form, years, classes, subjects, load, onShowAll, onExport, canExportGrades, getClassificationTag }) => {
-  const teaching = useTeachingScope({ form, classes, subjects, years });
+const GradeEntryPanel = ({ course, onEditStateChange, form, years, classes, subjects, load, onShowAll, onExport, canExportGrades, getClassificationTag }) => {
+  const teaching = useTeachingScope({ form, classes, subjects, years, fixed: !!course });
   const classId = Form.useWatch('classId', form);
   const subjectId = Form.useWatch('subjectId', form);
   const academicYearId = Form.useWatch('academicYearId', form);
@@ -27,7 +27,13 @@ const GradeEntryPanel = ({ form, years, classes, subjects, load, onShowAll, onEx
   const contextLocked = saving || dirtyRows.length > 0;
 
   useEffect(() => {
-    if (teaching.blocked || contextLocked) return;
+    onEditStateChange?.({ dirty: dirtyRows.length > 0, saving });
+  }, [onEditStateChange, dirtyRows.length, saving]);
+
+  useEffect(() => () => onEditStateChange?.({ dirty: false, saving: false }), [onEditStateChange]);
+
+  useEffect(() => {
+    if (course || teaching.blocked || contextLocked) return;
     if (!academicYearId) {
       const year = teaching.years.find(item => item.isCurrent) || [...teaching.years].sort((a, b) => new Date(b.startDate) - new Date(a.startDate))[0];
       if (year) form.setFieldValue('academicYearId', year._id);
@@ -37,7 +43,7 @@ const GradeEntryPanel = ({ form, years, classes, subjects, load, onShowAll, onEx
     } else if (!subjectId && teaching.subjects.length) {
       form.setFieldValue('subjectId', teaching.subjects[0]._id);
     }
-  }, [academicYearId, classId, subjectId, contextLocked, form, teaching]);
+  }, [academicYearId, classId, subjectId, contextLocked, form, teaching, course]);
 
   useEffect(() => {
     let cancelled = false;
@@ -50,7 +56,7 @@ const GradeEntryPanel = ({ form, years, classes, subjects, load, onShowAll, onEx
     setLoading(true);
     Promise.all([
       getClassStudentsApi(classId),
-      getGradesApi({ classId, subjectId, academicYearId, semester }),
+      getGradesApi({ classId, subjectId, academicYearId, semester, ...(course ? { schoolId: course.schoolId } : {}) }),
     ]).then(([students, grades]) => {
       if (cancelled) return;
       if (students?.EC !== 0 || grades?.EC !== 0) throw new Error('Không tải được danh sách học sinh hoặc điểm. Vui lòng thử tải lại.');
@@ -60,7 +66,7 @@ const GradeEntryPanel = ({ form, years, classes, subjects, load, onShowAll, onEx
     }).catch(reason => { if (!cancelled) setError(reason.message || 'Không tải được bảng điểm.'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [classId, subjectId, academicYearId, semester, teaching.blocked, reloadKey]);
+  }, [classId, subjectId, academicYearId, semester, teaching.blocked, reloadKey, course]);
   const changeCell = (studentId, key, value) => setRows(current => current.map(row => teachingId(row.student) === studentId ? { ...row, values: { ...row.values, [key]: value }, saved: false, error: '' } : row));
   const moveCell = (event, rowIndex, colIndex) => {
     if (!['Enter', 'ArrowUp', 'ArrowDown'].includes(event.key) || event.isComposing) return;
@@ -109,11 +115,16 @@ const GradeEntryPanel = ({ form, years, classes, subjects, load, onShowAll, onEx
       <p className="grade-entry-intro">Nhập trực tiếp vào các ô điểm bên dưới. Mỗi học sinh có tối đa 3 điểm miệng, hệ số 1.</p>
       <div className="grade-entry-actions">
         <Button onClick={onShowAll} disabled={contextLocked}>Xem tất cả điểm</Button>
-        <ImportExcelButton type="grades" disabled={contextLocked} onDone={async () => { setReloadKey(key => key + 1); await load(); }} />
+        <ImportExcelButton type="grades" course={course} disabled={contextLocked} onDone={async () => { setReloadKey(key => key + 1); await load(); }} />
         {canExportGrades && <Button onClick={async () => { try { await onExport(); } catch { message.error('Xuất Excel thất bại'); } }}>Xuất Excel</Button>}
       </div>
     </div>
-    <Form form={form} layout="vertical" className="grade-entry-filters" initialValues={{ semester: 1 }}>
+    <Form form={form} layout="vertical" className="grade-entry-filters" initialValues={{ semester: 1, ...(course ? { classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : {}) }}>
+      {course ? <>
+        <Form.Item name="academicYearId" hidden rules={[{ required: true }, { validator: teaching.validator('academicYearId') }]}><Input /></Form.Item>
+        <Form.Item name="classId" hidden rules={[{ required: true }, { validator: teaching.validator('classId') }]}><Input /></Form.Item>
+        <Form.Item name="subjectId" hidden rules={[{ required: true }, { validator: teaching.validator('subjectId') }]}><Input /></Form.Item>
+      </> : <>
       <Form.Item name="academicYearId" label="Năm học" rules={[{ required: true }, { validator: teaching.validator('academicYearId') }]}>
         <Select allowClear disabled={contextLocked || teaching.blocked} loading={teaching.loading} onChange={teaching.changeYear} options={teaching.years.map(item => ({ value: item._id, label: item.name }))} />
       </Form.Item>
@@ -123,6 +134,7 @@ const GradeEntryPanel = ({ form, years, classes, subjects, load, onShowAll, onEx
       <Form.Item name="subjectId" label="Môn" rules={[{ required: true }, { validator: teaching.validator('subjectId') }]}>
         <Select allowClear disabled={contextLocked || teaching.blocked} loading={teaching.loading} options={teaching.subjects.map(item => ({ value: item._id, label: item.name }))} />
       </Form.Item>
+      </>}
       <Form.Item name="semester" label="Học kỳ" rules={[{ required: true }]}>
         <Select disabled={contextLocked} options={[{ value: 1, label: 'Học kỳ I' }, { value: 2, label: 'Học kỳ II' }]} />
       </Form.Item>

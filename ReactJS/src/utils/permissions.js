@@ -48,6 +48,7 @@ export const canVisit = (user, pathname) => {
   if (!user) return false;
   const page = pathname.split('/').filter(Boolean)[0] || 'dashboard';
   if (common.has(page)) return true;
+  if (page === 'courses') return ['materials', 'assignments', 'exams', 'attendance', 'grades'].some(resource => can(user, resource)) || (['STUDENT', 'PARENT'].includes(user.role) && can(user, 'own_data'));
   if (canExport(user, page)) return true;
   if (resources[page] && can(user, resources[page])) return true;
   if (['STUDENT', 'PARENT'].includes(user.role) && personal.has(page)) return can(user, 'own_data');

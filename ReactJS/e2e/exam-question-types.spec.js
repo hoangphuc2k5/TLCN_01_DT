@@ -159,8 +159,14 @@ test('custom multi-select exam waits for essay grading and publishes the normali
     expect((await graded).status()).toBe(200);
     await expect(teacherPage.getByRole('cell', { name: /7\.5\/9\.5.*7,89\/10/ })).toBeVisible();
 
+    await teacherPage.getByRole('row').filter({ hasText: examTitle }).getByRole('button', { name: 'Xem / sửa điểm', exact: true }).click();
+    const regradeDialog = teacherPage.getByRole('dialog', { name: /Sửa điểm tự luận/ });
+    await expect(regradeDialog.getByLabel('Điểm tự luận câu 1')).toHaveAttribute('aria-valuenow', '5');
+    await regradeDialog.getByLabel('Điểm tự luận câu 1').fill('4.5');
+    await regradeDialog.getByRole('button', { name: 'Lưu điểm', exact: true }).click();
+    await expect(teacherPage.getByRole('cell', { name: /7\/9\.5.*7,37\/10/ })).toBeVisible();
     await studentPage.reload();
-    await expect(studentPage.getByRole('cell', { name: /7\.5\/9\.5.*7,89\/10/ })).toBeVisible();
+    await expect(studentPage.getByRole('cell', { name: /7\/9\.5.*7,37\/10/ })).toBeVisible();
   } finally {
     await teacherContext.close().catch(() => {});
     await studentContext.close().catch(() => {});

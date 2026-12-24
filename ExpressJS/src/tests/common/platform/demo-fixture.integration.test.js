@@ -17,7 +17,8 @@ test('comprehensive demo is coherent, scopes live API data and preserves user ed
   });
   fixture=await startDemoFixture({dataDir,port:0,mongoPort:0,studentsPerClass:4});
   const {manifest,container}=fixture;
-  assert.equal(manifest.collections,58);
+  assert.equal(manifest.collections,61);
+  assert.equal(manifest.counts.course,27);assert.ok(manifest.counts['course-item']>0);
   assert.equal(manifest.counts.school,4);assert.equal(manifest.counts.cluster,2);
   assert.equal(manifest.counts.class,27);assert.equal(manifest.counts.grade,1296);
   assert.ok(manifest.checks.references>10000);assert.ok(manifest.checks.files>100);
@@ -33,6 +34,7 @@ test('comprehensive demo is coherent, scopes live API data and preserves user ed
   const teacher=await login('gvtoan@cs1.demo.invalid'),student=await login('hs001@cs1.demo.invalid'),parent=await login('ph001@cs1.demo.invalid'),reader=await login('chixem@cs1.demo.invalid');
   const classes=await request('/classes',teacher);assert.equal(classes.status,200);assert.equal(classes.body.data.length,6);
   assert.ok(classes.body.data.every(v=>!v.name.endsWith('A3')));
+  const courses=await request('/courses',student);assert.equal(courses.status,200);assert.ok(courses.body.data.length>0);
   const exams=await request('/exams',student);assert.ok(exams.body.data.length>=5);assert.ok(exams.body.data.every(v=>v.status!=='DRAFT'));
   const exam=exams.body.data.find(v=>v.title.includes('01 - Đang mở'));
   const started=await request(`/exams/${exam._id}/attempts`,student,'POST',{});assert.equal(started.status,201);

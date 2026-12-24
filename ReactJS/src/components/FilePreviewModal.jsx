@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Card, Modal, Space, Spin, Tag, Typography, Alert } from 'antd';
+import { Button, Card, Space, Spin, Tag, Typography, Alert } from 'antd';
 import {
   DownloadOutlined,
   FilePdfOutlined,
@@ -12,6 +12,7 @@ import {
 } from '@ant-design/icons';
 
 import { getFileType } from '../utils/file-preview.js';
+import ActivityFormSurface from './layout/ActivityFormSurface';
 
 const getFileIcon = (type) => {
   switch (type) {
@@ -41,6 +42,7 @@ const FilePreviewModal = ({
   error = null,
   sizeBytes = null,
   onDownload = null,
+  inline = false,
 }) => {
   const [textContent, setTextContent] = useState('');
   const [readingText, setReadingText] = useState(false);
@@ -64,7 +66,7 @@ const FilePreviewModal = ({
   };
 
   return (
-    <Modal
+    <ActivityFormSurface inline={inline}
       open={open}
       title={
         <Space align="center" style={{ width: '100%', overflow: 'hidden' }}>
@@ -95,8 +97,10 @@ const FilePreviewModal = ({
         ) : null,
       ]}
       onCancel={onClose}
+      cancelText="Đóng xem trước"
       destroyOnHidden
     >
+      {inline && <Space wrap style={{ marginBottom: 12 }}>{onDownload && <Button type="primary" icon={<DownloadOutlined />} onClick={onDownload}>Tải file về máy</Button>}{fileUrl && (fileType === 'pdf' || fileType === 'image') && <Button onClick={openInNewTab}>Mở toàn màn hình</Button>}</Space>}
       {loading ? (
         <div style={{ textAlign: 'center', padding: '80px 0' }}>
           <Spin size="large" tip="Đang tải dữ liệu tệp..." />
@@ -155,7 +159,7 @@ const FilePreviewModal = ({
           ) : null}
         </Card>
       )}
-    </Modal>
+    </ActivityFormSurface>
   );
 };
 

@@ -1,21 +1,30 @@
-import { Button, InputNumber, Modal, Space, Typography } from 'antd';
+import { Button, Collapse, InputNumber, Modal, Space, Tag, Typography } from 'antd';
+import dayjs from 'dayjs';
 
 const EssayGradingModal = ({ open, attempt, exam, grades, setGrades, saving, onCancel, onSubmit }) => {
   const answers = new Map((attempt?.answers || []).map(answer => [String(answer.questionId), answer]));
   const essayQuestions = (exam?.questions || []).filter(question => question.type === 'ESSAY');
+  const otherQuestions = (exam?.questions || []).filter(question => question.type !== 'ESSAY');
+  const title = essayQuestions.length ? (attempt?.pendingManualGrading ? 'Chấm tự luận' : 'Sửa điểm tự luận') : 'Xem bài làm';
 
   return (
     <Modal
       open={open}
-      title={`Chấm tự luận${attempt?.studentId?.name ? ` · ${attempt.studentId.name}` : ''}`}
+      title={`${title}${attempt?.studentId?.name ? ` · ${attempt.studentId.name}` : ''}`}
       onCancel={onCancel}
       width={760}
+      closable={!saving}
+      maskClosable={!saving}
+      keyboard={!saving}
+      destroyOnHidden
       footer={[
-        <Button key="cancel" onClick={onCancel}>Đóng</Button>,
+        <Button key="cancel" onClick={onCancel} disabled={saving}>Đóng</Button>,
         <Button key="submit" type="primary" loading={saving} disabled={!essayQuestions.length} onClick={onSubmit}>Lưu điểm</Button>,
       ]}
     >
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
+        {attempt?.score != null && <Tag color={attempt.pendingManualGrading ? 'orange' : 'green'}>Điểm hiện tại {attempt.score}/{attempt.maxScore}</Tag>}
+        {!!attempt?.regradeHistory?.length && <Collapse items={[{ key: 'history', label: 'Lịch sử chấm lại', children: [...attempt.regradeHistory].reverse().map(entry => <Typography.Paragraph key={entry.revision}>Lần {entry.revision} · {dayjs(entry.correctedAt).format('DD/MM/YYYY HH:mm')} · {entry.previousScore} → {entry.newScore}/{attempt.maxScore}</Typography.Paragraph>) }]} />}
         {essayQuestions.map((question, index) => {
           const answer = answers.get(String(question._id));
           return (
@@ -29,6 +38,7 @@ const EssayGradingModal = ({ open, attempt, exam, grades, setGrades, saving, onC
                 <Typography.Text>Điểm câu:</Typography.Text>
                 <InputNumber
                   aria-label={`Điểm tự luận câu ${index + 1}`}
+                  disabled={saving}
                   min={0}
                   max={question.points}
                   step={0.25}
@@ -39,7 +49,16 @@ const EssayGradingModal = ({ open, attempt, exam, grades, setGrades, saving, onC
             </div>
           );
         })}
-        {!essayQuestions.length && <Typography.Text type="secondary">Đề này không có câu tự luận.</Typography.Text>}
+        {otherQuestions.map((question, index) => {
+          const answer = answers.get(String(question._id));
+          const response = answer?.answerText || answer?.answerKey || answer?.answerKeys?.join(', ')
+            || answer?.answerFlags?.map(flag => flag == null ? '—' : flag ? 'Đúng' : 'Sai').join(', ') || 'Bỏ trống';
+          return <div key={question._id}>
+            <Typography.Text strong>Câu khách quan {index + 1} · {answer?.pointsAwarded || 0}/{question.points} điểm</Typography.Text>
+            <Typography.Paragraph>{question.prompt}</Typography.Paragraph>
+            <Typography.Text>Đáp án học sinh: {response}</Typography.Text>
+          </div>;
+        })}
       </Space>
     </Modal>
   );

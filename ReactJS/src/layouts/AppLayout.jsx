@@ -73,12 +73,12 @@ const dashboardNavByRole = {
   ],
   [ROLES.ACADEMIC_AFFAIRS]: [
     ['CHUNG', [['Tổng quan', '/dashboard']]],
-    ['NGHIỆP VỤ', [['Học sinh / giáo viên', '/users'], ['Lớp & môn', '/classes'], ['Điểm danh', '/attendance'], ['Thi online', '/exams'], ['Học liệu', '/materials'], ['Bài tập', '/assignments'], ['Hồ sơ học sinh', '/student-documents'], ['Giáo án', '/lesson-plans']]],
+    ['NGHIỆP VỤ', [['Học sinh / giáo viên', '/users'], ['Lớp & môn', '/classes'], ['Điểm danh', '/attendance'], ['Môn học', '/courses'], ['Thi online', '/exams'], ['Học liệu', '/materials'], ['Bài tập', '/assignments'], ['Hồ sơ học sinh', '/student-documents'], ['Giáo án', '/lesson-plans']]],
     ['TÀI KHOẢN', [['Thông tin cá nhân', '/profile'], ['Trợ giúp', '/messages']]],
   ],
   [ROLES.SUBJECT_TEACHER]: [
     ['CHUNG', [['Tổng quan', '/dashboard']]],
-    ['NGHIỆP VỤ', [['Lớp phụ trách', '/classes'], ['Điểm danh', '/attendance'], ['Nhập điểm', '/grades'], ['Thi online', '/exams'], ['Học liệu', '/materials'], ['Bài tập', '/assignments'], ['Sổ liên lạc', '/contact-book'], ['Lịch hẹn', '/appointments']]],
+    ['NGHIỆP VỤ', [['Lớp phụ trách', '/classes'], ['Điểm danh', '/attendance'], ['Nhập điểm', '/grades'], ['Môn học', '/courses'], ['Thi online', '/exams'], ['Học liệu', '/materials'], ['Bài tập', '/assignments'], ['Sổ liên lạc', '/contact-book'], ['Lịch hẹn', '/appointments']]],
     ['TÀI KHOẢN', [['Thông tin cá nhân', '/profile'], ['Trợ giúp', '/messages']]],
   ],
   [ROLES.HOMEROOM_TEACHER]: [
@@ -98,12 +98,12 @@ const dashboardNavByRole = {
   ],
   [ROLES.STUDENT]: [
     ['CHUNG', [['Tổng quan', '/dashboard']]],
-    ['NGHIỆP VỤ', [['Kết quả học tập', '/grades'], ['Chuyên cần', '/attendance'], ['Học phí', '/fees'], ['Thi online', '/exams'], ['Học liệu', '/materials'], ['Bài tập', '/assignments'], ['Sổ liên lạc', '/contact-book'], ['Thư viện', '/library']]],
+    ['NGHIỆP VỤ', [['Kết quả học tập', '/grades'], ['Chuyên cần', '/attendance'], ['Học phí', '/fees'], ['Môn học', '/courses'], ['Thi online', '/exams'], ['Học liệu', '/materials'], ['Bài tập', '/assignments'], ['Sổ liên lạc', '/contact-book'], ['Thư viện', '/library']]],
     ['TÀI KHOẢN', [['Thông tin cá nhân', '/profile'], ['Trợ giúp', '/messages']]],
   ],
   [ROLES.PARENT]: [
     ['CHUNG', [['Tổng quan', '/dashboard']]],
-    ['NGHIỆP VỤ', [['Điểm con', '/grades'], ['Điểm danh', '/attendance'], ['Học phí', '/fees'], ['Kết quả thi', '/exams'], ['Bài tập', '/assignments'], ['Sổ liên lạc', '/contact-book'], ['Lịch hẹn', '/appointments'], ['Thư viện', '/library']]],
+    ['NGHIỆP VỤ', [['Điểm con', '/grades'], ['Điểm danh', '/attendance'], ['Học phí', '/fees'], ['Môn học', '/courses'], ['Kết quả thi', '/exams'], ['Bài tập', '/assignments'], ['Sổ liên lạc', '/contact-book'], ['Lịch hẹn', '/appointments'], ['Thư viện', '/library']]],
     ['TÀI KHOẢN', [['Thông tin cá nhân', '/profile'], ['Trợ giúp', '/messages']]],
   ],
 };
@@ -118,6 +118,10 @@ const dashboardMenuByRole = (role, user) => {
   }
   for (const item of legacyItems) {
     if (!entries.has(item.key)) entries.set(item.key, item.label?.props?.children || item.key);
+  }
+  const unifiedCourseRoles = [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER, ROLES.STUDENT, ROLES.PARENT];
+  if (unifiedCourseRoles.includes(role) && canVisit(user, '/courses')) {
+    for (const path of ['/classes', '/attendance', '/grades', '/exams', '/materials', '/assignments']) entries.delete(path);
   }
   if (role === ROLES.SUPER_ADMIN) {
     const platformPaths = new Set([
@@ -163,6 +167,7 @@ const dashboardMenuByRole = (role, user) => {
     '/classes': <ReadOutlined />,
     '/attendance': <CheckSquareOutlined />,
     '/grades': <FormOutlined />,
+    '/courses': <BookOutlined />,
     '/exams': <ExperimentOutlined />,
     '/materials': <BookOutlined />,
     '/assignments': <FormOutlined />,
@@ -246,6 +251,7 @@ const menuByRole = (role, user) => {
       { key: '/attendance', icon: <CheckSquareOutlined />, label: <Link to="/attendance">Điểm danh</Link> },
       { key: '/grades', icon: <FormOutlined />, label: <Link to="/grades">Điểm số</Link> },
       { key: '/fees', icon: <DollarOutlined />, label: <Link to="/fees">Học phí</Link> },
+      { key: '/courses', icon: <BookOutlined />, label: <Link to="/courses">Môn học</Link> },
       { key: '/exams', icon: <ExperimentOutlined />, label: <Link to="/exams">Thi online</Link> },
       { key: '/materials', icon: <BookOutlined />, label: <Link to="/materials">Học liệu</Link> },
       { key: '/assignments', icon: <FormOutlined />, label: <Link to="/assignments">Bài tập</Link> },
@@ -264,6 +270,7 @@ const menuByRole = (role, user) => {
       { key: '/users', icon: <TeamOutlined />, label: <Link to="/users">Học sinh/GV</Link> },
       { key: '/classes', icon: <ReadOutlined />, label: <Link to="/classes">Lớp & môn</Link> },
       { key: '/attendance', icon: <CheckSquareOutlined />, label: <Link to="/attendance">Điểm danh</Link> },
+      { key: '/courses', icon: <BookOutlined />, label: <Link to="/courses">Môn học</Link> },
       { key: '/exams', icon: <ExperimentOutlined />, label: <Link to="/exams">Thi online</Link> },
       { key: '/materials', icon: <BookOutlined />, label: <Link to="/materials">Học liệu</Link> },
       { key: '/assignments', icon: <FormOutlined />, label: <Link to="/assignments">Bài tập</Link> },
@@ -276,6 +283,7 @@ const menuByRole = (role, user) => {
       { key: '/classes', icon: <ReadOutlined />, label: <Link to="/classes">Lớp phụ trách</Link> },
       { key: '/attendance', icon: <CheckSquareOutlined />, label: <Link to="/attendance">Điểm danh</Link> },
       { key: '/grades', icon: <FormOutlined />, label: <Link to="/grades">Nhập điểm</Link> },
+      { key: '/courses', icon: <BookOutlined />, label: <Link to="/courses">Môn học</Link> },
       { key: '/exams', icon: <ExperimentOutlined />, label: <Link to="/exams">Thi online</Link> },
       { key: '/materials', icon: <BookOutlined />, label: <Link to="/materials">Học liệu</Link> },
       { key: '/assignments', icon: <FormOutlined />, label: <Link to="/assignments">Bài tập</Link> },
@@ -291,6 +299,7 @@ const menuByRole = (role, user) => {
       { key: '/conduct', icon: <SmileOutlined />, label: <Link to="/conduct">Hạnh kiểm</Link> },
       { key: '/rewards', icon: <SmileOutlined />, label: <Link to="/rewards">Thi đua - Khen thưởng</Link> },
       { key: '/admissions', icon: <TeamOutlined />, label: <Link to="/admissions">Tuyển sinh</Link> },
+      { key: '/courses', icon: <BookOutlined />, label: <Link to="/courses">Môn học</Link> },
       { key: '/exams', icon: <ExperimentOutlined />, label: <Link to="/exams">Thi online</Link> },
       { key: '/materials', icon: <BookOutlined />, label: <Link to="/materials">Học liệu</Link> },
       { key: '/assignments', icon: <FormOutlined />, label: <Link to="/assignments">Bài tập</Link> },
@@ -310,6 +319,7 @@ const menuByRole = (role, user) => {
       { key: '/grades', icon: <FormOutlined />, label: <Link to="/grades">Kết quả học tập</Link> },
       { key: '/attendance', icon: <CheckSquareOutlined />, label: <Link to="/attendance">Chuyên cần</Link> },
       { key: '/fees', icon: <DollarOutlined />, label: <Link to="/fees">Học phí</Link> },
+      { key: '/courses', icon: <BookOutlined />, label: <Link to="/courses">Môn học</Link> },
       { key: '/exams', icon: <ExperimentOutlined />, label: <Link to="/exams">Thi online</Link> },
       { key: '/materials', icon: <BookOutlined />, label: <Link to="/materials">Học liệu</Link> },
       { key: '/assignments', icon: <FormOutlined />, label: <Link to="/assignments">Bài tập</Link> },
@@ -326,6 +336,7 @@ const menuByRole = (role, user) => {
       { key: '/grades', icon: <FormOutlined />, label: <Link to="/grades">Điểm con</Link> },
       { key: '/attendance', icon: <CheckSquareOutlined />, label: <Link to="/attendance">Điểm danh</Link> },
       { key: '/fees', icon: <DollarOutlined />, label: <Link to="/fees">Học phí</Link> },
+      { key: '/courses', icon: <BookOutlined />, label: <Link to="/courses">Môn học</Link> },
       { key: '/exams', icon: <ExperimentOutlined />, label: <Link to="/exams">Kết quả thi</Link> },
       { key: '/conduct', icon: <SmileOutlined />, label: <Link to="/conduct">Hạnh kiểm</Link> },
       { key: '/rewards', icon: <SmileOutlined />, label: <Link to="/rewards">Thi đua - Khen thưởng</Link> },
@@ -374,7 +385,8 @@ const AppLayout = () => {
     .filter((item) => item.key !== '/dashboard')
     .sort((a, b) => b.key.length - a.key.length)
     .find((item) => location.pathname === item.key || location.pathname.startsWith(`${item.key}/`));
-  const selected = selectedItem?.key || '/dashboard';
+  const coursePath = ['/classes', '/attendance', '/grades', '/exams', '/materials', '/assignments'].some(path => location.pathname === path || location.pathname.startsWith(`${path}/`));
+  const selected = selectedItem?.key || (coursePath && selectableItems.some(item => item.key === '/courses') ? '/courses' : '/dashboard');
   const selectedGroup = items.find((item) => item.children?.some((child) => child.key === selected));
   const defaultOpenGroup = selectedGroup?.key || items.find((item) => item.children)?.key;
   const [openMenuGroups, setOpenMenuGroups] = useState(() => (defaultOpenGroup ? [defaultOpenGroup] : []));

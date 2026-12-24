@@ -92,6 +92,13 @@ test('a scheduled teacher cannot overwrite an attendance record belonging to ano
   assert.equal(String((await f.models.attendance.findOne()).teacherId), String(f.otherTeacher._id));
 });
 
+test('course-scoped administrative attendance cannot overwrite another subject in the same period', async () => {
+  const otherSubject = await f.models.subject.create({ schoolId: f.school._id, name: 'Other subject', code: 'OTHER-SUBJECT' });
+  await write(payload({ subjectId: otherSubject._id }), f.admin);
+  await rejected(() => f.services.attendance.recordAttendance(f.admin, payload(), { strictSubject: true }), 409);
+  assert.equal(String((await f.models.attendance.findOne()).subjectId), String(otherSubject._id));
+});
+
 test('school managers retain administrative recording, while student roster boundaries still apply', async () => {
   assert.ok(await write(payload({ date: '2026-09-08' }), f.admin));
   await timetable();

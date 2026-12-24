@@ -31,6 +31,9 @@ const examAttemptSchema = new mongoose.Schema(
     autoSubmitted: { type: Boolean, default: false },
     submissionReason: { type: String, enum: ['MANUAL', 'TIMEOUT'], default: 'MANUAL' },
     questionOrder: [{ type: mongoose.Schema.Types.ObjectId }],
+    markedQuestionIds: [{ type: mongoose.Schema.Types.ObjectId }],
+    answerRevision: { type: Number, default: 0, min: 0 },
+    regradeHistory: { type: [{ _id: false, revision: Number, correctedAt: Date, previousScore: Number, newScore: Number }], default: [], select: false },
     ...gradeSyncFields,
   },
   { timestamps: true }
