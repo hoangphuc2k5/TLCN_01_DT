@@ -112,10 +112,15 @@ test('class and assignment lists intersect personal, teacher, year and class sco
   );
   assert.deepEqual(ids(await s.listAssignments(f.admin, { classId: second._id, academicYearId: f.year._id })), [String(assignment._id)]);
   assert.equal((await s.listAssignments(f.admin)).length, 2);
+  const classRows = await s.listClasses(f.admin, { academicYearId: f.year._id });
+  assert.equal(classRows.find((row) => String(row._id) === String(second._id)).isInUse, true);
+  await rejects(() => s.deleteClass(f.admin, second._id), 409);
   assert.deepEqual(ids(await s.listStudentsInClass(f.parent, f.cls._id)), [String(f.student._id)]);
   assert.equal((await s.listStudentsInClass(f.teacher, f.cls._id)).length, 2);
   assert.equal(await s.deleteAssignment(f.admin, assignment._id), true);
   assert.equal(await f.models['teacher-assignment'].findById(assignment._id), null);
+  await s.updateClass(f.admin, second._id, { status: 'INACTIVE' });
+  await rejects(() => s.createAssignment(f.admin, { teacherId: f.teacher._id, classId: second._id, subjectId: f.subject._id, academicYearId: f.year._id }), 403);
 });
 
 test('role CRUD normalizes permissions and prevents changing ownership, code and system roles', async () => {

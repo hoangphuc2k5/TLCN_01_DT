@@ -22,8 +22,9 @@ class AcademicRepository {
     return this.shared.academicYearRepo.create(arg1);
   }
 
-  studentsFind(arg1) {
-    return this.models["user"].find(arg1).select('classId');
+  studentsFind(arg1, options = {}) {
+    const query = this.models["user"].find(arg1).select('classId');
+    return options.limit ? query.limit(options.limit) : query;
   }
 
   assignmentsFind(arg1, arg2) {

@@ -90,7 +90,9 @@ const ClassAdminDialogs = ({ openClass, setOpenClass, classForm, classSchools, y
             <Select options={teachers.map((t) => ({ value: t._id, label: t.name }))} />
           </Form.Item>
           <Form.Item name="classId" label="Lớp" rules={[{ required: true }]}>
-            <Select options={classes.map((c) => ({ value: c._id, label: c.name }))} />
+            <Select options={classes
+              .filter(cls => cls.status !== 'INACTIVE' || String(cls._id) === String(editingAssignment?.classId?._id || editingAssignment?.classId))
+              .map((cls) => ({ value: cls._id, label: cls.name }))} />
           </Form.Item>
           <Form.Item name="subjectId" label="Môn" rules={[{ required: true }]}>
             <Select options={subjects

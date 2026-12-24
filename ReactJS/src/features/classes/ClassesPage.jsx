@@ -10,6 +10,7 @@ import {
   deleteAssignmentApi,
   deleteClassApi,
   deleteSubjectApi,
+  updateClassApi,
   updateSubjectApi,
 } from '../../services/api.service';
 import { useSelector } from 'react-redux';
@@ -118,6 +119,18 @@ const ClassesPage = () => {
     }
   };
 
+  const setClassStatus = async (classRow, status) => {
+    try {
+      const result = await updateClassApi(classRow._id, { status });
+      if (result?.EC === 0) {
+        message.success(status === 'INACTIVE' ? 'Đã vô hiệu hóa lớp' : 'Đã kích hoạt lớp');
+        load();
+      } else message.error(result?.EM || 'Không cập nhật được trạng thái lớp');
+    } catch (error) {
+      message.error(error?.response?.data?.EM || error.message || 'Không cập nhật được trạng thái lớp');
+    }
+  };
+
   const rowActions = (row, onEdit, deleteApi, label, description) => (
     <Space size="small">
       {canUpdate && <Button type="link" onClick={() => onEdit(row)}>Sửa</Button>}
@@ -166,9 +179,33 @@ const ClassesPage = () => {
                       title: 'Năm học',
                       render: (_, r) => r.academicYearId?.name || '—',
                     },
+                    {
+                      title: 'Trạng thái',
+                      dataIndex: 'status',
+                      render: value => <Tag color={value === 'INACTIVE' ? 'default' : 'green'}>{value === 'INACTIVE' ? 'Đã vô hiệu hóa' : 'Đang dùng'}</Tag>,
+                    },
                     ...(canUpdate || canDelete ? [{
                       title: 'Thao tác',
-                      render: (_, row) => rowActions(row, startClass, deleteClassApi, 'lớp', 'Chỉ xóa được lớp chưa có học sinh, phân công hoặc dữ liệu học vụ.'),
+                      render: (_, row) => (
+                        <Space size="small">
+                          {canUpdate && <Button type="link" onClick={() => startClass(row)}>Sửa</Button>}
+                          {canUpdate && row.isInUse && row.status !== 'INACTIVE' && (
+                            <Popconfirm title="Vô hiệu hóa lớp này?" description="Học sinh và dữ liệu cũ được giữ lại, lớp không dùng được cho phân công mới." okText="Vô hiệu hóa" cancelText="Hủy" onConfirm={() => setClassStatus(row, 'INACTIVE')}>
+                              <Button type="link">Vô hiệu hóa</Button>
+                            </Popconfirm>
+                          )}
+                          {canUpdate && row.status === 'INACTIVE' && (
+                            <Popconfirm title="Kích hoạt lại lớp này?" okText="Kích hoạt" cancelText="Hủy" onConfirm={() => setClassStatus(row, 'ACTIVE')}>
+                              <Button type="link">Kích hoạt</Button>
+                            </Popconfirm>
+                          )}
+                          {canDelete && !row.isInUse && (
+                            <Popconfirm title="Xóa lớp này?" description="Thao tác này không thể hoàn tác." okText="Xóa" cancelText="Hủy" okButtonProps={{ danger: true }} onConfirm={() => removeRow(deleteClassApi, row._id, 'lớp')}>
+                              <Button type="link" danger>Xóa</Button>
+                            </Popconfirm>
+                          )}
+                        </Space>
+                      ),
                     }] : []),
                   ]}
                 />
