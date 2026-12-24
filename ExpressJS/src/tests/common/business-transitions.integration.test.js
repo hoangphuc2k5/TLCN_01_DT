@@ -101,7 +101,8 @@ test('student leave validates dates and parent links while homeroom review remai
   await rejects(() => s.reviewLeave(f.teacher, row._id, { status: 'INVALID' }), 400);
   await rejects(() => s.reviewLeave(f.student, row._id, { status: 'APPROVED' }), 403);
   assert.equal((await s.reviewLeave(f.teacher, row._id, { status: 'APPROVED' })).status, 'APPROVED');
-  const teacherLeave = await s.createLeave(f.teacher, { ...payload, type: 'TEACHER_ABSENCE' });
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const teacherLeave = await s.createLeave(f.teacher, { ...payload, type: 'TEACHER_ABSENCE', fromDate: tomorrow, toDate: tomorrow });
   await rejects(() => s.reviewLeave(f.teacher, teacherLeave._id, { status: 'APPROVED' }), 403);
   const otherClass = await f.models.class.create({ schoolId: f.school._id, academicYearId: f.year._id, name: '10C', gradeLevel: 10, homeroomTeacherId: f.otherTeacher._id });
   const pupil = await f.user('otherclasspupil', 'STUDENT', { classId: otherClass._id });

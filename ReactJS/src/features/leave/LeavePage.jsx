@@ -207,6 +207,15 @@ const LeavePage = () => {
           disabled={submitting}
           onFinish={async (v) => {
             if (submitting) return;
+            const today = dayjs().startOf('day');
+            if (v.type === 'TEACHER_ABSENCE' && isTeacher && dayjs(v.fromDate).isBefore(today, 'day')) {
+              form.setFields([{ name: 'fromDate', errors: ['Không thể xin nghỉ dạy vào ngày đã qua'] }]);
+              return;
+            }
+            if (v.type === 'MAKEUP_CLASS' && dayjs(v.makeup?.date).isBefore(today, 'day')) {
+              form.setFields([{ name: ['makeup', 'date'], errors: ['Ngày dạy bù không thể ở quá khứ'] }]);
+              return;
+            }
             const { makeupSource: _makeupSource, absenceChoices: _absenceChoices, absenceScope: _absenceScope, absenceSlots: _absenceSlots, ...payload } = v;
             if (v.type === 'MAKEUP_CLASS') { payload.fromDate = v.makeup?.date; payload.toDate = v.makeup?.date; }
             if (v.type === 'TEACHER_ABSENCE' && isTeacher) {

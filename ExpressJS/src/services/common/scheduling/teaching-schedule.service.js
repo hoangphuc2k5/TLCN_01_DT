@@ -73,6 +73,7 @@ function createTeachingScheduleService(dependencies) {
 
   const prepareAbsence = async (actor, input, session = null) => {
     dates.daysBetween(input.fromDate, input.toDate, 366);
+    if (input.fromDate < dates.dateKey(new Date())) throw new ApiError(400, 'Không thể xin nghỉ dạy vào ngày đã qua');
     const scope = input.absenceScope ?? 'DAY';
     if (!['DAY', 'PERIODS'].includes(scope)) throw new ApiError(400, 'Phạm vi nghỉ không hợp lệ');
     if (scope === 'DAY') {
@@ -130,6 +131,7 @@ function createTeachingScheduleService(dependencies) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new ApiError(400, 'Cần chọn tiết nghỉ và lịch dạy bù cụ thể');
     const originalDate = dates.parseDate(input.originalDate), date = dates.parseDate(input.date);
     const originalPeriod = dates.period(input.originalPeriod), period = dates.period(input.period);
+    if (date < dates.dateKey(new Date())) throw new ApiError(400, 'Ngày dạy bù không thể ở quá khứ');
     if (date <= originalDate) throw new ApiError(400, 'Ngày dạy bù phải sau ngày nghỉ');
     const absence = await persistence.absenceFindOne({ _id: objectId(input.absenceId, 'absenceId'), schoolId: actor.schoolId,
       requesterId: actor._id, type: 'TEACHER_ABSENCE', ...approved }, session);
