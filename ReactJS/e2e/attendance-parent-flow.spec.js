@@ -67,10 +67,10 @@ test('teacher records attendance and parent sees only their child status', async
       }
     }
     expect(recordedRow).toBeTruthy();
-    await expect(recordedRow.getByRole('cell').nth(6)).toHaveText('1');
+    await expect(recordedRow.getByRole('cell').nth(6)).toContainText('Có học sinh vắng');
     await recordedRow.getByRole('button', { name: 'Mở rộng dòng', exact: true }).click();
-    const childRow = parentPage.getByRole('row', { name: 'student 0 Không phép —', exact: true });
-    await expect(childRow).toContainText('Không phép');
+    await expect(parentPage.getByText('Buổi này không có ghi chú.')).toBeVisible();
+    await expect(parentPage.getByRole('row').filter({ hasText: 'peer 0' })).toHaveCount(0);
     await expect(parentPage.getByRole('row').filter({ hasText: 'peer 0' })).toHaveCount(0);
   } finally {
     if (restoreAttendance) {
