@@ -46,6 +46,15 @@ test('teacher cannot open a leave request for a past timetable lesson', async ({
   await showSchedule(page);
   await expect(page.getByRole('button', { name: /Xin nghỉ tiết 1 ngày 07\/09\/2026/ })).toHaveCount(0);
 });
+test('teacher opens the dated timetable with the personal teacher scope', async ({ page }) => {
+  await login(page, 'teacher0');
+  const loaded = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith('/timetables/schedule') && response.request().method() === 'GET';
+  });
+  await page.goto('/timetable');
+  expect((await loaded).status()).toBe(200);
+});
 test('teacher submits absence and structured makeup; admin approval updates parent timetable', async ({ browser }) => {
   const teacherContext = await browser.newContext();
   const adminContext = await browser.newContext();
