@@ -18,7 +18,7 @@ const roleMenus = {
   homeroom0: ['courses', 'conduct', 'rewards', 'contact-book', 'class-life', 'appointments', 'facilities'],
   accountant0: ['fees'],
   librarian0: ['library', 'facilities'],
-  student0: ['courses', 'fees', 'contact-book', 'class-life', 'activities', 'library', 'conduct', 'rewards'],
+  student0: ['courses', 'grades', 'fees', 'contact-book', 'class-life', 'activities', 'library', 'conduct', 'rewards'],
   parent0: ['courses', 'fees', 'conduct', 'rewards', 'contact-book', 'class-life', 'appointments', 'library'],
   reader0: ['classes', 'attendance', 'grades', 'fees', 'exams', 'materials', 'library', 'facilities', 'conduct', 'templates', 'support', 'subscriptions', 'jobs'],
   creator0: ['materials'],
@@ -42,7 +42,8 @@ for (const [account, expectedRoutes] of Object.entries(roleMenus)) {
     }
     for (const route of expectedRoutes) expect(visibleRoutes, `${account} menu missing /${route}`).toContain(route);
     if (['teacher0', 'homeroom0', 'student0', 'parent0'].includes(account)) {
-      for (const route of ['classes', 'attendance', 'grades', 'exams', 'materials', 'assignments']) expect(visibleRoutes).not.toContain(route);
+      for (const route of ['classes', 'attendance', 'exams', 'materials', 'assignments']) expect(visibleRoutes).not.toContain(route);
+      if (account !== 'student0') expect(visibleRoutes).not.toContain('grades');
     }
   });
 }
