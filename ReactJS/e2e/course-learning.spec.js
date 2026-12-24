@@ -64,8 +64,10 @@ test('attendance and gradebook stay scoped to the selected course for teachers a
     await parentGrades.getByRole('button', { name: 'Close', exact: true }).click();
     await parent.getByRole('button', { name: 'Điểm danh', exact: true }).click();
     const parentAttendance = parent.getByRole('dialog');
-    await parentAttendance.getByRole('row').filter({ hasText: '07/09/2026' }).getByRole('button', { name: 'Mở rộng dòng' }).click();
-    await expect(parentAttendance.getByRole('row', { name: 'student 0 Có mặt —', exact: true })).toBeVisible();
+    const parentSession = parentAttendance.getByRole('row').filter({ hasText: '07/09/2026' });
+    await expect(parentSession).toContainText('Có mặt');
+    await parentSession.getByRole('button', { name: 'Mở rộng dòng' }).click();
+    await expect(parentAttendance.getByText('Buổi này không có ghi chú.')).toBeVisible();
     await expect(parentAttendance.getByRole('row').filter({ hasText: 'peer 0' })).toHaveCount(0);
     await expect(parentAttendance.getByRole('button', { name: 'Lưu điểm danh' })).toHaveCount(0);
   } finally {
