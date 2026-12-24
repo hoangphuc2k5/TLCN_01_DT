@@ -1,11 +1,9 @@
 import { useState } from 'react';
-import { Button, Form, Select, Space, Table, message } from 'antd';
+import { Button, Form, Select, Space, message } from 'antd';
 import ImportExcelButton from '../../components/ImportExcelButton';
 import GradeEntryPanel from './GradeEntryPanel';
-import { GRADE_COLUMNS, createGridRow, scoreNumber } from './grade-grid';
-import GradeScoreDetails from './GradeScoreDetails';
+import GradeResultsTable from './GradeResultsTable';
 
-const numberFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 const GradebookPanel = ({ course, onEditStateChange, canEnter, canExportGrades, onImportDone, onExport, years, classes, subjects, displayRows, getClassificationTag, filterClass, setFilterClass, filterSubject, setFilterSubject, filterSemester, setFilterSemester }) => {
   const [showAll, setShowAll] = useState(false);
   const [form] = Form.useForm();
@@ -80,20 +78,7 @@ const GradebookPanel = ({ course, onEditStateChange, canEnter, canExportGrades, 
                   )}
                 </Space>
 
-                <Table
-                  rowKey="_id"
-                  scroll={{ x: 1450 }}
-                  dataSource={displayRows}
-                  columns={[
-                    { title: 'Học sinh', render: (_, r) => <><span>{r.studentId?.name || '—'}</span><GradeScoreDetails row={createGridRow(r.studentId || {}, r)} /></> },
-                    { title: 'Lớp', render: (_, r) => r.classId?.name },
-                    { title: 'Môn', render: (_, r) => r.subjectId?.name },
-                    { title: 'HK', dataIndex: 'semester' },
-                    ...GRADE_COLUMNS.map(column => ({ title: column.label, render: (_, row) => { const value = scoreNumber(createGridRow(row.studentId || {}, row).values[column.key]); return value == null ? '—' : numberFormat.format(value); } })),
-                    { title: 'ĐTB', dataIndex: 'average', render: value => value == null ? '—' : numberFormat.format(value) },
-                    { title: 'Xếp loại', dataIndex: 'classification', render: (v) => getClassificationTag(v) },
-                  ]}
-                />
+                <GradeResultsTable rows={displayRows} />
   </>
   );
 };

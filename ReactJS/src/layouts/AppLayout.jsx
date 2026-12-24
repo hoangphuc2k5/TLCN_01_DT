@@ -98,7 +98,7 @@ const dashboardNavByRole = {
   ],
   [ROLES.STUDENT]: [
     ['CHUNG', [['Tổng quan', '/dashboard']]],
-    ['NGHIỆP VỤ', [['Kết quả học tập', '/grades'], ['Chuyên cần', '/attendance'], ['Học phí', '/fees'], ['Môn học', '/courses'], ['Thi online', '/exams'], ['Học liệu', '/materials'], ['Bài tập', '/assignments'], ['Sổ liên lạc', '/contact-book'], ['Thư viện', '/library']]],
+    ['NGHIỆP VỤ', [['Điểm số', '/grades'], ['Chuyên cần', '/attendance'], ['Học phí', '/fees'], ['Môn học', '/courses'], ['Thi online', '/exams'], ['Học liệu', '/materials'], ['Bài tập', '/assignments'], ['Sổ liên lạc', '/contact-book'], ['Thư viện', '/library']]],
     ['TÀI KHOẢN', [['Thông tin cá nhân', '/profile'], ['Trợ giúp', '/messages']]],
   ],
   [ROLES.PARENT]: [
@@ -121,7 +121,8 @@ const dashboardMenuByRole = (role, user) => {
   }
   const unifiedCourseRoles = [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER, ROLES.STUDENT, ROLES.PARENT];
   if (unifiedCourseRoles.includes(role) && canVisit(user, '/courses')) {
-    for (const path of ['/classes', '/attendance', '/grades', '/exams', '/materials', '/assignments']) entries.delete(path);
+    for (const path of ['/classes', '/attendance', '/exams', '/materials', '/assignments']) entries.delete(path);
+    if (role !== ROLES.STUDENT) entries.delete('/grades');
   }
   if (role === ROLES.SUPER_ADMIN) {
     const platformPaths = new Set([
@@ -316,7 +317,7 @@ const menuByRole = (role, user) => {
       { key: '/facilities', icon: <ToolOutlined />, label: <Link to="/facilities">CSVC / Duyệt mượn</Link> },
     ],
     [ROLES.STUDENT]: [
-      { key: '/grades', icon: <FormOutlined />, label: <Link to="/grades">Kết quả học tập</Link> },
+      { key: '/grades', icon: <FormOutlined />, label: <Link to="/grades">Điểm số</Link> },
       { key: '/attendance', icon: <CheckSquareOutlined />, label: <Link to="/attendance">Chuyên cần</Link> },
       { key: '/fees', icon: <DollarOutlined />, label: <Link to="/fees">Học phí</Link> },
       { key: '/courses', icon: <BookOutlined />, label: <Link to="/courses">Môn học</Link> },

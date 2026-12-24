@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Tabs, Tag, message } from 'antd';
+import { Tabs, message } from 'antd';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import {
@@ -10,10 +10,15 @@ import {
   downloadExport,
 } from '../../services/api.service';
 import { can, canExport } from '../../utils/permissions';
+import { ROLES } from '../../constants/roles';
+import GradeClassificationTag from './GradeClassificationTag';
 import GradebookPanel from './GradebookPanel';
 import GradeSummaryPanel from './GradeSummaryPanel';
+import StudentGradesPage from './StudentGradesPage';
 
-const GradesPage = ({ course, onEditStateChange } = {}) => {
+const getClassificationTag = classification => <GradeClassificationTag classification={classification} />;
+
+const GradeManagementPage = ({ course, onEditStateChange }) => {
   const user = useSelector((s) => s.auth.user);
   const canEnter = can(user, 'grades', 'create') && can(user, 'grades', 'update');
   const [rows, setRows] = useState([]);
@@ -55,21 +60,6 @@ const GradesPage = ({ course, onEditStateChange } = {}) => {
     if (filterSemester && r.semester !== filterSemester) return false;
     return true;
   }), [rows, filterClass, filterSubject, filterSemester]);
-
-  const getClassificationTag = (cls) => {
-    if (!cls) return '—';
-    const upper = String(cls).toUpperCase();
-    if (['GIỎI', 'XUẤT SẮC', 'GIOI', 'EXCELLENT'].includes(upper)) {
-      return <Tag color="green">{upper === 'EXCELLENT' ? 'Xuất sắc' : cls}</Tag>;
-    }
-    if (['KHÁ', 'KHA', 'GOOD'].includes(upper)) {
-      return <Tag color="blue">{upper === 'GOOD' ? 'Tốt' : cls}</Tag>;
-    }
-    if (['TRUNG BÌNH', 'TB', 'AVERAGE'].includes(upper)) {
-      return <Tag color="orange">{upper === 'AVERAGE' ? 'Trung bình' : cls}</Tag>;
-    }
-    return <Tag color="red">{upper === 'WEAK' ? 'Yếu' : cls}</Tag>;
-  };
 
   const summaryData = useMemo(() => {
     if (!summaryClassId) return { students: [], subjects: [], stats: { excellent: 0, good: 0, average: 0, weak: 0 } };
@@ -200,4 +190,7 @@ const GradesPage = ({ course, onEditStateChange } = {}) => {
   );
 };
 
-export default GradesPage;
+export default function GradesPage(props) {
+  const isStudent = useSelector(state => state.auth.user?.role === ROLES.STUDENT);
+  return isStudent && !props.course ? <StudentGradesPage /> : <GradeManagementPage {...props} />;
+}

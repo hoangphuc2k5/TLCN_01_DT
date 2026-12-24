@@ -85,6 +85,47 @@ test('parent sees only own child in grades, fees and nested attendance', async (
   await page.screenshot({ path: 'test-results/parent-attendance.png', fullPage: true });
 });
 
+test('student opens a personal grades page from the sidebar', async ({ page }) => {
+  await login(page, 'student0');
+  const academics = page.locator('.app-dashboard-menu .ant-menu-submenu-title').filter({ hasText: 'HỌC VỤ' });
+  if (await academics.getAttribute('aria-expanded') !== 'true') await academics.click();
+  const gradeRequest = page.waitForResponse(response => new URL(response.url()).pathname === '/v1/api/grades' && response.request().method() === 'GET');
+  await page.locator('.app-dashboard-menu').getByRole('link', { name: 'Điểm số', exact: true }).click();
+  await expect(page).toHaveURL(/\/grades$/);
+  await expect(page.getByRole('heading', { name: 'Điểm số', exact: true })).toBeVisible();
+  const grades = (await (await gradeRequest).json()).data;
+  expect(grades.map(grade => grade.studentId.name)).toEqual(['student 0']);
+
+  const panel = page.getByRole('region', { name: 'Bảng điểm cá nhân' });
+  const math = panel.getByRole('row').filter({ hasText: 'QA Math' });
+  await expect(math.getByRole('cell', { name: '8', exact: true })).toBeVisible();
+  await expect(math).toContainText('QA Class 0');
+  await expect(math).toContainText('2026-2027');
+  await expect(panel.getByRole('columnheader', { name: 'Học sinh', exact: true })).toHaveCount(0);
+  await expect(page.getByText('Bảng tổng kết ĐTB & Học lực cả lớp', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Nhập điểm trực tiếp' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Xuất Excel', exact: true })).toBeEnabled();
+
+  const semesterTwo = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/v1/api/grades' && url.searchParams.get('semester') === '2';
+  });
+  const semesterFilter = panel.locator('.ant-select[aria-label="Lọc theo học kỳ"] .ant-select-selector');
+  await semesterFilter.click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').getByText('Học kỳ 2', { exact: true }).click();
+  expect((await semesterTwo).status()).toBe(200);
+  await expect(panel.getByText('Chưa có điểm trong kỳ đã chọn', { exact: true })).toBeVisible();
+  await semesterFilter.click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').getByText('Học kỳ 1', { exact: true }).click();
+  await expect(math).toBeVisible();
+
+  for (const width of [360, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(panel).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+  }
+});
+
 test('parent dashboard excludes stale foreign child and receives class notice', async ({ page }) => {
   await login(page, 'parent0');
   const loaded = page.waitForResponse(r => r.url().endsWith('/v1/api/dashboard'));
