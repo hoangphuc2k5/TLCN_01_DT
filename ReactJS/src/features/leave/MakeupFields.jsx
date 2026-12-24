@@ -11,6 +11,9 @@ export default function MakeupFields({ form, teacherId, refresh = 0, sourceSlot 
   const timetableId = Form.useWatch(['makeup', 'timetableId'], form);
   const originalPeriod = Form.useWatch(['makeup', 'originalPeriod'], form);
   const date = Form.useWatch(['makeup', 'date'], form);
+  const today = dayjs().startOf('day');
+  const earliestMakeupDate = originalDate ? dayjs(originalDate).add(1, 'day') : today;
+  const makeupDateMinimum = earliestMakeupDate.isBefore(today, 'day') ? today.format('YYYY-MM-DD') : earliestMakeupDate.format('YYYY-MM-DD');
   const room = Form.useWatch(['makeup', 'room'], form) || '';
   const [availability, setAvailability] = useState({ key: '', choices: [], loading: false, error: '' });
   const [retry, setRetry] = useState(0);
@@ -66,7 +69,7 @@ export default function MakeupFields({ form, teacherId, refresh = 0, sourceSlot 
         }} />
     </Form.Item>}
     <Form.Item name={['makeup', 'date']} label="Ngày dạy bù" rules={[{ required: true }]}>
-      <Input type="date" min={originalDate ? dayjs(originalDate).add(1, 'day').format('YYYY-MM-DD') : undefined} />
+      <Input type="date" min={makeupDateMinimum} />
     </Form.Item>
     <Form.Item name={['makeup', 'room']} label="Phòng dạy bù">
       <Input maxLength={100} placeholder="Để trống nếu không sử dụng phòng cố định" />

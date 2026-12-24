@@ -1,4 +1,4 @@
-const { test, before, beforeEach, after } = require('node:test');
+const { test, before, beforeEach, afterEach, after, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
@@ -56,7 +56,10 @@ before(async () => {
   await new Promise(resolve => server.once('listening', resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
 });
-beforeEach(async () => {
+beforeEach(async testContext => {
+  if (testContext.name !== 'automatic preview preserves locked lessons and publishes one source to class and teacher views') {
+    mock.timers.enable({ apis: ['Date'], now: new Date('2026-09-01T00:00:00.000Z') });
+  }
   await Leave.deleteMany({}); await Timetable.deleteMany({}); await Assignment.deleteMany({});
   await User.updateMany({}, { status: 'ACTIVE' });
   await Assignment.create([
@@ -65,7 +68,24 @@ beforeEach(async () => {
   ].map(a => ({ ...a, schoolId: school._id, subjectId: subject._id, academicYearId: year._id })));
   tables = await Timetable.create([0, 1].map(i => ({ schoolId: school._id, academicYearId: year._id, classId: classes[i]._id, status: 'APPROVED', slots: (i ? [3] : [1, 2]).map(period => ({ dayOfWeek: 1, period, teacherId: (i ? actors.other : actors.teacher)._id, subjectId: subject._id, room: `R${i}` })) })));
 });
+afterEach(() => mock.timers.reset());
 after(async () => { if (server) await new Promise(resolve => server.close(resolve)); await mongoose.disconnect(); if (mongo) await mongo.stop(); });
+
+test('teacher absence and makeup requests reject dates in the past', async () => {
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const absenceResponse = await call('POST', '/leave-requests', actors.teacher, {
+    type: 'TEACHER_ABSENCE', reason: 'Late request', fromDate: yesterday, toDate: yesterday,
+  });
+  assert.equal(absenceResponse.status, 400);
+  assert.match(absenceResponse.EM, /ngày đã qua/);
+
+  const makeupResponse = await call('POST', '/leave-requests', actors.teacher, {
+    type: 'MAKEUP_CLASS', reason: 'Late makeup', fromDate: yesterday, toDate: yesterday,
+    makeup: { absenceId: String(new mongoose.Types.ObjectId()), timetableId: String(tables[0]._id), originalDate: '2026-09-07', originalPeriod: 1, date: yesterday, period: 4 },
+  });
+  assert.equal(makeupResponse.status, 400);
+  assert.match(makeupResponse.EM, /không thể ở quá khứ/);
+});
 
 test('automatic preview preserves locked lessons and publishes one source to class and teacher views', async () => {
   const lesson = { subjectId: String(subject._id), teacherId: String(actors.teacher._id), room: 'R0' };
