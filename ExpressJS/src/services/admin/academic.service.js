@@ -127,13 +127,14 @@ function createAcademicService(dependencies) {
     const filter = { $and: [await schoolScope(actor), query.schoolId ? { schoolId: objectId(query.schoolId) } : {}] };
     const subjects = await persistence.listSubjectsFind(filter);
     return Promise.all(subjects.map(async subject => {
-      const [assignment, attendance, grade] = await Promise.all([
+      const [assignment, attendance, grade, course] = await Promise.all([
         persistence.assignmentFindOne({ subjectId: subject._id }),
         persistence.attendanceFindOne({ subjectId: subject._id }),
         persistence.gradeFindOne({ subjectId: subject._id }),
+        persistence.courseFindOne({ subjectId: subject._id }),
       ]);
       const value = subject.toObject?.() || subject;
-      return { ...value, isInUse: Boolean(assignment || attendance || grade) };
+      return { ...value, isInUse: Boolean(assignment || attendance || grade || course) };
     }));
   };
   
@@ -153,12 +154,13 @@ function createAcademicService(dependencies) {
   const deleteSubject = async (actor, id) => {
     const subject = await scopedDocument('subject', actor, id);
     if (!subject) throw new ApiError(404, 'Không tìm thấy môn');
-    const [assignment, attendance, grade] = await Promise.all([
+    const [assignment, attendance, grade, course] = await Promise.all([
       persistence.assignmentFindOne({ schoolId: subject.schoolId, subjectId: id }),
       persistence.attendanceFindOne({ schoolId: subject.schoolId, subjectId: id }),
       persistence.gradeFindOne({ schoolId: subject.schoolId, subjectId: id }),
+      persistence.courseFindOne({ schoolId: subject.schoolId, subjectId: id }),
     ]);
-    if (assignment || attendance || grade) {
+    if (assignment || attendance || grade || course) {
       throw new ApiError(409, 'Không thể xóa môn đang được phân công hoặc đã có dữ liệu điểm danh, điểm số');
     }
     await persistence.subjectDeleteById(id);

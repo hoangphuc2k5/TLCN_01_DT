@@ -42,6 +42,10 @@ class AcademicRepository {
     return this.shared.gradeRepo.findOne(arg1);
   }
 
+  courseFindOne(arg1) {
+    return this.models.course.findOne(arg1);
+  }
+
   timetableFindOne(arg1) {
     return this.shared.timetableRepo.findOne(arg1);
   }
