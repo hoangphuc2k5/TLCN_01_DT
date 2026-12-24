@@ -105,8 +105,12 @@ function createTeachingScheduleService(dependencies) {
   
   const schedule = async (actor, query) => {
     const days = dates.daysBetween(query.fromDate, query.toDate);
-    const scope = await scopeFor(actor, query);
-    const teacherId = query.teacherId ? objectId(query.teacherId, 'teacherId') : null;
+    const scoped = await scopeFor(actor, query);
+    const scope = scoped.filter || scoped;
+    const teacherRoles = [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER];
+    const teacherId = scoped.teacherId || (query.teacherId
+      ? objectId(query.teacherId, 'teacherId')
+      : teacherRoles.includes(actor.role) ? objectId(actor._id, 'teacherId') : null);
     const tables = await persistence.tablesFind({ $and: [scope, approved] }, populate);
     // Reuse class/tenant scope for exceptions, even if a weekly table is currently a draft.
     const remap = value => {
@@ -116,7 +120,7 @@ function createTeachingScheduleService(dependencies) {
         ['classId', 'academicYearId'].includes(key) ? `makeup.${key}` : key, remap(child),
       ]));
     };
-    const makeupScope = remap(scope.$and);
+    const makeupScope = remap(scope.$and || [scope]);
     if (teacherId) makeupScope.push({ 'makeup.teacherId': teacherId });
     const makeups = await persistence.makeupsFind({ $and: makeupScope, ...approved, type: 'MAKEUP_CLASS', 'makeup.date': { $gte: days[0], $lte: days.at(-1) } }, ['classId', 'subjectId', 'teacherId', 'academicYearId'].map(field => ({ path: `makeup.${field}`, select: 'name' })));
     const schoolIds = [...new Set(tables.map(t => String(t.schoolId)))];
