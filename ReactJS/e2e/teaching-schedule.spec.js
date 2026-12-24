@@ -7,19 +7,35 @@ async function login(page, account) {
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 }
-async function showSchedule(page, end = '2026-09-08') {
+function nextMonday() {
+  const date = new Date();
+  date.setUTCHours(0, 0, 0, 0);
+  const days = (8 - date.getUTCDay()) % 7 || 7;
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+function nextDay(dateString) {
+  const date = new Date(`${dateString}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+const localToday = page => page.evaluate(() => {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+});
+async function showSchedule(page, fromDate = '2026-09-07', end = '2026-09-08') {
   const initialSchedule = page.waitForResponse(r => r.url().includes('/timetables/schedule?'));
   await page.goto('/timetable');
   await initialSchedule;
   const loadButton = page.getByRole('button', { name: 'Xem lịch', exact: true });
   await expect(loadButton).toBeEnabled();
-  await page.getByLabel('Lịch từ ngày').fill('2026-09-07');
+  await page.getByLabel('Lịch từ ngày').fill(fromDate);
   await page.getByLabel('Lịch đến ngày').fill(end);
   const [response] = await Promise.all([
     page.waitForResponse(response => {
       const url = new URL(response.url());
       return url.pathname.endsWith('/timetables/schedule')
-        && url.searchParams.get('fromDate') === '2026-09-07';
+        && url.searchParams.get('fromDate') === fromDate;
     }),
     loadButton.click(),
   ]);
@@ -36,13 +52,15 @@ test('teacher submits absence and structured makeup; admin approval updates pare
   const parentContext = await browser.newContext();
   try {
     const teacher = await teacherContext.newPage(), admin = await adminContext.newPage(), parent = await parentContext.newPage();
+    const absenceDate = nextMonday(), makeupDate = nextDay(absenceDate);
     await login(teacher, 'teacher0');
     await teacher.goto('/leave');
     await teacher.getByRole('button', { name: 'Gửi đơn', exact: true }).click();
     let dialog = teacher.getByRole('dialog');
+    await expect(dialog.getByLabel('Từ ngày', { exact: true })).toHaveAttribute('min', await localToday(teacher));
     await dialog.getByLabel('Lý do', { exact: true }).fill('QA teaching absence');
-    await dialog.getByLabel('Từ ngày', { exact: true }).fill('2026-09-07');
-    await dialog.getByLabel('Đến ngày', { exact: true }).fill('2026-09-07');
+    await dialog.getByLabel('Từ ngày', { exact: true }).fill(absenceDate);
+    await dialog.getByLabel('Đến ngày', { exact: true }).fill(absenceDate);
     const sent = teacher.waitForResponse(r => r.url().endsWith('/leave-requests') && r.request().method() === 'POST');
     await dialog.getByRole('button', { name: 'Đồng ý', exact: true }).click();
     expect((await sent).status()).toBe(201);
@@ -60,10 +78,11 @@ test('teacher submits absence and structured makeup; admin approval updates pare
     await dialog.getByLabel('Loại đơn', { exact: true }).press('ArrowDown');
     await teacher.getByText('Đề xuất dạy bù', { exact: true }).last().click();
     await dialog.getByLabel('Lý do', { exact: true }).fill('QA makeup lesson');
-    await dialog.getByLabel('Ngày nghỉ cần dạy bù', { exact: true }).fill('2026-09-07');
+    await dialog.getByLabel('Ngày nghỉ cần dạy bù', { exact: true }).fill(absenceDate);
+    await expect(dialog.getByLabel('Ngày dạy bù', { exact: true })).toHaveAttribute('min', makeupDate);
     await dialog.getByLabel('Tiết nghỉ', { exact: true }).press('ArrowDown');
     await teacher.getByText('QA Class 0 · Tiết 1 · QA Math', { exact: true }).click();
-    await dialog.getByLabel('Ngày dạy bù', { exact: true }).fill('2026-09-08');
+    await dialog.getByLabel('Ngày dạy bù', { exact: true }).fill(makeupDate);
     await dialog.getByLabel('Phòng dạy bù', { exact: true }).fill('QA Makeup Room');
     await expect(dialog.getByText('10/10 tiết còn trống theo lịch đã duyệt', { exact: true })).toBeVisible();
     await dialog.getByLabel('Tiết dạy bù', { exact: true }).locator('xpath=ancestor::div[contains(@class,"ant-select-selector")]').click();
@@ -78,7 +97,7 @@ test('teacher submits absence and structured makeup; admin approval updates pare
     await row.getByRole('button', { name: 'Duyệt', exact: true }).click();
     await expect(row.getByText('Đã duyệt', { exact: true })).toBeVisible();
     await login(parent, 'parent0');
-    await showSchedule(parent);
+    await showSchedule(parent, absenceDate, makeupDate);
     await expect(parent.getByText('Nghỉ dạy', { exact: true })).toBeVisible();
     await expect(parent.getByText('Dạy bù', { exact: true })).toBeVisible();
     await expect(parent.getByText('QA Makeup Room', { exact: true })).toBeVisible();
