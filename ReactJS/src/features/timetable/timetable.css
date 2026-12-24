@@ -51,19 +51,23 @@
   max-width: 100%;
   height: auto;
   min-height: 24px;
-  padding: 0 2px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
   font-size: 12px;
+  font-weight: 500;
   line-height: 1.3;
   white-space: normal;
 }
 
 .timetable-absence-action.ant-btn:not(:disabled) {
   color: #a0131b;
+  background: #fff0f1;
 }
 
 .timetable-absence-action.ant-btn:not(:disabled):hover {
   color: #851019;
-  text-decoration: underline;
+  background: #fce0e4;
 }
 
 .timetable-absence-action.ant-btn:focus-visible {
@@ -150,6 +154,66 @@
   color: inherit;
   font: inherit;
   overflow-wrap: anywhere;
+}
+
+.timetable-lesson-dated {
+  container: timetable-lesson / inline-size;
+  border: 1px solid hsl(var(--subject-hue) 30% 85%);
+  border-inline-start: 3px solid hsl(var(--subject-hue) 46% 48%);
+  border-radius: 8px;
+  background: hsl(var(--subject-hue) 40% 97%);
+  margin-block-end: 0;
+}
+
+.timetable-lesson-dated + .timetable-lesson-dated {
+  margin-block-start: 6px;
+}
+
+.timetable-lesson-dated .timetable-lesson-main {
+  gap: 3px;
+  padding: 7px 8px;
+}
+
+.timetable-lesson-dated .timetable-lesson-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px 6px;
+  align-items: start;
+}
+
+.timetable-lesson-dated .timetable-lesson-heading strong {
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.timetable-lesson-dated .timetable-lesson-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  color: #445369;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.timetable-lesson-room {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  max-width: 100%;
+}
+
+@container timetable-lesson (min-width: 142px) {
+  .timetable-lesson-dated .timetable-lesson-heading {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .timetable-lesson-dated .timetable-lesson-heading strong {
+    padding-block-start: 2px;
+  }
+
+  .timetable-lesson-dated .timetable-absence-action.ant-btn {
+    order: 0;
+  }
 }
 
 button.timetable-lesson-main {

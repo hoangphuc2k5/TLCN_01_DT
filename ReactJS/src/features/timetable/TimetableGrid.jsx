@@ -1,10 +1,10 @@
-import { LockOutlined, UnlockOutlined } from '@ant-design/icons';
+import { EnvironmentOutlined, LockOutlined, UnlockOutlined } from '@ant-design/icons';
 import { Button } from 'antd';
 import { entityId, slotKey, subjectColor, weekdays } from './timetable-grid';
 
 export default function TimetableGrid({
   slots, days, periods, subjects, teachers, view, selected, conflicts,
-  onSelect, onMove, onLock, onRemove, onPlace, onEditClass, label, dayLabels, lessonDetails,
+  onSelect, onMove, onLock, onRemove, onPlace, onEditClass, label, dayLabels, lessonHeaderAction, lessonDetails,
 }) {
   const cells = Map.groupBy(slots, slotKey);
   return <div className="timetable-grid-wrap" role={label ? 'region' : undefined} aria-label={label} tabIndex={label ? 0 : undefined}>
@@ -27,7 +27,8 @@ export default function TimetableGrid({
             {lessons.map(slot => {
               const subject = slot.subjectId?.name || subjects?.get(entityId(slot.subjectId)) || 'Môn học';
               const teacher = slot.teacherId?.name || teachers?.get(entityId(slot.teacherId)) || 'Giáo viên';
-              return <div key={slot.key || slot.classId || key} className="timetable-lesson" style={{ '--subject-hue': subjectColor(entityId(slot.subjectId)) }}>
+              const lessonContext = view === 'teacher' ? slot.className : teacher;
+              return <div key={slot.key || slot.classId || key} className={`timetable-lesson${slot.date ? ' timetable-lesson-dated' : ''}`} style={{ '--subject-hue': subjectColor(entityId(slot.subjectId)) }}>
                 {onSelect ? <button type="button" className="timetable-lesson-main"
                   draggable={!slot.locked} aria-pressed={selected === key}
                   onDragStart={event => {
@@ -37,7 +38,14 @@ export default function TimetableGrid({
                   onClick={() => selected && selected !== key ? onMove(selected, coordinate) : onSelect(selected ? null : key)}>
                   <strong>{subject}</strong><span>{teacher}{slot.room && ` · ${slot.room}`}</span>
                 </button> : <div className="timetable-lesson-main">
-                  <strong>{subject}</strong><span>{view === 'teacher' ? slot.className : teacher}{slot.room && ` · ${slot.room}`}</span>
+                  <div className="timetable-lesson-heading">
+                    <strong>{subject}</strong>
+                    {lessonHeaderAction?.(slot)}
+                  </div>
+                  {slot.date ? <span className="timetable-lesson-context">
+                    <span>{lessonContext}</span>
+                    {slot.room && <span className="timetable-lesson-room"><EnvironmentOutlined aria-hidden="true" /><span>{slot.room}</span></span>}
+                  </span> : <span>{lessonContext}{slot.room && ` · ${slot.room}`}</span>}
                   {lessonDetails?.(slot)}
                 </div>}
                 {onEditClass && <Button type="text" size="small" className="timetable-no-print"
