@@ -85,7 +85,13 @@ test('teacher requests absence and makeup from the original timetable slot', asy
   await login(page, '2026-11-09', '/timetable');
   const grid = page.getByRole('table', { name: 'Bảng thời khóa biểu 09/11 – 15/11' });
   const source = grid.locator('[data-slot="1:2"]');
-  await source.getByRole('button', { name: /Xin nghỉ tiết 2/ }).click();
+  const absenceButton = source.getByRole('button', { name: /Xin nghỉ tiết 2/ });
+  await expect(absenceButton).toHaveCSS('color', 'rgb(160, 19, 27)');
+  const buttonBounds = await absenceButton.boundingBox();
+  const subjectBounds = await source.getByText('QA Partial Subject', { exact: true }).boundingBox();
+  expect(buttonBounds.y + buttonBounds.height).toBeLessThanOrEqual(subjectBounds.y);
+  expect(buttonBounds.x + buttonBounds.width).toBeGreaterThanOrEqual(subjectBounds.x + subjectBounds.width - 1);
+  await absenceButton.click();
   let dialog = page.getByRole('dialog', { name: 'Xin nghỉ tiết dạy' });
   await expect(dialog).toContainText(`Tiết 2 ngày 09/11/2026 · ${classA}`);
   await dialog.getByLabel('Lý do').fill('Xin nghỉ trực tiếp từ TKB');
