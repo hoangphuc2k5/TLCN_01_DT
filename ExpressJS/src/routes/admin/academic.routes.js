@@ -13,8 +13,10 @@ const register1 = router => {
   router.get('/subjects', controller.listSubjects);
   router.post('/subjects', authorizePermissionAction('create', PERMISSIONS.MANAGE_STRUCTURE), controller.createSubject);
   router.put('/subjects/:id', authorizePermissionAction('update', PERMISSIONS.MANAGE_STRUCTURE), controller.updateSubject);
+  router.delete('/subjects/:id', authorizePermissionAction('delete', PERMISSIONS.MANAGE_STRUCTURE), controller.deleteSubject);
   router.get('/assignments', controller.listAssignments);
   router.post('/assignments', authorizePermissionAction('create', PERMISSIONS.MANAGE_STRUCTURE), controller.createAssignment);
+  router.put('/assignments/:id', authorizePermissionAction('update', PERMISSIONS.MANAGE_STRUCTURE), controller.updateAssignment);
   router.delete('/assignments/:id', authorizePermissionAction('delete', PERMISSIONS.MANAGE_STRUCTURE), controller.deleteAssignment);
 };
 

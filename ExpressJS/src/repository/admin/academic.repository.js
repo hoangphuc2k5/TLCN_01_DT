@@ -22,12 +22,37 @@ class AcademicRepository {
     return this.shared.academicYearRepo.create(arg1);
   }
 
-  studentsFind(arg1) {
-    return this.models["user"].find(arg1).select('classId');
+  studentsFind(arg1, options = {}) {
+    const query = this.models["user"].find(arg1).select('classId');
+    return options.limit ? query.limit(options.limit) : query;
   }
 
   assignmentsFind(arg1, arg2) {
     return this.shared.assignmentRepo.find(arg1, arg2);
+  }
+
+  assignmentFindOne(arg1) {
+    return this.shared.assignmentRepo.findOne(arg1);
+  }
+
+  attendanceFindOne(arg1) {
+    return this.shared.attendanceRepo.findOne(arg1);
+  }
+
+  gradeFindOne(arg1) {
+    return this.shared.gradeRepo.findOne(arg1);
+  }
+
+  courseFindOne(arg1) {
+    return this.models.course.findOne(arg1);
+  }
+
+  timetableFindOne(arg1) {
+    return this.shared.timetableRepo.findOne(arg1);
+  }
+
+  subjectDeleteById(arg1) {
+    return this.shared.subjectRepo.deleteById(arg1);
   }
 
   listClassesFind(arg1, arg2) {
@@ -72,6 +97,10 @@ class AcademicRepository {
 
   createAssignmentCreate(arg1) {
     return this.shared.assignmentRepo.create(arg1);
+  }
+
+  assignmentUpdateById(arg1, arg2) {
+    return this.shared.assignmentRepo.updateById(arg1, arg2);
   }
 
   deleteAssignmentDeleteById(arg1) {
