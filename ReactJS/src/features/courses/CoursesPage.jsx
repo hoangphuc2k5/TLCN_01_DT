@@ -119,8 +119,10 @@ const CourseDetail = ({ id }) => {
     </Card>
     {student && results.length > 0 && <Card size="small"><Typography.Text strong>Tiến độ bài tập và kiểm tra · {results.filter(row => row.completed).length}/{results.length} đã nộp</Typography.Text><Progress percent={Math.round(results.filter(row => row.completed).length / results.length * 100)} /></Card>}
     {(permissions.attendance || permissions.grades) && <Card title="Học vụ" size="small">
-      {permissions.attendance && <div className="course-activity"><div className="course-activity-icon"><CheckSquareOutlined /></div><Button type="link" className="course-activity-title" onClick={() => setAcademicTool('attendance')}>Điểm danh</Button></div>}
-      {permissions.grades && <div className="course-activity"><div className="course-activity-icon"><EditOutlined /></div><Button type="link" className="course-activity-title" onClick={() => setAcademicTool('grades')}>Sổ điểm</Button></div>}
+      <div className="course-academic-tools">
+        {permissions.attendance && <div className="course-activity"><div className="course-activity-icon"><CheckSquareOutlined /></div><Button type="link" className="course-activity-title" onClick={() => setAcademicTool('attendance')}>Điểm danh</Button></div>}
+        {permissions.grades && <div className="course-activity"><div className="course-activity-icon"><EditOutlined /></div><Button type="link" className="course-activity-title" onClick={() => setAcademicTool('grades')}>Sổ điểm</Button></div>}
+      </div>
     </Card>}
     <div className="course-sections">
       {permissions.manage && <div><Button type="primary" icon={<PlusOutlined />} onClick={() => openSection(null)}>Thêm chương</Button></div>}

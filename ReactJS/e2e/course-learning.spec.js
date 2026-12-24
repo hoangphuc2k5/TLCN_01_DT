@@ -21,6 +21,11 @@ test('attendance and gradebook stay scoped to the selected course for teachers a
     const loaded = teacher.waitForResponse(r => /\/v1\/api\/courses\/[a-f0-9]+$/.test(r.url()));
     await teacher.getByRole('button', { name: /QA Math.*QA Class 0/ }).click();
     const course = (await (await loaded).json()).data;
+    const academicTools = teacher.locator('.course-academic-tools');
+    await expect(academicTools.getByRole('button', { name: 'Điểm danh', exact: true })).toBeVisible();
+    await expect(academicTools.getByRole('button', { name: 'Sổ điểm', exact: true })).toBeVisible();
+    const desktopColumns = await academicTools.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length);
+    expect(desktopColumns).toBe(2);
     const attendanceRead = teacher.waitForResponse(r => r.url().includes('/v1/api/attendance?'));
     await teacher.getByRole('button', { name: 'Điểm danh', exact: true }).click();
     let dialog = teacher.getByRole('dialog');
