@@ -8,6 +8,7 @@ import { getCoursesApi, getCourseApi, createCourseSectionApi, updateCourseSectio
 import AttendancePage from '../attendance/AttendancePage';
 import GradesPage from '../grades/GradesPage';
 import { can, canVisit } from '../../utils/permissions';
+import { ROLES } from '../../constants/roles';
 import './courses.css';
 
 const itemType = item => item.type === 'MATERIAL' ? 'materials' : item.type === 'ASSIGNMENT' ? 'assignments' : item.activityType === 'HOMEWORK' ? 'practice' : 'exams';
@@ -147,7 +148,8 @@ const CourseDetail = ({ id }) => {
 const CourseList = () => {
   const navigate = useNavigate();
   const user = useSelector(state => state.auth.user);
-  const sharedTools = [
+  const courseScopedRoles = [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER, ROLES.STUDENT, ROLES.PARENT];
+  const sharedTools = courseScopedRoles.includes(user?.role) ? [] : [
     { path: '/attendance', label: 'Chuyên cần tổng hợp' },
     { path: '/grades', label: 'Sổ điểm tổng hợp' },
     { path: '/materials', label: 'Học liệu dùng chung' },
