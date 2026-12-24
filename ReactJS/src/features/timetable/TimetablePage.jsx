@@ -123,6 +123,7 @@ export default function TimetablePage() {
         </> },
         ...(canViewDated ? [{ key: 'dated', label: 'Lịch theo tuần', destroyOnHidden: true, children: <DatedSchedulePanel active={tab === 'dated'}
           gridView={personalGrid ? view : undefined}
+          canRequestLeave={teacher && can(user, 'leave', 'create')}
           classId={!personalGrid && view === 'class' ? classFilter : undefined} teacherId={!personalGrid && view === 'teacher' ? teacherFilter : undefined} /> }] : []),
       ]} />
       <Modal open={Boolean(chosen)} title={chosen && `Lập thời khóa biểu · ${chosen.name}`} width={1150} footer={null}

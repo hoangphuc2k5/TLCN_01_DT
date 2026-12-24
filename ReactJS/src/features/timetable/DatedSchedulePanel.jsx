@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Card, Empty, Input, Select, Space, Spin, Table, Tag, message } from 'antd';
 import dayjs from 'dayjs';
 import { getAcademicYearsApi, getDatedScheduleApi } from '../../services/api.service';
+import LeaveRequestModal from '../leave/LeaveRequestModal';
 import DatedTimetableGrid from './DatedTimetableGrid';
 import { exportTimetableCsv } from './timetable-export';
 import { scheduleKinds as kinds } from './timetable-grid';
@@ -35,11 +36,12 @@ const generateWeeks = (year) => {
   return list;
 };
 
-export default function DatedSchedulePanel({ classId, teacherId, active, gridView }) {
+export default function DatedSchedulePanel({ classId, teacherId, active, gridView, canRequestLeave }) {
   const [fromDate, setFrom] = useState(dayjs().format('YYYY-MM-DD'));
   const [toDate, setTo] = useState(dayjs().add(6, 'day').format('YYYY-MM-DD'));
   const [rows, setRows] = useState([]);
   const [displayedRange, setDisplayedRange] = useState(null);
+  const [leaveSlot, setLeaveSlot] = useState(null);
   const [loading, setLoading] = useState(false);
   const [years, setYears] = useState([]);
   const [selectedYearId, setSelectedYearId] = useState(null);
@@ -175,7 +177,8 @@ export default function DatedSchedulePanel({ classId, teacherId, active, gridVie
       </Space>
       <div className={active ? 'timetable-print' : undefined}>
       {gridView ? <Spin spinning={loading}>
-        {rows.length && displayedRange ? <DatedTimetableGrid rows={rows} {...displayedRange} view={gridView} /> :
+        {rows.length && displayedRange ? <DatedTimetableGrid rows={rows} {...displayedRange} view={gridView}
+          onRequestLeave={canRequestLeave && !loading ? setLeaveSlot : undefined} /> :
           <Empty description={loading ? 'Đang tải lịch…' : 'Chưa có lịch cho khoảng thời gian này'} />}
       </Spin> : <Table
         size="small"
@@ -197,6 +200,8 @@ export default function DatedSchedulePanel({ classId, teacherId, active, gridVie
         ]}
       />}
       </div>
+      {canRequestLeave && leaveSlot && <LeaveRequestModal slot={leaveSlot} onClose={() => setLeaveSlot(null)}
+        onCreated={() => loadSchedule(displayedRange.fromDate, displayedRange.toDate)} />}
     </Card>
   );
 }

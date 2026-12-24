@@ -37,6 +37,18 @@
   margin: 0;
 }
 
+.timetable-request-action.ant-btn {
+  justify-self: start;
+  max-width: 100%;
+  min-height: 32px;
+  height: auto;
+  white-space: normal;
+}
+
+@media (pointer: coarse) {
+  .timetable-request-action.ant-btn { min-height: 44px; }
+}
+
 .timetable-config {
   display: grid;
   grid-template-columns: minmax(220px, 1fr) auto;

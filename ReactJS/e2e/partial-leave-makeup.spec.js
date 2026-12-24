@@ -40,14 +40,14 @@ test.beforeAll(async ({ request }, testInfo) => {
   teacherHeaders = { Authorization: `Bearer ${(await teacherLogin.json()).data.access_token}` };
 });
 
-async function login(page, date) {
+async function login(page, date, path = '/leave') {
   await page.clock.setFixedTime(new Date(`${date}T01:00:00Z`));
   await page.goto('/login');
   await page.getByLabel('Email', { exact: true }).fill(`${teacherAccount}@test.invalid`);
   await page.getByLabel('Mật khẩu', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await page.goto('/leave');
+  await page.goto(path);
 }
 async function choose(page, label, text) {
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
@@ -78,6 +78,47 @@ async function openMakeup(page, source, date) {
   await dialog.getByLabel('Phòng dạy bù', { exact: true }).fill('Busy Room');
   return dialog;
 }
+
+test('teacher requests absence and makeup from the original timetable slot', async ({ page, request }) => {
+  test.setTimeout(60000);
+  await page.setViewportSize({ width: 360, height: 1000 });
+  await login(page, '2026-11-09', '/timetable');
+  const grid = page.getByRole('table', { name: 'Bảng thời khóa biểu 09/11 – 15/11' });
+  const source = grid.locator('[data-slot="1:2"]');
+  await source.getByRole('button', { name: /Xin nghỉ tiết 2/ }).click();
+  let dialog = page.getByRole('dialog', { name: 'Xin nghỉ tiết dạy' });
+  await expect(dialog).toContainText(`Tiết 2 ngày 09/11/2026 · ${classA}`);
+  await dialog.getByLabel('Lý do').fill('Xin nghỉ trực tiếp từ TKB');
+  const requestAbsence = page.waitForResponse(r => r.url().endsWith('/leave-requests') && r.request().method() === 'POST');
+  await dialog.getByRole('button', { name: 'Gửi đơn', exact: true }).click();
+  const absence = await requestAbsence;
+  expect(absence.status()).toBe(201);
+  expect(absence.request().postDataJSON()).toMatchObject({ type: 'TEACHER_ABSENCE', absenceScope: 'PERIODS', fromDate: '2026-11-09', toDate: '2026-11-09', absenceSlots: [{ timetableId: tableA, date: '2026-11-09', period: 2 }] });
+  await expect(dialog).toBeHidden();
+  await expect(source.getByRole('button', { name: /Đề xuất dạy bù/ })).toHaveCount(0);
+  const absenceId = (await absence.json()).data._id;
+  expect((await request.patch(`/v1/api/leave-requests/${absenceId}/review`, { headers, data: { status: 'APPROVED' } })).status()).toBe(200);
+  await page.getByRole('button', { name: 'Xem lịch', exact: true }).click();
+  await source.getByRole('button', { name: /Đề xuất dạy bù cho tiết 2/ }).click();
+  dialog = page.getByRole('dialog', { name: 'Đề xuất dạy bù' });
+  await expect(dialog).toContainText(`Tiết 2 ngày 09/11/2026 · ${classA}`);
+  await expect(dialog.getByLabel('Tiết nghỉ', { exact: true })).toHaveCount(0);
+  await dialog.getByLabel('Lý do').fill('Dạy bù trực tiếp từ TKB');
+  await dialog.getByLabel('Ngày dạy bù', { exact: true }).fill('2026-11-10');
+  await choose(page, 'Tiết dạy bù', 'Tiết 7 · Trống');
+  const requestMakeup = page.waitForResponse(r => r.url().endsWith('/leave-requests') && r.request().method() === 'POST');
+  await dialog.getByRole('button', { name: 'Gửi đơn', exact: true }).click();
+  const makeup = await requestMakeup;
+  expect(makeup.status()).toBe(201);
+  expect(makeup.request().postDataJSON()).toMatchObject({ type: 'MAKEUP_CLASS', makeup: { absenceId, timetableId: tableA, originalDate: '2026-11-09', originalPeriod: 2, date: '2026-11-10', period: 7 } });
+  await expect(dialog).toBeHidden();
+  const makeupId = (await makeup.json()).data._id;
+  expect((await request.patch(`/v1/api/leave-requests/${makeupId}/review`, { headers, data: { status: 'APPROVED' } })).status()).toBe(200);
+  await page.getByRole('button', { name: 'Xem lịch', exact: true }).click();
+  await expect(grid.locator('[data-slot="2:7"]')).toContainText('Dạy bù');
+  await expect(grid.locator('[data-slot="1:1"]')).not.toContainText('Nghỉ dạy');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(361);
+});
 
 for (const [index, width] of [360, 768, 1280].entries()) {
   test(`partial leave and available makeup selection persist correctly at ${width}px`, async ({ page, request }) => {
