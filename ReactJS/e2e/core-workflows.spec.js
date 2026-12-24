@@ -100,7 +100,10 @@ test('student opens a personal grades page from the sidebar', async ({ page }) =
   const math = panel.getByRole('row').filter({ hasText: 'QA Math' });
   await expect(math.getByRole('cell', { name: '8', exact: true })).toBeVisible();
   await expect(math).toContainText('QA Class 0');
-  await expect(math).toContainText('2026-2027');
+  await expect(panel.getByRole('heading', { name: 'Năm học 2026-2027' })).toBeVisible();
+  const term = panel.getByRole('region', { name: 'Học kỳ 1 · 2026-2027' });
+  await expect(term.getByText('Điểm TB học kỳ', { exact: true })).toBeVisible();
+  await expect(term.getByText('Hạnh kiểm', { exact: true })).toBeVisible();
   await expect(panel.getByRole('columnheader', { name: 'Học sinh', exact: true })).toHaveCount(0);
   await expect(page.getByText('Bảng tổng kết ĐTB & Học lực cả lớp', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Nhập điểm trực tiếp' })).toHaveCount(0);
@@ -124,6 +127,43 @@ test('student opens a personal grades page from the sidebar', async ({ page }) =
     await expect(panel).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
   }
+});
+
+test('student grades separate academic years and semesters with a summary after each table', async ({ page }) => {
+  await login(page, 'student0');
+  const currentYear = { _id: '2026', name: '2026-2027', startDate: '2026-08-01' };
+  const pastYear = { _id: '2025', name: '2025-2026', startDate: '2025-08-01' };
+  const grade = (academicYearId, semester, name, average) => ({
+    _id: `${academicYearId}-${semester}-${name}`, academicYearId, semester,
+    subjectId: { name }, classId: { name: 'Lớp QA' }, average,
+  });
+  await page.route('**/v1/api/academic-years', route => route.fulfill({ json: { EC: 0, data: [pastYear, currentYear] } }));
+  await page.route('**/v1/api/grades', route => route.fulfill({ json: { EC: 0, data: [
+    grade(currentYear._id, 1, 'Toán', 9), grade(currentYear._id, 1, 'Ngữ văn', 6),
+    grade(currentYear._id, 2, 'Tin học', 5), grade(pastYear._id, 1, 'Vật lí', 8.5),
+  ] } }));
+  await page.route('**/v1/api/conduct', route => route.fulfill({ json: { EC: 0, data: [
+    { academicYearId: currentYear, semester: 1, rating: 'TOT' },
+    { academicYearId: currentYear, semester: 2, rating: 'KHA' },
+    { academicYearId: pastYear, semester: 2, rating: 'TRUNG_BINH' },
+  ] } }));
+
+  await page.goto('/grades');
+  const panel = page.getByRole('region', { name: 'Bảng điểm cá nhân' });
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Năm học 2026-2027', 'Năm học 2025-2026']);
+  await expect(panel.getByRole('table')).toHaveCount(4);
+  for (const [term, subject, average, conduct, classification] of [
+    ['Học kỳ 1 · 2026-2027', 'Toán', '7,5', 'Tốt', 'KHÁ'],
+    ['Học kỳ 2 · 2026-2027', 'Tin học', '5', 'Khá', 'TRUNG BÌNH'],
+    ['Học kỳ 1 · 2025-2026', 'Vật lí', '8,5', 'Chưa có', 'GIỎI'],
+  ]) {
+    const section = panel.getByRole('region', { name: term, exact: true });
+    await expect(section.getByRole('table').getByRole('row').filter({ hasText: subject })).toBeVisible();
+    await expect(section.locator('dl dd')).toHaveText([average, conduct, classification]);
+  }
+  const conductOnly = panel.getByRole('region', { name: 'Học kỳ 2 · 2025-2026', exact: true });
+  await expect(conductOnly.getByText('Chưa có điểm môn học')).toBeVisible();
+  await expect(conductOnly.locator('dl dd')).toHaveText(['—', 'Trung bình', '—']);
 });
 
 test('parent dashboard excludes stale foreign child and receives class notice', async ({ page }) => {

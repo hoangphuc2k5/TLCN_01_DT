@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Select, Space, message } from 'antd';
+import { Alert, Button, Empty, Select, Skeleton, Space, Typography, message } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { useSelector } from 'react-redux';
-import { downloadExport, getAcademicYearsApi, getGradesApi } from '../../services/api.service';
+import { downloadExport, getAcademicYearsApi, getConductApi, getGradesApi } from '../../services/api.service';
 import { canExport } from '../../utils/permissions';
-import GradeResultsTable from './GradeResultsTable';
+import StudentSemesterGrades from './StudentSemesterGrades';
+import { groupStudentSemesters } from './grade-summary';
+import './student-grades.css';
 
 const semesters = [{ value: 1, label: 'Học kỳ 1' }, { value: 2, label: 'Học kỳ 2' }];
 
@@ -14,6 +16,7 @@ export default function StudentGradesPage() {
   const [academicYearId, setAcademicYearId] = useState();
   const [semester, setSemester] = useState();
   const [result, setResult] = useState(null);
+  const [conduct, setConduct] = useState(null);
   const [revision, setRevision] = useState(0);
   const params = useMemo(() => ({ ...(academicYearId && { academicYearId }), ...(semester && { semester }) }), [academicYearId, semester]);
 
@@ -36,9 +39,23 @@ export default function StudentGradesPage() {
     return () => { active = false; };
   }, [params, revision]);
 
+  useEffect(() => {
+    let active = true;
+    getConductApi().then(response => {
+      if (response?.EC !== 0) throw new Error(response?.EM || 'Không tải được hạnh kiểm');
+      if (active) setConduct({ revision, rows: response.data || [] });
+    }).catch(() => {
+      if (active) setConduct({ revision, rows: [], unavailable: true });
+    });
+    return () => { active = false; };
+  }, [revision]);
+
   const loading = !result || result.params !== params || result.revision !== revision;
   const rows = loading ? [] : result.rows;
-  const yearNames = new Map(years.map(year => [String(year._id), year.name]));
+  const conductLoading = !conduct || conduct.revision !== revision;
+  const conductUnavailable = !conductLoading && conduct.unavailable;
+  const groups = groupStudentSemesters(rows, conductLoading ? [] : conduct.rows, years, params);
+  const retry = () => setRevision(count => count + 1);
 
   return <section className="app-page-content" aria-label="Bảng điểm cá nhân">
     <Space wrap style={{ marginBottom: 16 }}>
@@ -52,8 +69,19 @@ export default function StudentGradesPage() {
         catch { message.error('Xuất Excel thất bại'); }
       }}>Xuất Excel</Button>}
     </Space>
-    {!loading && result.error ? <Alert type="error" showIcon message={result.error}
-      action={<Button onClick={() => setRevision(count => count + 1)}>Thử lại</Button>} /> :
-      <GradeResultsTable rows={rows} studentView yearNames={yearNames} loading={loading} />}
+    {loading || conductLoading ? <Skeleton active paragraph={{ rows: 4 }} /> : result.error ?
+      <Alert type="error" showIcon message={result.error} action={<Button onClick={retry}>Thử lại</Button>} /> : <>
+        {conductUnavailable && <Alert type="warning" showIcon message="Không tải được hạnh kiểm"
+          action={<Button onClick={retry}>Thử lại</Button>} style={{ marginBottom: 16 }} />}
+        {groups.length ? <div className="student-grade-years">
+          {groups.map(year => <section key={year.id} aria-labelledby={`student-grade-year-${year.id}`}>
+            <Typography.Title level={2} id={`student-grade-year-${year.id}`}>Năm học {year.name}</Typography.Title>
+            <div className="student-grade-semesters">
+              {year.semesters.map(period => <StudentSemesterGrades key={period.semester}
+                {...period} yearName={year.name} conductUnavailable={conductUnavailable} />)}
+            </div>
+          </section>)}
+        </div> : <Empty description="Chưa có điểm trong kỳ đã chọn" />}
+      </>}
   </section>;
 }

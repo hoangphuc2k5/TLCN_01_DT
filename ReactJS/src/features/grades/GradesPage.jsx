@@ -15,6 +15,7 @@ import GradeClassificationTag from './GradeClassificationTag';
 import GradebookPanel from './GradebookPanel';
 import GradeSummaryPanel from './GradeSummaryPanel';
 import StudentGradesPage from './StudentGradesPage';
+import { summarizeGradeAverages } from './grade-summary';
 
 const getClassificationTag = classification => <GradeClassificationTag classification={classification} />;
 
@@ -88,17 +89,8 @@ const GradeManagementPage = ({ course, onEditStateChange }) => {
     });
 
     const stuList = [...stuMap.values()].map((st) => {
-      const scoreVals = Object.values(st.scores).filter((v) => v != null && !isNaN(v));
-      const gpa = scoreVals.length > 0 ? Number((scoreVals.reduce((a, b) => a + b, 0) / scoreVals.length).toFixed(2)) : null;
-      let classification = '—';
-      if (gpa != null) {
-        const minScore = Math.min(...scoreVals);
-        if (gpa >= 8.0 && minScore >= 6.5) classification = 'GIỎI';
-        else if (gpa >= 6.5 && minScore >= 5.0) classification = 'KHÁ';
-        else if (gpa >= 5.0 && minScore >= 3.5) classification = 'TRUNG BÌNH';
-        else classification = 'YẾU';
-      }
-      return { ...st, gpa, classification };
+      const { average, classification } = summarizeGradeAverages(Object.values(st.scores));
+      return { ...st, gpa: average, classification: classification || '—' };
     });
 
     const stats = { excellent: 0, good: 0, average: 0, weak: 0 };
