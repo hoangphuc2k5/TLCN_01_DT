@@ -86,6 +86,9 @@ test('class and subject CRUD keeps references and tenant fields under server con
   await rejects(() => s.deleteClass(f.admin, f.foreignClass._id), 404);
   await rejects(() => s.createSubject(f.admin, { name: 'Missing code' }), 400);
   const subject = await s.createSubject(f.admin, { name: 'Physics', code: 'PHY', gradeLevels: [10] });
+  const listedSubjects = await s.listSubjects(f.admin);
+  assert.equal(listedSubjects.find(row => String(row._id) === String(f.subject._id)).isInUse, true);
+  assert.equal(listedSubjects.find(row => String(row._id) === String(subject._id)).isInUse, false);
   assert.equal((await s.updateSubject(f.admin, subject._id, { name: 'Science', schoolId: f.foreignSchool._id })).name, 'Science');
   assert.equal(await s.deleteSubject(f.admin, subject._id), true);
   await rejects(() => s.deleteSubject(f.admin, f.subject._id), 409);

@@ -125,7 +125,16 @@ function createAcademicService(dependencies) {
   // Subjects
   const listSubjects = async (actor, query = {}) => {
     const filter = { $and: [await schoolScope(actor), query.schoolId ? { schoolId: objectId(query.schoolId) } : {}] };
-    return persistence.listSubjectsFind(filter);
+    const subjects = await persistence.listSubjectsFind(filter);
+    return Promise.all(subjects.map(async subject => {
+      const [assignment, attendance, grade] = await Promise.all([
+        persistence.assignmentFindOne({ subjectId: subject._id }),
+        persistence.attendanceFindOne({ subjectId: subject._id }),
+        persistence.gradeFindOne({ subjectId: subject._id }),
+      ]);
+      const value = subject.toObject?.() || subject;
+      return { ...value, isInUse: Boolean(assignment || attendance || grade) };
+    }));
   };
   
   const createSubject = async (actor, data) => {
@@ -181,7 +190,7 @@ function createAcademicService(dependencies) {
     }
     await reference(User, teacherId, schoolId, { role: { $in: [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER] } });
     await reference("class", classId, schoolId, { academicYearId: objectId(academicYearId) });
-    await reference("subject", subjectId, schoolId);
+    await reference("subject", subjectId, schoolId, { status: 'ACTIVE' });
     await reference("academic-year", academicYearId, schoolId);
     return persistence.createAssignmentCreate({
       schoolId,
@@ -204,7 +213,7 @@ function createAcademicService(dependencies) {
     };
     await reference(User, payload.teacherId, schoolId, { role: { $in: [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER] } });
     await reference('class', payload.classId, schoolId, { academicYearId: objectId(payload.academicYearId) });
-    await reference('subject', payload.subjectId, schoolId);
+    await reference('subject', payload.subjectId, schoolId, String(payload.subjectId) === String(current.subjectId) ? {} : { status: 'ACTIVE' });
     await reference('academic-year', payload.academicYearId, schoolId);
     return persistence.assignmentUpdateById(id, payload);
   };

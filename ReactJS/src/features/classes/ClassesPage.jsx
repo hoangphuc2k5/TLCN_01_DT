@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Form, Popconfirm, Space, Table, Tabs, message } from 'antd';
+import { Button, Form, Popconfirm, Space, Table, Tabs, Tag, message } from 'antd';
 import {
   getAcademicYearsApi,
   getAssignmentsApi,
@@ -10,6 +10,7 @@ import {
   deleteAssignmentApi,
   deleteClassApi,
   deleteSubjectApi,
+  updateSubjectApi,
 } from '../../services/api.service';
 import { useSelector } from 'react-redux';
 import { can } from '../../utils/permissions';
@@ -105,6 +106,18 @@ const ClassesPage = () => {
     }
   };
 
+  const setSubjectStatus = async (subject, status) => {
+    try {
+      const result = await updateSubjectApi(subject._id, { status });
+      if (result?.EC === 0) {
+        message.success(status === 'INACTIVE' ? 'Đã vô hiệu hóa môn học' : 'Đã kích hoạt môn học');
+        load();
+      } else message.error(result?.EM || 'Không cập nhật được trạng thái môn học');
+    } catch (error) {
+      message.error(error?.response?.data?.EM || error.message || 'Không cập nhật được trạng thái môn học');
+    }
+  };
+
   const rowActions = (row, onEdit, deleteApi, label, description) => (
     <Space size="small">
       {canUpdate && <Button type="link" onClick={() => onEdit(row)}>Sửa</Button>}
@@ -185,13 +198,37 @@ const ClassesPage = () => {
                       dataIndex: 'gradeLevels',
                       render: (v) => (v || []).join(', '),
                     },
+                    {
+                      title: 'Trạng thái',
+                      dataIndex: 'status',
+                      render: value => <Tag color={value === 'INACTIVE' ? 'default' : 'green'}>{value === 'INACTIVE' ? 'Đã vô hiệu hóa' : 'Đang dùng'}</Tag>,
+                    },
                     ...(canUpdate || canDelete ? [{
                       title: 'Thao tác',
-                      render: (_, row) => rowActions(row, (subject) => {
-                        setEditingSubject(subject);
-                        subjectForm.setFieldsValue({ ...subject, gradeLevels: subject.gradeLevels || [] });
-                        setOpenSubject(true);
-                      }, deleteSubjectApi, 'môn', 'Chỉ xóa được môn chưa có phân công, điểm danh hoặc điểm số.'),
+                      render: (_, row) => (
+                        <Space size="small">
+                          {canUpdate && <Button type="link" onClick={() => {
+                            setEditingSubject(row);
+                            subjectForm.setFieldsValue({ ...row, gradeLevels: row.gradeLevels || [] });
+                            setOpenSubject(true);
+                          }}>Sửa</Button>}
+                          {canUpdate && row.isInUse && row.status !== 'INACTIVE' && (
+                            <Popconfirm title="Vô hiệu hóa môn này?" description="Dữ liệu cũ được giữ lại, môn này không thể dùng cho phân công mới." okText="Vô hiệu hóa" cancelText="Hủy" onConfirm={() => setSubjectStatus(row, 'INACTIVE')}>
+                              <Button type="link">Vô hiệu hóa</Button>
+                            </Popconfirm>
+                          )}
+                          {canUpdate && row.status === 'INACTIVE' && (
+                            <Popconfirm title="Kích hoạt lại môn này?" okText="Kích hoạt" cancelText="Hủy" onConfirm={() => setSubjectStatus(row, 'ACTIVE')}>
+                              <Button type="link">Kích hoạt</Button>
+                            </Popconfirm>
+                          )}
+                          {canDelete && !row.isInUse && (
+                            <Popconfirm title="Xóa môn này?" description="Thao tác này không thể hoàn tác." okText="Xóa" cancelText="Hủy" okButtonProps={{ danger: true }} onConfirm={() => removeRow(deleteSubjectApi, row._id, 'môn')}>
+                              <Button type="link" danger>Xóa</Button>
+                            </Popconfirm>
+                          )}
+                        </Space>
+                      ),
                     }] : []),
                   ]}
                 />
