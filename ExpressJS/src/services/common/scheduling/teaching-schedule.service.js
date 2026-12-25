@@ -73,6 +73,7 @@ function createTeachingScheduleService(dependencies) {
 
   const prepareAbsence = async (actor, input, session = null) => {
     dates.daysBetween(input.fromDate, input.toDate, 366);
+    if (input.fromDate < dates.dateKey(new Date())) throw new ApiError(400, 'Không thể xin nghỉ dạy vào ngày đã qua');
     const scope = input.absenceScope ?? 'DAY';
     if (!['DAY', 'PERIODS'].includes(scope)) throw new ApiError(400, 'Phạm vi nghỉ không hợp lệ');
     if (scope === 'DAY') {
@@ -105,9 +106,18 @@ function createTeachingScheduleService(dependencies) {
   
   const schedule = async (actor, query) => {
     const days = dates.daysBetween(query.fromDate, query.toDate);
-    const scope = await scopeFor(actor, query);
-    const teacherId = query.teacherId ? objectId(query.teacherId, 'teacherId') : null;
-    const tables = await persistence.tablesFind({ $and: [scope, approved] }, populate);
+    const scoped = await scopeFor(actor, query);
+    const scope = scoped.filter || scoped;
+    const teacherRoles = [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER];
+    const teacherId = scoped.teacherId || (query.teacherId
+      ? objectId(query.teacherId, 'teacherId')
+      : teacherRoles.includes(actor.role) ? objectId(actor._id, 'teacherId') : null);
+    const tableScope = [scope, approved];
+    if (teacherId) tableScope.push({ 'slots.teacherId': teacherId });
+    const tables = await persistence.tablesFind({ $and: tableScope }, populate);
+    if (teacherId) {
+      for (const table of tables) table.slots = table.slots.filter(slot => same(slot.teacherId, teacherId));
+    }
     // Reuse class/tenant scope for exceptions, even if a weekly table is currently a draft.
     const remap = value => {
       if (Array.isArray(value)) return value.map(remap);
@@ -116,20 +126,20 @@ function createTeachingScheduleService(dependencies) {
         ['classId', 'academicYearId'].includes(key) ? `makeup.${key}` : key, remap(child),
       ]));
     };
-    const makeupScope = remap(scope.$and);
+    const makeupScope = remap(scope.$and || [scope]);
     if (teacherId) makeupScope.push({ 'makeup.teacherId': teacherId });
     const makeups = await persistence.makeupsFind({ $and: makeupScope, ...approved, type: 'MAKEUP_CLASS', 'makeup.date': { $gte: days[0], $lte: days.at(-1) } }, ['classId', 'subjectId', 'teacherId', 'academicYearId'].map(field => ({ path: `makeup.${field}`, select: 'name' })));
     const schoolIds = [...new Set(tables.map(t => String(t.schoolId)))];
-    const absences = await persistence.absencesFind({ schoolId: { $in: schoolIds }, ...approved, type: 'TEACHER_ABSENCE',
+    const absences = await persistence.absencesFind({ schoolId: { $in: schoolIds }, ...approved, type: 'TEACHER_ABSENCE', ...(teacherId ? { requesterId: teacherId } : {}),
       fromDate: { $lt: new Date(Date.parse(days.at(-1)) + dates.DAY) }, toDate: { $gte: new Date(days[0]) } });
-    const rows = project(tables, absences, makeups, days);
-    return teacherId ? rows.filter(row => same(row.teacherId, teacherId)) : rows;
+    return project(tables, absences, makeups, days);
   };
   
   const prepareMakeup = async (actor, input, session = null) => {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new ApiError(400, 'Cần chọn tiết nghỉ và lịch dạy bù cụ thể');
     const originalDate = dates.parseDate(input.originalDate), date = dates.parseDate(input.date);
     const originalPeriod = dates.period(input.originalPeriod), period = dates.period(input.period);
+    if (date < dates.dateKey(new Date())) throw new ApiError(400, 'Ngày dạy bù không thể ở quá khứ');
     if (date <= originalDate) throw new ApiError(400, 'Ngày dạy bù phải sau ngày nghỉ');
     const absence = await persistence.absenceFindOne({ _id: objectId(input.absenceId, 'absenceId'), schoolId: actor.schoolId,
       requesterId: actor._id, type: 'TEACHER_ABSENCE', ...approved }, session);

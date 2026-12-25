@@ -5,7 +5,7 @@ import { getAssignmentsApi, getDatedScheduleApi } from '../../services/api.servi
 
 const id = value => String(value?._id || value || '');
 
-export default function useAttendanceSchedule({ user, form, enabled }) {
+export default function useAttendanceSchedule({ user, form, enabled, course }) {
   const restricted = ['SUBJECT_TEACHER', 'HOMEROOM_TEACHER'].includes(user?.role);
   const date = Form.useWatch('date', form);
   const classId = Form.useWatch('classId', form);
@@ -26,6 +26,7 @@ export default function useAttendanceSchedule({ user, form, enabled }) {
     ]).then(([schedule, assignments]) => {
       if (schedule?.EC !== 0 || assignments?.EC !== 0) throw new Error('schedule');
       const rows = (schedule.data || []).filter(slot => slot.kind !== 'CANCELLED' && id(slot.teacherId) === id(user._id)
+        && (!course || (id(slot.classId) === id(course.classId) && id(slot.subjectId) === id(course.subjectId) && id(slot.academicYearId) === id(course.academicYearId)))
         && (assignments.data || []).some(a => id(a.teacherId) === id(user._id)
           && id(a.classId) === id(slot.classId) && id(a.subjectId) === id(slot.subjectId) && id(a.academicYearId) === id(slot.academicYearId)));
       if (!cancelled) setMonths(previous => ({ ...previous, [month]: { rows } }));
@@ -33,7 +34,7 @@ export default function useAttendanceSchedule({ user, form, enabled }) {
       if (!cancelled) setMonths(previous => ({ ...previous, [month]: { rows: [], error: true } }));
     }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [enabled, restricted, month, user?._id, retry]);
+  }, [enabled, restricted, month, user?._id, retry, course]);
   const selectedMonth = date?.format('YYYY-MM');
   const entry = months[selectedMonth];
   const blocked = restricted && (loading || !entry || !!entry.error);

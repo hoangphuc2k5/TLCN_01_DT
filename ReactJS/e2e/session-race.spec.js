@@ -30,9 +30,9 @@ test('a late unauthorized response from an old session cannot discard a newer lo
     const stale = page.waitForResponse(response => response.url().endsWith('/auth/me') && response.status() === 401);
     releaseOld();
     await (await stale).finished();
-    await page.getByRole('button', { name: 'Bài tập', exact: true }).click();
-    await expect(page).toHaveURL(/\/assignments$/);
-    await expect(page.getByText('QA Homework 0', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Môn học', exact: true }).click();
+    await expect(page).toHaveURL(/\/courses$/);
+    await expect(page.getByText('QA Math', { exact: true })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('access_token'))).toBe(token);
   } finally {
     releaseOld();

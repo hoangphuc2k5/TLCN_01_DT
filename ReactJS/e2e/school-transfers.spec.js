@@ -282,6 +282,7 @@ test('school levels are configurable and filterable within a cluster', async ({ 
     await dropdownOption(page, 'THCS').click();
     await expect(row).toBeVisible();
     await capture(page, testInfo, 'loc-cap-hoc-trong-cum');
+    await page.getByRole('combobox', { name: 'Lọc theo cấp học', exact: true }).press('Escape');
     await row.getByRole('button', { name: 'Sửa', exact: true }).click();
     await selectOption(page, 'Cấp học', 'THPT');
     await dialog.getByLabel('Cấp học', { exact: true }).press('Escape');

@@ -17,7 +17,7 @@ const TYPE_LABELS = {
  * Nút tải mẫu + upload Excel import
  * @param {{ type: 'users'|'grades'|'fees'|'attendance'|'exams', onDone?: () => void, label?: string, examOptions?: object }} props
  */
-const ImportExcelButton = ({ type, onDone, label = 'Import Excel', examOptions = {}, disabled = false }) => {
+const ImportExcelButton = ({ type, onDone, label = 'Import Excel', examOptions = {}, disabled = false, course }) => {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
@@ -56,7 +56,7 @@ const ImportExcelButton = ({ type, onDone, label = 'Import Excel', examOptions =
     try {
       const res = type === 'exams'
         ? await importExamFileApi(file, metadata)
-        : await importExcelApi(type, file);
+        : await importExcelApi(type, file, course ? { courseId: course._id } : undefined);
       if (res?.EC === 0) {
         message.success(res.EM || 'Import xong');
         setResult(res.data);
@@ -91,6 +91,7 @@ const ImportExcelButton = ({ type, onDone, label = 'Import Excel', examOptions =
         <Space direction="vertical" style={{ width: '100%' }} size="middle">
           <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
             Tải file mẫu, điền dữ liệu rồi tải lên (.xlsx). Hệ thống báo từng dòng lỗi nếu có.
+            {course && ` Dữ liệu phải thuộc môn ${course.subjectName}, lớp ${course.className}, năm học ${course.academicYearName}.`}
             {type === 'users' && ' Nếu dùng đăng nhập mật khẩu, hãy điền mật khẩu riêng cho từng tài khoản trong cột password (ít nhất 15 ký tự).'}
           </Typography.Paragraph>
           {type === 'exams' && (

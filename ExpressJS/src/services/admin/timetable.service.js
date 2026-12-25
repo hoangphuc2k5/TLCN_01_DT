@@ -5,22 +5,29 @@ function createTimetableService(dependencies) {
   const ApiError = require("../../utils/common/http/api-error.util");
   const { ROLES } = require("../../config/constants/roles.config");
   const { USER_DISPLAY_FIELDS } = require('../../config/constants/user-reference.config');
-  const { schoolScope, personalStudentIds, objectId } = dependencies.services["data-scope"];
+  const { schoolScope, objectId } = dependencies.services["data-scope"];
   const scopeFor = dependencies.services["timetable-scope"];
   const transaction = dependencies.services["schedule-transaction"];
   const schedule = dependencies.services["teaching-schedule"];
   const dates = dependencies.services["schedule-dates"];
   
   const listTimetables = async (actor, query = {}) => {
-    const scope = await scopeFor(actor, query);
-    if (await personalStudentIds(actor) !== null) scope.$and.push({ status: 'APPROVED' });
-    if (query.teacherId) scope.$and.push({ 'slots.teacherId': objectId(query.teacherId, 'teacherId') });
-    return persistence.listTimetablesFind(scope, {
+    const { filter, teacherId, ownTeacher, forStudents } = await scopeFor(actor, query);
+    if (forStudents) filter.$and.push({ status: 'APPROVED' });
+    if (teacherId) filter.$and.push({ 'slots.teacherId': teacherId });
+    const tables = await persistence.listTimetablesFind(filter, {
       populate: [
         { path: 'classId' }, { path: 'slots.subjectId' },
         { path: 'slots.teacherId', select: USER_DISPLAY_FIELDS }, { path: 'academicYearId' },
       ],
+      select: ownTeacher || forStudents ? '-plan' : undefined,
       limit: 0,
+    });
+    if (!ownTeacher) return tables;
+    return tables.map(table => {
+      const result = table.toObject();
+      result.slots = result.slots.filter(slot => teacherId.equals(slot.teacherId?._id));
+      return result;
     });
   };
   

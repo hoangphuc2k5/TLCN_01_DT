@@ -59,6 +59,10 @@ export const getSubjectsApi = () => axios.get('/v1/api/subjects');
 
 export const createSubjectApi = (data) => axios.post('/v1/api/subjects', data);
 
+export const deleteSubjectApi = (id) => axios.delete(`/v1/api/subjects/${id}`);
+
+export const updateSubjectApi = (id, data) => axios.put(`/v1/api/subjects/${id}`, data);
+
 export const getMonitoringApi = () => axios.get('/v1/api/monitoring');
 
 export const compareSchoolsApi = (schoolIds, filters = {}) => axios.get('/v1/api/reports/schools/compare', { params: { schoolIds: schoolIds.join(','), ...filters } });

@@ -1,0 +1,237 @@
+name: CD (Vercel)
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches:
+      - main
+      - Develop
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target Vercel environment
+        required: true
+        type: choice
+        default: preview
+        options:
+          - preview
+          - production
+      ref:
+        description: Commit SHA or branch to deploy (defaults to current ref)
+        required: false
+        type: string
+        default: ''
+      run_sync_indexes:
+        description: Run ExpressJS npm run sync-indexes before deploying backend
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vercel-cd-${{ github.event_name == 'workflow_dispatch' && inputs.environment || (github.event.workflow_run.head_branch == 'main' && 'production' || 'preview') }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '22'
+  VERCEL_CLI_VERSION: '69.10.0'
+
+jobs:
+  prepare:
+    name: Resolve deployment target
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       (github.event.workflow_run.head_branch == 'main' || github.event.workflow_run.head_branch == 'Develop'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      target_env: ${{ steps.resolve.outputs.target_env }}
+      is_prod: ${{ steps.resolve.outputs.is_prod }}
+      deploy_ref: ${{ steps.resolve.outputs.deploy_ref }}
+      run_sync_indexes: ${{ steps.resolve.outputs.run_sync_indexes }}
+    steps:
+      - name: Resolve environment and ref
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          INPUT_ENV: ${{ inputs.environment }}
+          INPUT_REF: ${{ inputs.ref }}
+          DEFAULT_SHA: ${{ github.sha }}
+          INPUT_SYNC_INDEXES: ${{ inputs.run_sync_indexes }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            target_env="$INPUT_ENV"
+            deploy_ref="${INPUT_REF:-$DEFAULT_SHA}"
+            run_sync_indexes="${INPUT_SYNC_INDEXES:-false}"
+          else
+            if [ "$RUN_BRANCH" = "main" ]; then
+              target_env="production"
+            else
+              target_env="preview"
+            fi
+            deploy_ref="$RUN_SHA"
+            run_sync_indexes="false"
+          fi
+
+          if [ "$target_env" = "production" ]; then
+            is_prod="true"
+          else
+            is_prod="false"
+          fi
+
+          echo "target_env=$target_env" >> "$GITHUB_OUTPUT"
+          echo "is_prod=$is_prod" >> "$GITHUB_OUTPUT"
+          echo "deploy_ref=$deploy_ref" >> "$GITHUB_OUTPUT"
+          echo "run_sync_indexes=$run_sync_indexes" >> "$GITHUB_OUTPUT"
+
+  deploy-backend:
+    name: Deploy backend (Vercel)
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: ${{ needs.prepare.outputs.target_env }}
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - name: Checkout target ref
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ needs.prepare.outputs.deploy_ref }}
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Validate required Vercel secrets
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_BACKEND_PROJECT_ID }}
+        run: |
+          missing=""
+          [ -z "$VERCEL_TOKEN" ] && missing="$missing VERCEL_TOKEN"
+          [ -z "$VERCEL_ORG_ID" ] && missing="$missing VERCEL_ORG_ID"
+          [ -z "$VERCEL_PROJECT_ID" ] && missing="$missing VERCEL_BACKEND_PROJECT_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing required GitHub Environment secrets:$missing"
+            exit 1
+          fi
+      - name: Sync MongoDB indexes (optional manual step)
+        if: needs.prepare.outputs.run_sync_indexes == 'true'
+        working-directory: ExpressJS
+        env:
+          MONGO_DB_URL: ${{ secrets.MONGO_DB_URL }}
+        run: |
+          if [ -z "$MONGO_DB_URL" ]; then
+            echo "::error::run_sync_indexes=true requires MONGO_DB_URL secret in this GitHub Environment"
+            exit 1
+          fi
+          npm ci --omit=dev
+          npm run sync-indexes
+      - name: Pull, build, and deploy backend to Vercel
+        id: deploy
+        # Run from repo root because the Vercel project already configures Root Directory = ExpressJS.
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_BACKEND_PROJECT_ID }}
+          TARGET_ENV: ${{ needs.prepare.outputs.target_env }}
+          IS_PROD: ${{ needs.prepare.outputs.is_prod }}
+        run: |
+          npx --yes "vercel@${VERCEL_CLI_VERSION}" pull --yes --environment="$TARGET_ENV" --token "$VERCEL_TOKEN"
+          if [ "$IS_PROD" = "true" ]; then
+            npx --yes "vercel@${VERCEL_CLI_VERSION}" build --prod --token "$VERCEL_TOKEN"
+            deploy_url="$(npx --yes "vercel@${VERCEL_CLI_VERSION}" deploy --prebuilt --prod --token "$VERCEL_TOKEN")"
+          else
+            npx --yes "vercel@${VERCEL_CLI_VERSION}" build --token "$VERCEL_TOKEN"
+            deploy_url="$(npx --yes "vercel@${VERCEL_CLI_VERSION}" deploy --prebuilt --token "$VERCEL_TOKEN")"
+          fi
+          deploy_url="$(printf '%s\n' "$deploy_url" | tail -n 1 | tr -d '[:space:]')"
+          if [[ ! "$deploy_url" =~ ^https:// ]]; then
+            echo "::error::Unexpected Vercel deployment URL: $deploy_url"
+            exit 1
+          fi
+          echo "url=$deploy_url" >> "$GITHUB_OUTPUT"
+          echo "Backend deployed: $deploy_url"
+      - name: Smoke check backend health
+        env:
+          CHECK_URL: ${{ vars.BACKEND_URL || steps.deploy.outputs.url }}
+        run: |
+          base="${CHECK_URL%/}"
+          echo "Checking $base/v1/api/health"
+          curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors "$base/v1/api/health"
+
+  deploy-frontend:
+    name: Deploy frontend (Vercel)
+    needs: [prepare, deploy-backend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: ${{ needs.prepare.outputs.target_env }}
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - name: Checkout target ref
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ needs.prepare.outputs.deploy_ref }}
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Validate required Vercel secrets
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
+        run: |
+          missing=""
+          [ -z "$VERCEL_TOKEN" ] && missing="$missing VERCEL_TOKEN"
+          [ -z "$VERCEL_ORG_ID" ] && missing="$missing VERCEL_ORG_ID"
+          [ -z "$VERCEL_PROJECT_ID" ] && missing="$missing VERCEL_FRONTEND_PROJECT_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing required GitHub Environment secrets:$missing"
+            exit 1
+          fi
+      - name: Pull, build, and deploy frontend to Vercel
+        id: deploy
+        # Run from repo root because the Vercel project already configures Root Directory = ReactJS.
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
+          TARGET_ENV: ${{ needs.prepare.outputs.target_env }}
+          IS_PROD: ${{ needs.prepare.outputs.is_prod }}
+        run: |
+          npx --yes "vercel@${VERCEL_CLI_VERSION}" pull --yes --environment="$TARGET_ENV" --token "$VERCEL_TOKEN"
+          if [ "$IS_PROD" = "true" ]; then
+            npx --yes "vercel@${VERCEL_CLI_VERSION}" build --prod --token "$VERCEL_TOKEN"
+            deploy_url="$(npx --yes "vercel@${VERCEL_CLI_VERSION}" deploy --prebuilt --prod --token "$VERCEL_TOKEN")"
+          else
+            npx --yes "vercel@${VERCEL_CLI_VERSION}" build --token "$VERCEL_TOKEN"
+            deploy_url="$(npx --yes "vercel@${VERCEL_CLI_VERSION}" deploy --prebuilt --token "$VERCEL_TOKEN")"
+          fi
+          deploy_url="$(printf '%s\n' "$deploy_url" | tail -n 1 | tr -d '[:space:]')"
+          if [[ ! "$deploy_url" =~ ^https:// ]]; then
+            echo "::error::Unexpected Vercel deployment URL: $deploy_url"
+            exit 1
+          fi
+          echo "url=$deploy_url" >> "$GITHUB_OUTPUT"
+          echo "Frontend deployed: $deploy_url"
+      - name: Smoke check frontend SPA routes
+        env:
+          CHECK_URL: ${{ vars.FRONTEND_URL || steps.deploy.outputs.url }}
+        run: |
+          base="${CHECK_URL%/}"
+          for path in "/" "/dashboard"; do
+            echo "Checking $base$path"
+            curl --fail --silent --show-error --location --retry 5 --retry-delay 5 --retry-all-errors --output /dev/null "$base$path"
+          done

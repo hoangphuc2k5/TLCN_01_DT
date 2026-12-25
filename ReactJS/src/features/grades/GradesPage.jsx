@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Tabs, Tag, message } from 'antd';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Tabs, message } from 'antd';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import {
@@ -10,10 +10,16 @@ import {
   downloadExport,
 } from '../../services/api.service';
 import { can, canExport } from '../../utils/permissions';
+import { ROLES } from '../../constants/roles';
+import GradeClassificationTag from './GradeClassificationTag';
 import GradebookPanel from './GradebookPanel';
 import GradeSummaryPanel from './GradeSummaryPanel';
+import StudentGradesPage from './StudentGradesPage';
+import { summarizeGradeAverages } from './grade-summary';
 
-const GradesPage = () => {
+const getClassificationTag = classification => <GradeClassificationTag classification={classification} />;
+
+const GradeManagementPage = ({ course, onEditStateChange }) => {
   const user = useSelector((s) => s.auth.user);
   const canEnter = can(user, 'grades', 'create') && can(user, 'grades', 'update');
   const [rows, setRows] = useState([]);
@@ -26,17 +32,18 @@ const GradesPage = () => {
   const [summaryClassId, setSummaryClassId] = useState(null);
   const [summarySemester, setSummarySemester] = useState(1);
 
-  const load = async () => {
-    const res = await getGradesApi();
+  const load = useCallback(async () => {
+    const res = await getGradesApi(course ? { schoolId: course.schoolId, classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : undefined);
     if (res?.EC === 0) setRows(res.data || []);
-  };
+    else message.error(res?.EM || 'Không tải được sổ điểm');
+  }, [course]);
 
   useEffect(() => {
     (async () => {
       const [c, s, y] = await Promise.all([
-        getClassesApi(),
-        getSubjectsApi(),
-        getAcademicYearsApi(),
+        !course || canEnter ? getClassesApi() : null,
+        !course || canEnter ? getSubjectsApi() : null,
+        !course || canEnter ? getAcademicYearsApi() : null,
         load(),
       ]);
       if (c?.EC === 0) {
@@ -45,8 +52,8 @@ const GradesPage = () => {
       }
       if (s?.EC === 0) setSubjects(s.data || []);
       if (y?.EC === 0) setYears(y.data || []);
-    })();
-  }, []);
+    })().catch(() => message.error('Không tải được sổ điểm'));
+  }, [course, canEnter, load]);
 
   const displayRows = useMemo(() => rows.filter((r) => {
     if (filterClass && (r.classId?._id || r.classId) !== filterClass) return false;
@@ -54,21 +61,6 @@ const GradesPage = () => {
     if (filterSemester && r.semester !== filterSemester) return false;
     return true;
   }), [rows, filterClass, filterSubject, filterSemester]);
-
-  const getClassificationTag = (cls) => {
-    if (!cls) return '—';
-    const upper = String(cls).toUpperCase();
-    if (['GIỎI', 'XUẤT SẮC', 'GIOI', 'EXCELLENT'].includes(upper)) {
-      return <Tag color="green">{upper === 'EXCELLENT' ? 'Xuất sắc' : cls}</Tag>;
-    }
-    if (['KHÁ', 'KHA', 'GOOD'].includes(upper)) {
-      return <Tag color="blue">{upper === 'GOOD' ? 'Tốt' : cls}</Tag>;
-    }
-    if (['TRUNG BÌNH', 'TB', 'AVERAGE'].includes(upper)) {
-      return <Tag color="orange">{upper === 'AVERAGE' ? 'Trung bình' : cls}</Tag>;
-    }
-    return <Tag color="red">{upper === 'WEAK' ? 'Yếu' : cls}</Tag>;
-  };
 
   const summaryData = useMemo(() => {
     if (!summaryClassId) return { students: [], subjects: [], stats: { excellent: 0, good: 0, average: 0, weak: 0 } };
@@ -97,17 +89,8 @@ const GradesPage = () => {
     });
 
     const stuList = [...stuMap.values()].map((st) => {
-      const scoreVals = Object.values(st.scores).filter((v) => v != null && !isNaN(v));
-      const gpa = scoreVals.length > 0 ? Number((scoreVals.reduce((a, b) => a + b, 0) / scoreVals.length).toFixed(2)) : null;
-      let classification = '—';
-      if (gpa != null) {
-        const minScore = Math.min(...scoreVals);
-        if (gpa >= 8.0 && minScore >= 6.5) classification = 'GIỎI';
-        else if (gpa >= 6.5 && minScore >= 5.0) classification = 'KHÁ';
-        else if (gpa >= 5.0 && minScore >= 3.5) classification = 'TRUNG BÌNH';
-        else classification = 'YẾU';
-      }
-      return { ...st, gpa, classification };
+      const { average, classification } = summarizeGradeAverages(Object.values(st.scores));
+      return { ...st, gpa: average, classification: classification || '—' };
     });
 
     const stats = { excellent: 0, good: 0, average: 0, weak: 0 };
@@ -171,6 +154,9 @@ const GradesPage = () => {
     message.success('Đã xuất bảng điểm tổng kết lớp thành công');
   };
 
+  const gradebook = <GradebookPanel course={course} onEditStateChange={onEditStateChange} canEnter={canEnter} canExportGrades={canExport(user, 'grades')} onImportDone={load} onExport={() => downloadExport('grades', course ? { schoolId: course.schoolId, classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : undefined)} years={years} classes={classes} subjects={subjects} displayRows={displayRows} getClassificationTag={getClassificationTag} filterClass={filterClass} setFilterClass={setFilterClass} filterSubject={filterSubject} setFilterSubject={setFilterSubject} filterSemester={filterSemester} setFilterSemester={setFilterSemester} />;
+  if (course) return gradebook;
+
   return (
     <div>
       <Tabs
@@ -180,7 +166,7 @@ const GradesPage = () => {
             key: 'details',
             label: 'Sổ điểm chi tiết các môn',
             children: (
-              <GradebookPanel canEnter={canEnter} canExportGrades={canExport(user, 'grades')} onImportDone={load} onExport={() => downloadExport('grades')} years={years} classes={classes} subjects={subjects} displayRows={displayRows} getClassificationTag={getClassificationTag} filterClass={filterClass} setFilterClass={setFilterClass} filterSubject={filterSubject} setFilterSubject={setFilterSubject} filterSemester={filterSemester} setFilterSemester={setFilterSemester} />
+              gradebook
             ),
           },
           {
@@ -196,4 +182,7 @@ const GradesPage = () => {
   );
 };
 
-export default GradesPage;
+export default function GradesPage(props) {
+  const isStudent = useSelector(state => state.auth.user?.role === ROLES.STUDENT);
+  return isStudent && !props.course ? <StudentGradesPage /> : <GradeManagementPage {...props} />;
+}

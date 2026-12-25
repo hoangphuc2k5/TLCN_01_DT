@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Form, Input, Select, Typography, message } from 'antd';
 import { useSearchParams } from 'react-router-dom';
 import { createAdmissionApi, getAdmissionSchoolApi, getAdmissionStatusApi } from '../../services/api.service';
+import { useAccessibleAntRegions } from '../../hooks/useAccessibleAntRegions';
 import { gradeOptions, schoolEducationLevels } from '../../utils/education-levels';
 
 const statusLabels = {
@@ -13,6 +14,7 @@ const statusLabels = {
 };
 
 export default function AdmissionApplyPage() {
+  useAccessibleAntRegions();
   const [result, setResult] = useState(null);
   const [status, setStatus] = useState(null);
   const [schoolInfo, setSchoolInfo] = useState(null);

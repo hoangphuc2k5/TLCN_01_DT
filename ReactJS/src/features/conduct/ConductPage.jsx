@@ -9,13 +9,7 @@ import {
   upsertConductApi,
 } from '../../services/api.service';
 import { can } from '../../utils/permissions';
-
-const ratingLabel = {
-  TOT: 'Tốt',
-  KHA: 'Khá',
-  TRUNG_BINH: 'Trung bình',
-  YEU: 'Yếu',
-};
+import { conductRatingLabels } from './conduct-ratings';
 
 const ConductPage = () => {
   const user = useSelector((s) => s.auth.user);
@@ -63,7 +57,7 @@ const ConductPage = () => {
           {
             title: 'Xếp loại',
             dataIndex: 'rating',
-            render: (v) => <Tag color="blue">{ratingLabel[v] || v}</Tag>,
+            render: (v) => <Tag color="blue">{conductRatingLabels[v] || v}</Tag>,
           },
           { title: 'Nhận xét', dataIndex: 'comment' },
           { title: 'GVCN', render: (_, r) => r.recordedBy?.name },
@@ -108,7 +102,7 @@ const ConductPage = () => {
           </Form.Item>
           <Form.Item name="rating" label="Xếp loại" rules={[{ required: true }]}>
             <Select
-              options={Object.entries(ratingLabel).map(([value, label]) => ({ value, label }))}
+              options={Object.entries(conductRatingLabels).map(([value, label]) => ({ value, label }))}
             />
           </Form.Item>
           <Form.Item name="comment" label="Nhận xét">

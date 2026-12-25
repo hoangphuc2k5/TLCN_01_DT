@@ -5,6 +5,7 @@ import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-rou
 import { ConfigProvider } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import App from './App.jsx';
+import RouteErrorPage from './components/layout/RouteErrorPage.jsx';
 import store from './store/store.js';
 import { PrivateRoute } from './components/guards/AuthGuards.jsx';
 import { ANT_DESIGN_THEME, applyUiCssVariables } from './constants/ui-tokens.js';
@@ -33,6 +34,8 @@ const LeavePage = lazy(() => import('./features/leave/LeavePage.jsx'));
 const TimetablePage = lazy(() => import('./features/timetable/TimetablePage.jsx'));
 const ProfilePage = lazy(() => import('./features/profile/ProfilePage.jsx'));
 const SubscriptionsPage = lazy(() => import('./features/subscriptions/SubscriptionsPage.jsx'));
+const CoursesPage = lazy(() => import('./features/courses/CoursesPage.jsx'));
+const CourseActivityPage = lazy(() => import('./features/courses/CourseActivityPage.jsx'));
 const ExamsPage = lazy(() => import('./features/exams/ExamsPage.jsx'));
 const MaterialsPage = lazy(() => import('./features/library/MaterialsPage.jsx'));
 const LibraryPage = lazy(() => import('./features/library/LibraryPage.jsx'));
@@ -55,7 +58,7 @@ const EquipmentMaintenancePage = lazy(() => import('./features/facilities/Equipm
 const MonitoringPage = lazy(() => import('./features/admin/MonitoringPage.jsx'));
 const SchoolComparisonPage = lazy(() => import('./features/admin/SchoolComparisonPage.jsx'));
 
-const router = createBrowserRouter([
+const routes = [
   { path: '/payments/vnpay-return', element: <VnpayReturnPage /> },
   {
     path: '/login',
@@ -101,6 +104,12 @@ const router = createBrowserRouter([
               { path: 'leave', element: <LeavePage /> },
               { path: 'timetable', element: <TimetablePage /> },
               { path: 'profile', element: <ProfilePage /> },
+              { path: 'courses', element: <CoursesPage /> },
+              { path: 'courses/:courseId', element: <CoursesPage /> },
+              { path: 'courses/:courseId/activity/:activityType/:resourceId', element: <CourseActivityPage /> },
+              { path: 'courses/:courseId/activity/:activityType/:resourceId/work', element: <CourseActivityPage mode="work" /> },
+              { path: 'courses/:courseId/activity/:activityType/:resourceId/attempt/:attemptId', element: <CourseActivityPage mode="work" /> },
+              { path: 'courses/:courseId/section/:sectionId/new/:activityType', element: <CourseActivityPage mode="create" /> },
               { path: 'exams', element: <ExamsPage /> },
               { path: 'materials', element: <MaterialsPage /> },
               { path: 'library', element: <LibraryPage /> },
@@ -123,6 +132,10 @@ const router = createBrowserRouter([
     ],
   },
   { path: '*', element: <Navigate to="/dashboard" replace /> },
+];
+
+const router = createBrowserRouter([
+  { errorElement: <RouteErrorPage />, children: routes },
 ]);
 
 ReactDOM.createRoot(document.getElementById('root')).render(

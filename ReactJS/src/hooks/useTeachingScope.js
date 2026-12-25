@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux';
 import { getAssignmentsApi } from '../services/api.service';
 import { teachingId, teachingOptions } from '../utils/teaching-options';
 
-export default function useTeachingScope({ form, classes, subjects, years = [], enabled = true }) {
+export default function useTeachingScope({ form, classes, subjects, years = [], enabled = true, fixed = false }) {
   const user = useSelector(state => state.auth.user);
   const restricted = ['SUBJECT_TEACHER', 'HOMEROOM_TEACHER'].includes(user?.role);
   const classId = Form.useWatch('classId', form);
@@ -33,7 +33,7 @@ export default function useTeachingScope({ form, classes, subjects, years = [], 
 
   const options = useMemo(() => teachingOptions({ user, assignments: loaded && !error ? assignments : [], classes, subjects, years, classId, academicYearId }), [user, assignments, loaded, error, classes, subjects, years, classId, academicYearId]);
   useEffect(() => {
-    if (!restricted || !loaded || error || !enabled) return;
+    if (fixed || !restricted || !loaded || error || !enabled) return;
     const own = assignments.filter(item => teachingId(item.teacherId) === teachingId(user?._id));
     if (academicYearId && !own.some(item => teachingId(item.academicYearId) === teachingId(academicYearId))) {
       form.setFieldsValue({ academicYearId: undefined, classId: undefined, subjectId: undefined, studentId: undefined });
@@ -42,7 +42,7 @@ export default function useTeachingScope({ form, classes, subjects, years = [], 
     } else if (subjectId && !options.subjects.some(item => teachingId(item) === teachingId(subjectId))) {
       form.setFieldValue('subjectId', undefined);
     }
-  }, [assignments, classId, academicYearId, subjectId, form, restricted, loaded, error, enabled, options.classes, options.subjects, user?._id]);
+  }, [assignments, classId, academicYearId, subjectId, form, restricted, loaded, error, enabled, options.classes, options.subjects, user?._id, fixed]);
 
   const loading = restricted && !loaded;
   const validator = field => async (_rule, value) => {

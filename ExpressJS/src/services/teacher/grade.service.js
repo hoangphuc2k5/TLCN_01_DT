@@ -155,12 +155,12 @@ function createGradeService(dependencies) {
     return updated;
   };
   
-  const trackedSync = async (actor, kind, source, work) => {
+  const trackedSync = async (actor, kind, source, work, { deferPermission = false } = {}) => {
     try {
       return await withStudentLock(source.studentId, async session => {
-        await requireGradePermission(actor);
+        if (!deferPermission) await requireGradePermission(actor);
         const grade = await work(session);
-        await persistence.markGradeSync(kind, source._id, { gradeSyncStatus: 'SYNCED', gradeSyncError: '' }, session);
+        if (grade) await persistence.markGradeSync(kind, source._id, { gradeSyncStatus: 'SYNCED', gradeSyncError: '' }, session);
         return grade;
       });
     } catch (error) {
@@ -185,11 +185,11 @@ function createGradeService(dependencies) {
     if (previous) Object.assign(previous, values); else scores.push(values);
     return writeGrade(actor, { ...identity, classId, semester: target.semester, scores, strategy: 'weighted' }, session, { syncSource: true });
   };
-  const syncHomeworkScore = async (actor, submissionId, data = {}) => {
+  const syncHomeworkScore = async (actor, submissionId, data = {}, { refreshExisting = false } = {}) => {
     const initial = await scopedDocument('homework-submission', actor, submissionId);
     // Homework visibility restricts teachers to their own assignments, in addition to grade permissions on the route.
     const homeworkBefore = await dependencies.services.homework.getHomework(actor, initial.homeworkId);
-    const target = homeworkBefore.gradeTarget ? parseGradeTarget(homeworkBefore.gradeTarget) : parseGradeTarget({ semester: data.semester, type: 'QUIZ_15' });
+    const target = homeworkBefore.gradeTarget ? parseGradeTarget(homeworkBefore.gradeTarget) : refreshExisting ? null : parseGradeTarget({ semester: data.semester, type: 'QUIZ_15' });
     if (homeworkBefore.gradeTarget && data.semester !== undefined && data.semester !== target.semester) throw new ApiError(400, 'Học kỳ phải khớp cấu hình bài tập');
     return trackedSync(actor, 'homework-submission', initial, async session => {
       const submission = await persistence.syncSubmission(initial._id, session);
@@ -198,9 +198,17 @@ function createGradeService(dependencies) {
       if (!homework || String(homework.schoolId) !== String(submission.schoolId)) throw new ApiError(409, 'Bài tập không còn hợp lệ');
       if (!Number.isFinite(submission.score) || submission.score < 0 || !Number.isFinite(homework.maxScore) || homework.maxScore <= 0 || submission.score > homework.maxScore) throw new ApiError(409, 'Điểm bài tập không hợp lệ');
       const identity = { schoolId: homework.schoolId, studentId: submission.studentId, subjectId: homework.subjectId, academicYearId: homework.academicYearId };
+      let receiver = target;
+      if (!receiver) {
+        // A score manually linked before regrading must keep its original semester.
+        const linked = await persistence.syncedGrade({ ...identity, 'scores.sourceSubmissionId': submission._id }, session);
+        if (!linked) return null;
+        await requireGradePermission(actor);
+        receiver = parseGradeTarget({ semester: linked.semester, type: 'QUIZ_15' });
+      }
       const score = Math.round((submission.score / homework.maxScore) * 1000) / 100;
-      return writeSourceScore(actor, { identity, classId: homework.classId, target, score, sourceKey: 'sourceSubmissionId', sourceId: submission._id, note: `Bài tập: ${homework.title}`, targeted: !!homework.gradeTarget, session });
-    });
+      return writeSourceScore(actor, { identity, classId: homework.classId, target: receiver, score, sourceKey: 'sourceSubmissionId', sourceId: submission._id, note: `Bài tập: ${homework.title}`, targeted: !!homework.gradeTarget, session });
+    }, { deferPermission: !target });
   };
   const syncExamScore = async (actor, attemptId) => {
     const initial = await scopedDocument('exam-attempt', actor, attemptId);

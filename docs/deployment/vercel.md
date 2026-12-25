@@ -69,3 +69,34 @@ Sau khi đổi biến môi trường trên Vercel, phải redeploy vì Vite đ�
 - Trong DevTools > Network, request phải đi tới origin trong `VITE_BACKEND_URL`.
 - Kiểm tra `GET /v1/api/health` của backend trả HTTP 200 và đăng nhập.
 - Kiểm tra CORS, upload/download, SSE thông báo và WebSocket tin nhắn.
+
+## CD tự động bằng GitHub Actions
+
+Workflow [.github/workflows/cd.yml](../../.github/workflows/cd.yml) triển khai hai project Vercel theo đúng thứ tự:
+
+1. Chỉ chạy khi workflow `CI` trên nhánh `main` (deploy **production**) hoặc `Develop` (deploy **preview**) kết thúc `success`.
+2. Deploy **backend** (`ExpressJS`) trước và smoke check `GET /v1/api/health`.
+3. Backend pass mới deploy **frontend** (`ReactJS`) và smoke check `/` cùng `/dashboard`.
+4. Hỗ trợ chạy tay qua `workflow_dispatch` (chọn `environment`, `ref` để redeploy/rollback, và `run_sync_indexes` nếu cần chạy `npm run sync-indexes` trước khi deploy backend).
+
+### Cấu hình cần thêm trên GitHub Environments
+
+Tạo hai Environment: `preview` và `production` (nên bật *Required reviewers* cho `production`), sau đó thêm:
+
+- **Secrets** (bắt buộc):
+  - `VERCEL_TOKEN`: Vercel API token.
+  - `VERCEL_ORG_ID`: Org/Team ID (`<project>/.vercel/project.json`).
+  - `VERCEL_BACKEND_PROJECT_ID`: Project ID của project `ExpressJS`.
+  - `VERCEL_FRONTEND_PROJECT_ID`: Project ID của project `ReactJS`.
+  - `MONGO_DB_URL`: Chỉ cần nếu chạy tay với `run_sync_indexes=true`.
+- **Variables** (tùy chọn, dùng cho smoke check domain chính thay vì URL preview ngẫu nhiên):
+  - `BACKEND_URL`: Ví dụ `https://edumoet-api.vercel.app`.
+  - `FRONTEND_URL`: Ví dụ `https://edumoet.vercel.app`.
+
+### Tránh deploy trùng trên Vercel
+
+Nếu muốn bắt buộc CI xanh trước khi deploy lên Vercel, vào **Settings → Git → Ignored Build Step** (hoặc tắt automatic Git deployments cho `main`/`Develop`) trên cả hai project Vercel để chỉ `.github/workflows/cd.yml` kích hoạt deploy.
+
+Lưu ý:
+- Workflow chạy `vercel pull/build/deploy --prebuilt` từ **repo root** vì mỗi project Vercel đã cấu hình sẵn `Root Directory` (`ExpressJS` hoặc `ReactJS`), tránh lỗi lặp đường dẫn `ExpressJS/ExpressJS`.
+- Nếu môi trường **preview** bật *Vercel Deployment Protection*, bước smoke check `curl` không có token bypass sẽ nhận HTTP `401`.

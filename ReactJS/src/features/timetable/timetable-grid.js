@@ -1,4 +1,5 @@
 export const weekdays = ['Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật'];
+export const scheduleKinds = { REGULAR: ['Theo TKB', 'blue'], CANCELLED: ['Nghỉ dạy', 'red'], MAKEUP: ['Dạy bù', 'green'] };
 export const entityId = value => value?._id ?? value;
 export const slotKey = slot => `${slot.dayOfWeek}:${slot.period}`;
 export const lessonKey = slot => `${entityId(slot.subjectId)}:${entityId(slot.teacherId)}`;

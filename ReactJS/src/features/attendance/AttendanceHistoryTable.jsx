@@ -1,7 +1,8 @@
-import { Space, Table, Tag } from 'antd';
+import { Space, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
+import { getAttendanceNoteRows, summarizeAttendanceRecords } from './attendance-history';
 
-const AttendanceHistoryTable = ({ rows, statusTags }) => (
+const AttendanceHistoryTable = ({ rows }) => (
   <>
       <Space style={{ marginBottom: 8 }}>
         <strong>Lịch sử điểm danh</strong>
@@ -21,31 +22,27 @@ const AttendanceHistoryTable = ({ rows, statusTags }) => (
           { title: 'Môn', render: (_, r) => r.subjectId?.name || '—' },
           { title: 'GV', render: (_, r) => r.teacherId?.name },
           {
-            title: 'Sĩ số ghi nhận',
-            render: (_, r) => r.records?.length || 0,
+            title: 'Trạng thái điểm danh',
+            render: (_, r) => {
+              const status = summarizeAttendanceRecords(r.records);
+              return <Tag color={status.color}>{status.label}</Tag>;
+            },
           },
         ]}
         expandable={{
           expandedRowRender: (r) => (
-            <Table
-              size="small"
-              pagination={false}
-              scroll={{ x: 'max-content' }}
-              rowKey={(x) => x.studentId?._id || x.studentId}
-              dataSource={r.records || []}
-              columns={[
-                { title: 'Học sinh', render: (_, x) => x.studentId?.name || x.studentId },
-                {
-                  title: 'Trạng thái',
-                  dataIndex: 'status',
-                  render: (v) => {
-                    const item = statusTags[v];
-                    return item ? <Tag color={item.color}>{item.label}</Tag> : (v || '—');
-                  },
-                },
-                { title: 'Ghi chú', dataIndex: 'note', render: (v) => v || '—' },
-              ]}
-            />
+            getAttendanceNoteRows(r.records).length ? (
+              <Table
+                size="small"
+                pagination={false}
+                rowKey={(x) => x.studentId?._id || x.studentId}
+                dataSource={getAttendanceNoteRows(r.records)}
+                columns={[
+                  { title: 'Học sinh', render: (_, x) => x.studentId?.name || x.studentId },
+                  { title: 'Ghi chú', dataIndex: 'note' },
+                ]}
+              />
+            ) : <Typography.Text type="secondary">Buổi này không có ghi chú.</Typography.Text>
           ),
         }}
       />

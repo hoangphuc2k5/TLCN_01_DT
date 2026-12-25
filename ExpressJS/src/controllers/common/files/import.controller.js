@@ -2,7 +2,8 @@ const { request: requestDto, response: responseDto } = require('../../../dtos/co
 const asyncHandler = require("../../../utils/common/http/async-handler.util");
 const { success } = require("../../../utils/common/http/response.util");
 const ApiError = require("../../../utils/common/http/api-error.util");
-const importService = require("../../../config/container").services["import"];
+const { services } = require("../../../config/container");
+const importService = services["import"];
 
 const downloadTemplate = asyncHandler(async (req, res) => {
   const { buffer, filename } = importService.buildTemplateBuffer(requestDto.params(req).type);
@@ -22,7 +23,9 @@ const importUsers = asyncHandler(async (req, res) => {
 });
 
 const importGrades = asyncHandler(async (req, res) => {
-  const data = await importService.importGrades(req.user, requireFile(req));
+  const buffer = requireFile(req);
+  const course = req.query.courseId ? await services.course.resolve(req.user, req.query.courseId) : undefined;
+  const data = await importService.importGrades(req.user, buffer, course);
   return success(res, responseDto.fromService(data), `Import điểm: ${data.success} thành công, ${data.failed} lỗi`);
 });
 
@@ -32,7 +35,9 @@ const importFees = asyncHandler(async (req, res) => {
 });
 
 const importAttendance = asyncHandler(async (req, res) => {
-  const data = await importService.importAttendance(req.user, requireFile(req));
+  const buffer = requireFile(req);
+  const course = req.query.courseId ? await services.course.resolve(req.user, req.query.courseId) : undefined;
+  const data = await importService.importAttendance(req.user, buffer, course);
   return success(res, responseDto.fromService(data), `Import điểm danh: ${data.success} thành công, ${data.failed} lỗi`);
 });
 

@@ -48,6 +48,8 @@ const examSchema = new mongoose.Schema(
   {
     schoolId: { type: mongoose.Schema.Types.ObjectId, ref: 'School', required: true },
     title: { type: String, required: true },
+    activityType: { type: String, enum: ['EXAM', 'HOMEWORK'], default: 'EXAM' },
+    scheduleRequired: { type: Boolean, default: false },
     template: { type: String, enum: ['CUSTOM', 'THPT_2025'], default: 'CUSTOM' },
     sections: { type: [sectionSchema], default: [] },
     subjectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Subject', default: null },
@@ -62,6 +64,9 @@ const examSchema = new mongoose.Schema(
     showResults: { type: Boolean, default: true },
     gradeTarget: { type: gradeTargetSchema, default: null },
     questions: [questionSchema],
+    answerRevision: { type: Number, default: 0, min: 0 },
+    scoringVersion: { type: Number, default: 0, select: false },
+    answerCorrections: { type: [{ revision: Number, correctedAt: Date, correctedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, reason: String, changes: [{ _id: false, questionId: mongoose.Schema.Types.ObjectId, before: mongoose.Schema.Types.Mixed, after: mongoose.Schema.Types.Mixed }], gradeTargetAdded: { type: gradeTargetSchema, default: null }, submittedCount: Number, changedScoreCount: Number }], default: [], select: false },
     status: { type: String, enum: ['DRAFT', 'PUBLISHED', 'CLOSED'], default: 'DRAFT' },
   },
   { timestamps: true }

@@ -40,12 +40,21 @@ const updateSubject = asyncHandler(async (req, res) => {
   return success(res, responseDto.fromService(await academicService.updateSubject(req.user, requestDto.params(req).id, requestDto.body(req))), 'Cập nhật môn thành công');
 });
 
+const deleteSubject = asyncHandler(async (req, res) => {
+  await academicService.deleteSubject(req.user, requestDto.params(req).id);
+  return success(res, responseDto.fromService(true), 'Xóa môn thành công');
+});
+
 const listAssignments = asyncHandler(async (req, res) => {
   return success(res, responseDto.fromService(await academicService.listAssignments(req.user, requestDto.query(req))));
 });
 
 const createAssignment = asyncHandler(async (req, res) => {
   return success(res, responseDto.fromService(await academicService.createAssignment(req.user, requestDto.body(req))), 'Phân công thành công', 201);
+});
+
+const updateAssignment = asyncHandler(async (req, res) => {
+  return success(res, responseDto.fromService(await academicService.updateAssignment(req.user, requestDto.params(req).id, requestDto.body(req))), 'Cập nhật phân công thành công');
 });
 
 const deleteAssignment = asyncHandler(async (req, res) => {
@@ -57,4 +66,4 @@ const listStudentsInClass = asyncHandler(async (req, res) => {
   return success(res, responseDto.fromService(await academicService.listStudentsInClass(req.user, requestDto.params(req).id)));
 });
 
-module.exports = { listAcademicYears, createAcademicYear, listClasses, createClass, updateClass, deleteClass, listSubjects, createSubject, updateSubject, listAssignments, createAssignment, deleteAssignment, listStudentsInClass };
+module.exports = { listAcademicYears, createAcademicYear, listClasses, createClass, updateClass, deleteClass, listSubjects, createSubject, updateSubject, deleteSubject, listAssignments, createAssignment, updateAssignment, deleteAssignment, listStudentsInClass };

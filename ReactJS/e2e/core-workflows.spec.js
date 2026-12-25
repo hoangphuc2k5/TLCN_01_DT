@@ -79,10 +79,93 @@ test('parent sees only own child in grades, fees and nested attendance', async (
   }
   await openPage(page, '/attendance');
   const originalSession = page.getByRole('row').filter({ has: page.getByRole('cell', { name: '01/09/2026', exact: true }) });
+  await expect(originalSession).toContainText('Có mặt');
   await originalSession.getByRole('button', { name: 'Mở rộng dòng', exact: true }).click();
-  await expect(page.getByRole('cell', { name: 'student 0', exact: true })).toBeVisible();
+  await expect(page.getByText('Buổi này không có ghi chú.')).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'student 0', exact: true })).toHaveCount(0);
   await expect(page.getByRole('cell', { name: 'peer 0', exact: true })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/parent-attendance.png', fullPage: true });
+});
+
+test('student opens a personal grades page from the sidebar', async ({ page }) => {
+  await login(page, 'student0');
+  const academics = page.locator('.app-dashboard-menu .ant-menu-submenu-title').filter({ hasText: 'HỌC VỤ' });
+  if (await academics.getAttribute('aria-expanded') !== 'true') await academics.click();
+  const gradeRequest = page.waitForResponse(response => new URL(response.url()).pathname === '/v1/api/grades' && response.request().method() === 'GET');
+  await page.locator('.app-dashboard-menu').getByRole('link', { name: 'Điểm số', exact: true }).click();
+  await expect(page).toHaveURL(/\/grades$/);
+  await expect(page.getByRole('heading', { name: 'Điểm số', exact: true })).toBeVisible();
+  const grades = (await (await gradeRequest).json()).data;
+  expect(grades.map(grade => grade.studentId.name)).toEqual(['student 0']);
+
+  const panel = page.getByRole('region', { name: 'Bảng điểm cá nhân' });
+  const math = panel.getByRole('row').filter({ hasText: 'QA Math' });
+  await expect(math.getByRole('cell', { name: '8', exact: true })).toBeVisible();
+  await expect(math).toContainText('QA Class 0');
+  await expect(panel.getByRole('heading', { name: 'Năm học 2026-2027' })).toBeVisible();
+  const term = panel.getByRole('region', { name: 'Học kỳ 1 · 2026-2027' });
+  await expect(term.getByText('Điểm TB học kỳ', { exact: true })).toBeVisible();
+  await expect(term.getByText('Hạnh kiểm', { exact: true })).toBeVisible();
+  await expect(panel.getByRole('columnheader', { name: 'Học sinh', exact: true })).toHaveCount(0);
+  await expect(page.getByText('Bảng tổng kết ĐTB & Học lực cả lớp', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Nhập điểm trực tiếp' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Xuất Excel', exact: true })).toBeEnabled();
+
+  const semesterTwo = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/v1/api/grades' && url.searchParams.get('semester') === '2';
+  });
+  const semesterFilter = panel.locator('.ant-select[aria-label="Lọc theo học kỳ"] .ant-select-selector');
+  await semesterFilter.click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').getByText('Học kỳ 2', { exact: true }).click();
+  expect((await semesterTwo).status()).toBe(200);
+  await expect(panel.getByText('Chưa có điểm trong kỳ đã chọn', { exact: true })).toBeVisible();
+  await semesterFilter.click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').getByText('Học kỳ 1', { exact: true }).click();
+  await expect(math).toBeVisible();
+
+  for (const width of [360, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(panel).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+  }
+});
+
+test('student grades separate academic years and semesters with a summary after each table', async ({ page }) => {
+  await login(page, 'student0');
+  const currentYear = { _id: '2026', name: '2026-2027', startDate: '2026-08-01' };
+  const pastYear = { _id: '2025', name: '2025-2026', startDate: '2025-08-01' };
+  const grade = (academicYearId, semester, name, average) => ({
+    _id: `${academicYearId}-${semester}-${name}`, academicYearId, semester,
+    subjectId: { name }, classId: { name: 'Lớp QA' }, average,
+  });
+  await page.route('**/v1/api/academic-years', route => route.fulfill({ json: { EC: 0, data: [pastYear, currentYear] } }));
+  await page.route('**/v1/api/grades', route => route.fulfill({ json: { EC: 0, data: [
+    grade(currentYear._id, 1, 'Toán', 9), grade(currentYear._id, 1, 'Ngữ văn', 6),
+    grade(currentYear._id, 2, 'Tin học', 5), grade(pastYear._id, 1, 'Vật lí', 8.5),
+  ] } }));
+  await page.route('**/v1/api/conduct', route => route.fulfill({ json: { EC: 0, data: [
+    { academicYearId: currentYear, semester: 1, rating: 'TOT' },
+    { academicYearId: currentYear, semester: 2, rating: 'KHA' },
+    { academicYearId: pastYear, semester: 2, rating: 'TRUNG_BINH' },
+  ] } }));
+
+  await page.goto('/grades');
+  const panel = page.getByRole('region', { name: 'Bảng điểm cá nhân' });
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['Năm học 2026-2027', 'Năm học 2025-2026']);
+  await expect(panel.getByRole('table')).toHaveCount(4);
+  for (const [term, subject, average, conduct, classification] of [
+    ['Học kỳ 1 · 2026-2027', 'Toán', '7,5', 'Tốt', 'KHÁ'],
+    ['Học kỳ 2 · 2026-2027', 'Tin học', '5', 'Khá', 'TRUNG BÌNH'],
+    ['Học kỳ 1 · 2025-2026', 'Vật lí', '8,5', 'Chưa có', 'GIỎI'],
+  ]) {
+    const section = panel.getByRole('region', { name: term, exact: true });
+    await expect(section.getByRole('table').getByRole('row').filter({ hasText: subject })).toBeVisible();
+    await expect(section.locator('dl dd')).toHaveText([average, conduct, classification]);
+  }
+  const conductOnly = panel.getByRole('region', { name: 'Học kỳ 2 · 2025-2026', exact: true });
+  await expect(conductOnly.getByText('Chưa có điểm môn học')).toBeVisible();
+  await expect(conductOnly.locator('dl dd')).toHaveText(['—', 'Trung bình', '—']);
 });
 
 test('parent dashboard excludes stale foreign child and receives class notice', async ({ page }) => {

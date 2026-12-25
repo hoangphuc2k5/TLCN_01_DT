@@ -2,9 +2,10 @@ import axios from '../../config/http-client';
 import { apiOrigin } from './request-utils.js';
 import { downloadPrivateFile } from './request-utils.js';
 
-export const downloadExport = async (type) => {
+export const downloadExport = async (type, params) => {
   const token = localStorage.getItem('access_token');
-  const res = await fetch(`${apiOrigin()}/v1/api/export/${type}`, {
+  const query = new URLSearchParams(params || {}).toString();
+  const res = await fetch(`${apiOrigin()}/v1/api/export/${type}${query ? '?' + query : ''}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error('Xuất file thất bại');
@@ -26,10 +27,10 @@ export const downloadImportTemplateApi = async (type) => {
   return res.blob();
 };
 
-export const importExcelApi = (type, file) => {
+export const importExcelApi = (type, file, params) => {
   const fd = new FormData();
   fd.append('file', file);
-  return axios.post(`/v1/api/import/${type}`, fd, { timeout: 120000 });
+  return axios.post(`/v1/api/import/${type}`, fd, { params, timeout: 120000 });
 };
 
 export const parseExamQuestionsApi = (file) => {

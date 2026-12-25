@@ -1,4 +1,8 @@
-import { Alert, Divider, Form, Input, InputNumber, Modal, Select, Space, message } from 'antd';
+import { Alert, Button, Divider, Form, Input, InputNumber, Select, Space, Switch, message } from 'antd';
+import { useState } from 'react';
+import ExamAttemptModal from './ExamAttemptModal';
+import { ExamQuestions } from './ExamQuestions';
+import ActivityFormSurface from '../../components/layout/ActivityFormSurface';
 import ExamQuestionInputTabs from './ExamQuestionInputTabs';
 import ExamQuestionList from './ExamQuestionList';
 import ExamSectionsEditor from './ExamSectionsEditor';
@@ -12,7 +16,10 @@ const createThptSections = () => [
   { key: 'thpt_part_3', title: 'Phần III - Trả lời ngắn', instructions: '', order: 2, questionType: 'SHORT_ANSWER' },
 ];
 
-const ExamBuilderModal = ({ open, setOpen, form, draft, classes, subjects, onSubmit, saving }) => {
+const ExamBuilderModal = ({ open, setOpen, form, draft, classes, subjects, onSubmit, saving, editing, activityType, course, inline }) => {
+  const [preview, setPreview] = useState(null);
+  const [previewAnswers, setPreviewAnswers] = useState({});
+  const activityName = activityType === 'HOMEWORK' ? 'bài tập' : 'đề thi';
   const teaching = useTeachingScope({ form, classes, subjects, enabled: open });
   const gradeTarget = Form.useWatch('gradeTarget', form);
   const handleFinish = values => {
@@ -23,18 +30,19 @@ const ExamBuilderModal = ({ open, setOpen, form, draft, classes, subjects, onSub
   };
 
   return (
-    <Modal
+    <>
+    <ActivityFormSurface inline={inline}
       open={open}
-      title="Tạo đề thi mới"
+      title={(editing ? 'Chỉnh sửa ' : 'Tạo ') + activityName}
       onCancel={() => setOpen(false)}
       onOk={() => form.submit()}
       confirmLoading={saving}
-      okText="Tạo đề thi"
+      okText={course || editing ? 'Lưu nháp' : 'Tạo đề thi'}
       cancelText="Hủy"
       width={840}
       destroyOnHidden
     >
-      <Form form={form} layout="vertical" onFinish={handleFinish}>
+      <Form form={form} name="assessment-builder" layout="vertical" onFinish={handleFinish}>
         {teaching.notice && <Alert type="warning" showIcon message={teaching.notice} />}
         <GradeTargetField exam disabled={saving} />
         <Space className="exam-builder__metadata" size="middle" wrap>
@@ -46,19 +54,24 @@ const ExamBuilderModal = ({ open, setOpen, form, draft, classes, subjects, onSub
             <Input placeholder="VD: Kiểm tra 1 tiết - Môn Toán HK1" />
           </Form.Item>
           <Form.Item name="classId" label="Lớp học" rules={[{ required: teaching.restricted || !!gradeTarget, message: 'Vui lòng chọn lớp được phân công' }, { validator: teaching.validator('classId') }]}>
-            <Select allowClear placeholder="Chọn lớp" loading={teaching.loading} disabled={teaching.blocked} onChange={teaching.changeClass} options={teaching.classes.map(item => ({ value: item._id, label: item.name }))} />
+            <Select allowClear placeholder="Chọn lớp" loading={teaching.loading} disabled={!!course || teaching.blocked} onChange={teaching.changeClass} options={teaching.classes.map(item => ({ value: item._id, label: item.name }))} />
           </Form.Item>
           <Form.Item name="subjectId" label="Môn học" rules={[{ required: !!gradeTarget, message: 'Vui lòng chọn môn để ghi điểm' }, { validator: teaching.validator('subjectId') }]}>
-            <Select allowClear placeholder="Chọn môn" loading={teaching.loading} disabled={teaching.blocked} options={teaching.subjects.map(item => ({ value: item._id, label: item.name }))} />
+            <Select allowClear placeholder="Chọn môn" loading={teaching.loading} disabled={!!course || teaching.blocked} options={teaching.subjects.map(item => ({ value: item._id, label: item.name }))} />
           </Form.Item>
-          <Form.Item
+          {activityType !== 'HOMEWORK' && <Form.Item
             name="durationMinutes"
             label="Thời gian (phút)"
             initialValue={45}
             rules={[{ required: true }]}
           >
-            <InputNumber min={5} max={180} style={{ width: '100%' }} />
-          </Form.Item>
+            <InputNumber min={1} max={1440} style={{ width: '100%' }} />
+          </Form.Item>}
+          <Form.Item name="startAt" label="Thời gian bắt đầu" rules={[{ required: true }]}><Input type="datetime-local" /></Form.Item>
+          <Form.Item name="endAt" label="Thời gian kết thúc" dependencies={['startAt']} rules={[{ required: true }, ({ getFieldValue }) => ({ validator(_, value) { return !value || !getFieldValue('startAt') || new Date(value) > new Date(getFieldValue('startAt')) ? Promise.resolve() : Promise.reject(new Error('Kết thúc phải sau bắt đầu')); } })]}><Input type="datetime-local" /></Form.Item>
+          <Form.Item name="maxAttempts" label="Số lượt làm" rules={[{ required: true }]}><InputNumber min={1} max={10} /></Form.Item>
+          <Form.Item name="shuffleQuestions" label="Trộn câu" valuePropName="checked"><Switch /></Form.Item>
+          <Form.Item name="showResults" label="Hiện kết quả sau khi chấm" valuePropName="checked"><Switch /></Form.Item>
         </Space>
 
         <Form.Item label="Cấu trúc đề" className="exam-builder__template">
@@ -93,8 +106,11 @@ const ExamBuilderModal = ({ open, setOpen, form, draft, classes, subjects, onSub
         <Divider>Phương thức thêm câu hỏi vào đề</Divider>
         <ExamQuestionInputTabs draft={draft} />
         <ExamQuestionList draft={draft} />
+        <Button disabled={!draft.questions.length} onClick={() => { setPreviewAnswers({}); setPreview({ title: form.getFieldValue('title') || 'Xem trước đề', sections: draft.sections, questions: draft.questions.map(question => ({ ...question, _id: question._id || question._tempId })) }); }}>Xem trước đề</Button>
       </Form>
-    </Modal>
+    </ActivityFormSurface>
+    {inline ? <ActivityFormSurface inline open={!!preview} title="Xem trước đề" onCancel={() => setPreview(null)} cancelText="Đóng xem trước"><ExamQuestions exam={preview} answers={previewAnswers} setAnswers={setPreviewAnswers} /></ActivityFormSurface> : <ExamAttemptModal taking={preview} setTaking={setPreview} setAttemptId={() => {}} setDeadlineAt={() => {}} answers={previewAnswers} setAnswers={setPreviewAnswers} submit={() => setPreview(null)} preview />}
+    </>
   );
 };
 

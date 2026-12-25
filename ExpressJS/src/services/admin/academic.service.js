@@ -59,10 +59,22 @@ function createAcademicService(dependencies) {
       const assignments = await persistence.assignmentsFind({ schoolId: actor.schoolId, teacherId: actor._id }, { limit: 10000 });
       filter.$or = [{ _id: { $in: assignments.map(a => a.classId) } }, { homeroomTeacherId: actor._id }];
     }
-    return persistence.listClassesFind(filter, {
+    const classes = await persistence.listClassesFind(filter, {
       populate: [{ path: 'homeroomTeacherId', select: 'name code email' }, { path: 'academicYearId' }],
       limit: 200,
     });
+    return Promise.all(classes.map(async cls => {
+      const [students, assignment, attendance, grade, timetable, course] = await Promise.all([
+        persistence.studentsFind({ schoolId: cls.schoolId, classId: cls._id }, { limit: 1 }),
+        persistence.assignmentFindOne({ schoolId: cls.schoolId, classId: cls._id }),
+        persistence.attendanceFindOne({ schoolId: cls.schoolId, classId: cls._id }),
+        persistence.gradeFindOne({ schoolId: cls.schoolId, classId: cls._id }),
+        persistence.timetableFindOne({ schoolId: cls.schoolId, classId: cls._id }),
+        persistence.courseFindOne({ schoolId: cls.schoolId, classId: cls._id }),
+      ]);
+      const value = cls.toObject?.() || cls;
+      return { ...value, isInUse: Boolean(students?.length || assignment || attendance || grade || timetable || course) };
+    }));
   };
   
   const createClass = async (actor, data) => {
@@ -108,6 +120,17 @@ function createAcademicService(dependencies) {
     if (actor.role !== ROLES.SUPER_ADMIN && String(cls.schoolId) !== String(actor.schoolId)) {
       throw new ApiError(403, 'Ngoài phạm vi');
     }
+    const [student, assignment, attendance, grade, timetable, course] = await Promise.all([
+      persistence.studentsFind({ schoolId: cls.schoolId, classId: id }, { limit: 1 }),
+      persistence.assignmentFindOne({ schoolId: cls.schoolId, classId: id }),
+      persistence.attendanceFindOne({ schoolId: cls.schoolId, classId: id }),
+      persistence.gradeFindOne({ schoolId: cls.schoolId, classId: id }),
+      persistence.timetableFindOne({ schoolId: cls.schoolId, classId: id }),
+      persistence.courseFindOne({ schoolId: cls.schoolId, classId: id }),
+    ]);
+    if (student?.length || assignment || attendance || grade || timetable || course) {
+      throw new ApiError(409, 'Không thể xóa lớp đang có học sinh, phân công hoặc dữ liệu học vụ');
+    }
     await persistence.deleteClassDeleteById(id);
     return true;
   };
@@ -115,7 +138,17 @@ function createAcademicService(dependencies) {
   // Subjects
   const listSubjects = async (actor, query = {}) => {
     const filter = { $and: [await schoolScope(actor), query.schoolId ? { schoolId: objectId(query.schoolId) } : {}] };
-    return persistence.listSubjectsFind(filter);
+    const subjects = await persistence.listSubjectsFind(filter);
+    return Promise.all(subjects.map(async subject => {
+      const [assignment, attendance, grade, course] = await Promise.all([
+        persistence.assignmentFindOne({ subjectId: subject._id }),
+        persistence.attendanceFindOne({ subjectId: subject._id }),
+        persistence.gradeFindOne({ subjectId: subject._id }),
+        persistence.courseFindOne({ subjectId: subject._id }),
+      ]);
+      const value = subject.toObject?.() || subject;
+      return { ...value, isInUse: Boolean(assignment || attendance || grade || course) };
+    }));
   };
   
   const createSubject = async (actor, data) => {
@@ -129,6 +162,22 @@ function createAcademicService(dependencies) {
     const subject = await persistence.subjectUpdateById(id, pick(data, ['name', 'code', 'gradeLevels', 'status']));
     if (!subject) throw new ApiError(404, 'Không tìm thấy môn');
     return subject;
+  };
+
+  const deleteSubject = async (actor, id) => {
+    const subject = await scopedDocument('subject', actor, id);
+    if (!subject) throw new ApiError(404, 'Không tìm thấy môn');
+    const [assignment, attendance, grade, course] = await Promise.all([
+      persistence.assignmentFindOne({ schoolId: subject.schoolId, subjectId: id }),
+      persistence.attendanceFindOne({ schoolId: subject.schoolId, subjectId: id }),
+      persistence.gradeFindOne({ schoolId: subject.schoolId, subjectId: id }),
+      persistence.courseFindOne({ schoolId: subject.schoolId, subjectId: id }),
+    ]);
+    if (assignment || attendance || grade || course) {
+      throw new ApiError(409, 'Không thể xóa môn đang được phân công hoặc đã có dữ liệu điểm danh, điểm số');
+    }
+    await persistence.subjectDeleteById(id);
+    return true;
   };
   
   // Assignments
@@ -155,8 +204,8 @@ function createAcademicService(dependencies) {
       throw new ApiError(400, 'Thiếu thông tin phân công');
     }
     await reference(User, teacherId, schoolId, { role: { $in: [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER] } });
-    await reference("class", classId, schoolId, { academicYearId: objectId(academicYearId) });
-    await reference("subject", subjectId, schoolId);
+    await reference("class", classId, schoolId, { academicYearId: objectId(academicYearId), status: 'ACTIVE' });
+    await reference("subject", subjectId, schoolId, { status: 'ACTIVE' });
     await reference("academic-year", academicYearId, schoolId);
     return persistence.createAssignmentCreate({
       schoolId,
@@ -166,9 +215,36 @@ function createAcademicService(dependencies) {
       academicYearId,
     });
   };
+
+  const updateAssignment = async (actor, id, data) => {
+    const current = await scopedDocument('teacher-assignment', actor, id);
+    if (!current) throw new ApiError(404, 'Không tìm thấy phân công');
+    const schoolId = current.schoolId;
+    const payload = {
+      teacherId: data.teacherId || current.teacherId,
+      classId: data.classId || current.classId,
+      subjectId: data.subjectId || current.subjectId,
+      academicYearId: data.academicYearId || current.academicYearId,
+    };
+    await reference(User, payload.teacherId, schoolId, { role: { $in: [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER] } });
+    await reference('class', payload.classId, schoolId, {
+      academicYearId: objectId(payload.academicYearId),
+      ...(String(payload.classId) === String(current.classId) ? {} : { status: 'ACTIVE' }),
+    });
+    await reference('subject', payload.subjectId, schoolId, String(payload.subjectId) === String(current.subjectId) ? {} : { status: 'ACTIVE' });
+    await reference('academic-year', payload.academicYearId, schoolId);
+    return persistence.assignmentUpdateById(id, payload);
+  };
   
   const deleteAssignment = async (actor, id) => {
-    await scopedDocument("teacher-assignment", actor, id);
+    const assignment = await scopedDocument('teacher-assignment', actor, id);
+    const timetable = await persistence.timetableFindOne({
+      schoolId: assignment.schoolId,
+      classId: assignment.classId,
+      academicYearId: assignment.academicYearId,
+      slots: { $elemMatch: { teacherId: assignment.teacherId, subjectId: assignment.subjectId } },
+    });
+    if (timetable) throw new ApiError(409, 'Hãy xóa hoặc điều chỉnh thời khóa biểu trước khi xóa phân công');
     await persistence.deleteAssignmentDeleteById(id);
     return true;
   };
@@ -190,8 +266,10 @@ function createAcademicService(dependencies) {
     listSubjects,
     createSubject,
     updateSubject,
+    deleteSubject,
     listAssignments,
     createAssignment,
+    updateAssignment,
     deleteAssignment,
     listStudentsInClass,
   };

@@ -1,4 +1,4 @@
-const { test, before, beforeEach, after } = require('node:test');
+const { test, before, beforeEach, afterEach, after, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
@@ -56,7 +56,10 @@ before(async () => {
   await new Promise(resolve => server.once('listening', resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
 });
-beforeEach(async () => {
+beforeEach(async testContext => {
+  if (testContext.name !== 'automatic preview preserves locked lessons and publishes one source to class and teacher views') {
+    mock.timers.enable({ apis: ['Date'], now: new Date('2026-09-01T00:00:00.000Z') });
+  }
   await Leave.deleteMany({}); await Timetable.deleteMany({}); await Assignment.deleteMany({});
   await User.updateMany({}, { status: 'ACTIVE' });
   await Assignment.create([
@@ -65,7 +68,24 @@ beforeEach(async () => {
   ].map(a => ({ ...a, schoolId: school._id, subjectId: subject._id, academicYearId: year._id })));
   tables = await Timetable.create([0, 1].map(i => ({ schoolId: school._id, academicYearId: year._id, classId: classes[i]._id, status: 'APPROVED', slots: (i ? [3] : [1, 2]).map(period => ({ dayOfWeek: 1, period, teacherId: (i ? actors.other : actors.teacher)._id, subjectId: subject._id, room: `R${i}` })) })));
 });
+afterEach(() => mock.timers.reset());
 after(async () => { if (server) await new Promise(resolve => server.close(resolve)); await mongoose.disconnect(); if (mongo) await mongo.stop(); });
+
+test('teacher absence and makeup requests reject dates in the past', async () => {
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const absenceResponse = await call('POST', '/leave-requests', actors.teacher, {
+    type: 'TEACHER_ABSENCE', reason: 'Late request', fromDate: yesterday, toDate: yesterday,
+  });
+  assert.equal(absenceResponse.status, 400);
+  assert.match(absenceResponse.EM, /ngày đã qua/);
+
+  const makeupResponse = await call('POST', '/leave-requests', actors.teacher, {
+    type: 'MAKEUP_CLASS', reason: 'Late makeup', fromDate: yesterday, toDate: yesterday,
+    makeup: { absenceId: String(new mongoose.Types.ObjectId()), timetableId: String(tables[0]._id), originalDate: '2026-09-07', originalPeriod: 1, date: yesterday, period: 4 },
+  });
+  assert.equal(makeupResponse.status, 400);
+  assert.match(makeupResponse.EM, /không thể ở quá khứ/);
+});
 
 test('automatic preview preserves locked lessons and publishes one source to class and teacher views', async () => {
   const lesson = { subjectId: String(subject._id), teacherId: String(actors.teacher._id), room: 'R0' };
@@ -169,6 +189,45 @@ test('foreign review, wrong teacher source and forbidden schedule reads are deni
   assert.equal((await calendar(actors.reader)).status, 403);
   assert.equal((await calendar(actors.parent, '2026-09-07', '2026-09-09', `&classId=${classes[1]._id}`)).data.length, 0);
   assert.equal((await calendar(actors.teacher, '2026-09-07', '2026-09-09', `&classId=${classes[1]._id}`)).data.length, 0);
+});
+
+test('teacher and student timetable reads restrict both regular and dated results', async t => {
+  const homeroom = await User.create({ name: 'Homeroom', email: 'homeroom@schedule.invalid', role: 'HOMEROOM_TEACHER', schoolId: school._id });
+  await Class.updateOne({ _id: classes[0]._id }, { homeroomTeacherId: homeroom._id });
+  t.after(async () => {
+    await Class.updateOne({ _id: classes[0]._id }, { $unset: { homeroomTeacherId: 1 } });
+    await User.deleteOne({ _id: homeroom._id });
+  });
+  const lessons = [
+    { teacherId: actors.other._id, room: 'Other teacher class A' },
+    { teacherId: homeroom._id, room: 'Homeroom class A' },
+  ].map((lesson, index) => ({ ...lesson, subjectId: subject._id, dayOfWeek: 1, period: index + 3 }));
+  await Timetable.updateOne({ _id: tables[0]._id }, {
+    $set: { plan: { days: [1], periods: 5, lessons: lessons.map(lesson => ({ ...lesson, count: 1 })) } },
+    $push: { slots: { $each: lessons } },
+  });
+  const regular = (actor, query = '') => call('GET', `/timetables${query ? `?${query}` : ''}`, actor);
+
+  for (const teacher of [actors.teacher, homeroom]) {
+    const timetable = await regular(teacher);
+    assert.equal(timetable.status, 200);
+    assert.deepEqual(timetable.data.map(row => row.classId._id), [String(classes[0]._id)]);
+    assert.equal(timetable.data[0].plan, undefined);
+    assert.deepEqual(timetable.data[0].slots.map(slot => slot.period), teacher === homeroom ? [4] : [1, 2]);
+    const week = await calendar(teacher);
+    assert.deepEqual(week.data.map(slot => slot.teacherId._id), timetable.data[0].slots.map(slot => slot.teacherId._id));
+    assert.equal((await regular(teacher, `teacherId=${actors.other._id}`)).status, 403);
+    assert.equal((await calendar(teacher, '2026-09-07', '2026-09-09', `&teacherId=${actors.other._id}`)).status, 403);
+    assert.deepEqual((await regular(teacher, `classId=${classes[1]._id}`)).data, []);
+  }
+  const student = await regular(actors.student);
+  assert.deepEqual(student.data.map(row => row.classId._id), [String(classes[0]._id)]);
+  assert.deepEqual(student.data[0].slots.map(slot => slot.period), [1, 2, 3, 4]);
+  assert.deepEqual((await calendar(actors.student)).data.map(slot => slot.period), [1, 2, 3, 4]);
+  assert.deepEqual((await regular(actors.student, `classId=${classes[1]._id}`)).data, []);
+  assert.deepEqual((await calendar(actors.student, '2026-09-07', '2026-09-09', `&classId=${classes[1]._id}`)).data, []);
+  assert.equal((await regular(actors.admin)).data.length, 2);
+  assert.equal((await regular(actors.reader)).status, 403);
 });
 test('structured dates, integer periods, school year and approved absence are required', async () => {
   const leave = await absence(actors.teacher, '2026-09-07', '2026-09-07', false);

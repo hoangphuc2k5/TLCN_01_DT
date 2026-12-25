@@ -89,14 +89,14 @@ const roleContent = {
     metrics: [['attendanceSessions', 'Buổi điểm danh', 'buổi', 'DD'], ['gradeSheets', 'Bảng điểm', 'bảng', 'BD'], ['assignments', 'Bài tập', 'bài', 'BT', 'assignments'], ['submitted', 'Đã nộp', 'lượt', 'DN', 'assignments']],
     primary: 'assignments', primaryTitle: 'Tiến độ bài tập', secondaryTitle: 'Truy cập nhanh',
     highlights: [['gradeSheets', 'Bảng điểm', 'Nhập / cập nhật điểm'], ['attendanceSessions', 'Buổi điểm danh', 'Lớp được phân công'], ['assignments', 'Bài tập', 'Bài được giao', 'assignments']],
-    quickLinks: [['Lớp phụ trách', '/classes'], ['Nhập điểm', '/grades'], ['Bài tập', '/assignments'], ['Học liệu', '/materials']],
+    quickLinks: [['Môn học', '/courses'], ['Thời khóa biểu', '/timetable'], ['Giáo án', '/lesson-plans']],
   },
   [ROLES.HOMEROOM_TEACHER]: {
     subtitle: 'Theo dõi lớp chủ nhiệm và phối hợp phụ huynh',
     metrics: [['attendanceSessions', 'Buổi điểm danh', 'buổi', 'DD'], ['gradeSheets', 'Bảng điểm', 'bảng', 'BD'], ['attendanceRate', 'Chuyên cần hiện tại', '', 'CC', 'attendance'], ['assignments', 'Bài tập lớp', 'bài', 'BT', 'assignments']],
     primary: 'attendance', primaryTitle: 'Chuyên cần lớp', secondaryTitle: 'Theo dõi lớp',
     highlights: [['attendanceRate', 'Chuyên cần', 'Tỷ lệ ghi nhận', 'attendance'], ['gradeSheets', 'Bảng điểm', 'Theo dõi lớp'], ['assignments', 'Bài tập', 'Tiến độ nộp bài', 'assignments']],
-    quickLinks: [['Điểm danh', '/attendance'], ['Hạnh kiểm', '/conduct'], ['Sổ liên lạc', '/contact-book'], ['Sinh hoạt lớp', '/class-life']],
+    quickLinks: [['Môn học', '/courses'], ['Hạnh kiểm', '/conduct'], ['Sổ liên lạc', '/contact-book'], ['Sinh hoạt lớp', '/class-life']],
   },
   [ROLES.ACCOUNTANT]: {
     subtitle: 'Theo dõi các khoản thu và công nợ',
@@ -116,13 +116,13 @@ const roleContent = {
     subtitle: 'Học tập, chuyên cần và các khoản cần theo dõi',
     metrics: [['subjects', 'Môn có điểm', 'môn', 'MH'], ['attendanceSessions', 'Buổi điểm danh', 'buổi', 'CC'], ['invoices', 'Hóa đơn', 'hóa đơn', 'HD']],
     primary: 'grades', primaryTitle: 'Kết quả học tập gần đây', secondaryTitle: 'Học phí & hóa đơn',
-    quickLinks: [['Bài tập', '/assignments'], ['Thời khóa biểu', '/timetable'], ['Kết quả học tập', '/grades'], ['Học phí', '/fees']],
+    quickLinks: [['Môn học', '/courses'], ['Thời khóa biểu', '/timetable'], ['Học phí', '/fees']],
   },
   [ROLES.PARENT]: {
     subtitle: 'Thông tin học tập và chăm sóc con em',
     metrics: [['children', 'Con em', 'học sinh', 'CE'], ['grades', 'Bảng điểm', 'bảng', 'BD'], ['invoices', 'Hóa đơn', 'hóa đơn', 'HD'], ['leaveRequests', 'Đơn đã gửi', 'đơn', 'NP']],
     primary: 'grades', primaryTitle: 'Kết quả học tập của các con', secondaryTitle: 'Thông tin cần theo dõi',
-    quickLinks: [['Điểm con', '/grades'], ['Điểm danh', '/attendance'], ['Học phí', '/fees'], ['Sổ liên lạc', '/contact-book']],
+    quickLinks: [['Môn học', '/courses'], ['Học phí', '/fees'], ['Sổ liên lạc', '/contact-book']],
   },
 };
 

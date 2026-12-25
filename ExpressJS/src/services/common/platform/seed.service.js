@@ -20,7 +20,7 @@ function resolveSeedPassword(env = process.env) {
 
 const COLLECTIONS_TO_CLEAR = [
   'notification', 'leave-request', 'attendance', 'grade', 'fee-invoice',
-  'timetable', 'teacher-assignment', 'announcement', 'exam-attempt', 'exam',
+  'course-item', 'course-section', 'course', 'timetable', 'teacher-assignment', 'announcement', 'exam-attempt', 'exam',
   'learning-material', 'book-loan', 'library-book', 'facility-request',
   'support-ticket', 'conduct-record', 'shared-template', 'subscription-invoice',
   'subscription', 'message', 'calendar-event', 'audit-log', 'class', 'subject',

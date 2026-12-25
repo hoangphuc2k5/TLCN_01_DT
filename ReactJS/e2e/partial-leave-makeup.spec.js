@@ -3,13 +3,37 @@ import axe from 'axe-core';
 
 test.use({ timezoneId: 'Asia/Ho_Chi_Minh' });
 const password = 'PartialDemo@Test123456!';
-let headers, teacherHeaders, tableA, teacherAccount, classA, classB;
+let headers, teacherHeaders, tableA, teacherAccount, classA, classB, roomA, roomB, busyRoom;
+
+function futureMonday(weeksAhead = 0) {
+  const date = new Date();
+  date.setUTCHours(0, 0, 0, 0);
+  const days = (8 - date.getUTCDay()) % 7 || 7;
+  date.setUTCDate(date.getUTCDate() + days + weeksAhead * 7);
+  return date.toISOString().slice(0, 10);
+}
+function addDays(dateString, count) {
+  const date = new Date(`${dateString}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + count);
+  return date.toISOString().slice(0, 10);
+}
+function formatShortDate(dateString) {
+  const [, month, day] = dateString.split('-');
+  return `${day}/${month}`;
+}
+function formatFullDate(dateString) {
+  const [year, month, day] = dateString.split('-');
+  return `${day}/${month}/${year}`;
+}
 
 test.beforeAll(async ({ request }, testInfo) => {
   const suffix = testInfo.workerIndex;
   teacherAccount = `partial-teacher-${suffix}`;
   classA = `QA Partial A ${suffix}`;
   classB = `QA Partial B ${suffix}`;
+  roomA = `Partial A ${suffix}`;
+  roomB = `Partial B ${suffix}`;
+  busyRoom = `Busy Room ${suffix}`;
   const login = await request.post('/v1/api/auth/login', { data: { email: 'admin0@test.invalid', password: 'Phase0@Test123' } });
   headers = { Authorization: `Bearer ${(await login.json()).data.access_token}` };
   const call = async (path, data, status = 201) => {
@@ -30,8 +54,8 @@ test.beforeAll(async ({ request }, testInfo) => {
     await call('/assignments', { teacherId, classId: cls._id, subjectId: subject._id, academicYearId: year });
   }
   const slot = (dayOfWeek, period, teacherId, room) => ({ dayOfWeek, period, teacherId, subjectId: subject._id, room });
-  for (const [cls, slots] of [[a, [slot(1, 1, teacher._id, 'Partial A'), slot(1, 2, teacher._id, 'Partial A'), slot(2, 5, other._id, 'Partial A')]],
-    [b, [slot(1, 3, teacher._id, 'Partial B'), slot(2, 4, teacher._id, 'Partial B'), slot(2, 6, other._id, 'Busy Room')]]]) {
+  for (const [cls, slots] of [[a, [slot(1, 1, teacher._id, roomA), slot(1, 2, teacher._id, roomA), slot(2, 5, other._id, roomA)]],
+    [b, [slot(1, 3, teacher._id, roomB), slot(2, 4, teacher._id, roomB), slot(2, 6, other._id, busyRoom)]]]) {
     const table = await call('/timetables', { classId: cls._id, academicYearId: year, slots }, 200);
     expect((await request.patch(`/v1/api/timetables/${table._id}/approve`, { headers, data: {} })).status()).toBe(200);
     if (cls === a) tableA = table._id;
@@ -40,14 +64,14 @@ test.beforeAll(async ({ request }, testInfo) => {
   teacherHeaders = { Authorization: `Bearer ${(await teacherLogin.json()).data.access_token}` };
 });
 
-async function login(page, date) {
+async function login(page, date, path = '/leave') {
   await page.clock.setFixedTime(new Date(`${date}T01:00:00Z`));
   await page.goto('/login');
   await page.getByLabel('Email', { exact: true }).fill(`${teacherAccount}@test.invalid`);
   await page.getByLabel('Mật khẩu', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await page.goto('/leave');
+  await page.goto(path);
 }
 async function choose(page, label, text) {
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
@@ -75,15 +99,74 @@ async function openMakeup(page, source, date) {
   await scheduleDate(page, 'Ngày nghỉ cần dạy bù', source);
   await choose(page, 'Tiết nghỉ', `${classA} · Tiết 2 · QA Partial Subject`);
   await dialog.getByLabel('Ngày dạy bù', { exact: true }).fill(date);
-  await dialog.getByLabel('Phòng dạy bù', { exact: true }).fill('Busy Room');
+  await dialog.getByLabel('Phòng dạy bù', { exact: true }).fill(busyRoom);
   return dialog;
 }
+
+test('teacher requests absence and makeup from the original timetable slot', async ({ page, request }) => {
+  test.setTimeout(60000);
+  const monday = futureMonday(0);
+  const tuesday = addDays(monday, 1);
+  const sunday = addDays(monday, 6);
+  const shortLabel = `${formatShortDate(monday)} – ${formatShortDate(sunday)}`;
+  const fullMonday = formatFullDate(monday);
+  await page.setViewportSize({ width: 360, height: 1000 });
+  await login(page, monday, '/timetable');
+  const grid = page.getByRole('table', { name: `Bảng thời khóa biểu ${shortLabel}` });
+  const source = grid.locator('[data-slot="1:2"]');
+  const absenceButton = source.getByRole('button', { name: /Xin nghỉ tiết 2/ });
+  const subject = source.getByText('QA Partial Subject', { exact: true });
+  await expect(absenceButton).toHaveCSS('color', 'rgb(160, 19, 27)');
+  const buttonBounds = await absenceButton.boundingBox();
+  const subjectBounds = await subject.boundingBox();
+  expect(buttonBounds.y + buttonBounds.height).toBeLessThanOrEqual(subjectBounds.y);
+  expect(buttonBounds.x + buttonBounds.width).toBeGreaterThanOrEqual(subjectBounds.x + subjectBounds.width - 1);
+  await page.setViewportSize({ width: 1680, height: 1000 });
+  const wideButton = await absenceButton.boundingBox();
+  const wideSubject = await subject.boundingBox();
+  expect(Math.abs(wideButton.y - wideSubject.y)).toBeLessThanOrEqual(2);
+  expect(wideButton.x).toBeGreaterThan(wideSubject.x + wideSubject.width);
+  await page.setViewportSize({ width: 360, height: 1000 });
+  await absenceButton.click();
+  let dialog = page.getByRole('dialog', { name: 'Xin nghỉ tiết dạy' });
+  await expect(dialog).toContainText(`Tiết 2 ngày ${fullMonday} · ${classA}`);
+  await dialog.getByLabel('Lý do').fill('Xin nghỉ trực tiếp từ TKB');
+  const requestAbsence = page.waitForResponse(r => r.url().endsWith('/leave-requests') && r.request().method() === 'POST');
+  await dialog.getByRole('button', { name: 'Gửi đơn', exact: true }).click();
+  const absence = await requestAbsence;
+  expect(absence.status()).toBe(201);
+  expect(absence.request().postDataJSON()).toMatchObject({ type: 'TEACHER_ABSENCE', absenceScope: 'PERIODS', fromDate: monday, toDate: monday, absenceSlots: [{ timetableId: tableA, date: monday, period: 2 }] });
+  await expect(dialog).toBeHidden();
+  await expect(source.getByRole('button', { name: /Đề xuất dạy bù/ })).toHaveCount(0);
+  const absenceId = (await absence.json()).data._id;
+  expect((await request.patch(`/v1/api/leave-requests/${absenceId}/review`, { headers, data: { status: 'APPROVED' } })).status()).toBe(200);
+  await page.getByRole('button', { name: 'Xem lịch', exact: true }).click();
+  await source.getByRole('button', { name: /Đề xuất dạy bù cho tiết 2/ }).click();
+  dialog = page.getByRole('dialog', { name: 'Đề xuất dạy bù' });
+  await expect(dialog).toContainText(`Tiết 2 ngày ${fullMonday} · ${classA}`);
+  await expect(dialog.getByLabel('Tiết nghỉ', { exact: true })).toHaveCount(0);
+  await dialog.getByLabel('Lý do').fill('Dạy bù trực tiếp từ TKB');
+  await dialog.getByLabel('Ngày dạy bù', { exact: true }).fill(tuesday);
+  await choose(page, 'Tiết dạy bù', 'Tiết 7 · Trống');
+  const requestMakeup = page.waitForResponse(r => r.url().endsWith('/leave-requests') && r.request().method() === 'POST');
+  await dialog.getByRole('button', { name: 'Gửi đơn', exact: true }).click();
+  const makeup = await requestMakeup;
+  expect(makeup.status()).toBe(201);
+  expect(makeup.request().postDataJSON()).toMatchObject({ type: 'MAKEUP_CLASS', makeup: { absenceId, timetableId: tableA, originalDate: monday, originalPeriod: 2, date: tuesday, period: 7 } });
+  await expect(dialog).toBeHidden();
+  const makeupId = (await makeup.json()).data._id;
+  expect((await request.patch(`/v1/api/leave-requests/${makeupId}/review`, { headers, data: { status: 'APPROVED' } })).status()).toBe(200);
+  await page.getByRole('button', { name: 'Xem lịch', exact: true }).click();
+  await expect(grid.locator('[data-slot="2:7"]')).toContainText('Dạy bù');
+  await expect(grid.locator('[data-slot="1:1"]')).not.toContainText('Nghỉ dạy');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(361);
+});
 
 for (const [index, width] of [360, 768, 1280].entries()) {
   test(`partial leave and available makeup selection persist correctly at ${width}px`, async ({ page, request }) => {
     test.setTimeout(90000);
-    const source = `2026-10-${String(5 + index * 7).padStart(2, '0')}`;
-    const destination = `2026-10-${String(6 + index * 7).padStart(2, '0')}`;
+    const source = futureMonday(index + 1);
+    const destination = addDays(source, 1);
     await page.setViewportSize({ width, height: 1000 });
     await login(page, source);
     await page.getByRole('button', { name: 'Gửi đơn', exact: true }).click();
@@ -119,7 +202,7 @@ for (const [index, width] of [360, 768, 1280].entries()) {
     await dialog.getByLabel('Phòng dạy bù', { exact: true }).fill('Other Room');
     await expect(dialog.getByText('8/10 tiết còn trống theo lịch đã duyệt', { exact: true })).toBeVisible();
     await expect(dialog.getByLabel('Tiết dạy bù', { exact: true })).toHaveValue('');
-    await dialog.getByLabel('Phòng dạy bù', { exact: true }).fill('Busy Room');
+    await dialog.getByLabel('Phòng dạy bù', { exact: true }).fill(busyRoom);
     await expect(dialog.getByText('7/10 tiết còn trống theo lịch đã duyệt', { exact: true })).toBeVisible();
     await choose(page, 'Tiết dạy bù', 'Tiết 7 · Trống');
     await page.addScriptTag({ content: axe.source });
@@ -135,23 +218,25 @@ for (const [index, width] of [360, 768, 1280].entries()) {
     await expect(dialog).toBeHidden();
     expect((await request.patch(`/v1/api/leave-requests/${proposal._id}/review`, { headers, data: { status: 'APPROVED' } })).status()).toBe(200);
     await page.goto('/attendance');
-    await page.getByLabel('Ngày', { exact: true }).fill(`${destination.slice(8)}/10/2026`);
+    await page.getByLabel('Ngày', { exact: true }).fill(formatFullDate(destination));
     await page.getByLabel('Ngày', { exact: true }).press('Enter');
     await expect(page.getByRole('button', { name: `Tiết 7: QA Partial Subject (${classA}) · Dạy bù`, exact: true })).toBeVisible();
   });
 }
 
 test('failed availability lookup blocks submission and retry restores valid choices', async ({ page, request }) => {
+  const retrySource = futureMonday(4);
+  const retryDestination = addDays(retrySource, 1);
   const response = await request.post('/v1/api/leave-requests', { headers: teacherHeaders, data: {
-    type: 'TEACHER_ABSENCE', reason: 'Demo retry', fromDate: '2026-10-26', toDate: '2026-10-26', absenceScope: 'PERIODS',
-    absenceSlots: [{ timetableId: tableA, date: '2026-10-26', period: 2 }],
+    type: 'TEACHER_ABSENCE', reason: 'Demo retry', fromDate: retrySource, toDate: retrySource, absenceScope: 'PERIODS',
+    absenceSlots: [{ timetableId: tableA, date: retrySource, period: 2 }],
   } });
   expect(response.status()).toBe(201);
   const absence = (await response.json()).data;
   expect((await request.patch(`/v1/api/leave-requests/${absence._id}/review`, { headers, data: { status: 'APPROVED' } })).status()).toBe(200);
   await page.route('**/v1/api/leave-requests/makeup-availability', route => route.fulfill({ json: { EC: -1, EM: 'Không kiểm tra được lịch DEMO' } }));
-  await login(page, '2026-10-26');
-  const dialog = await openMakeup(page, '2026-10-26', '2026-10-27');
+  await login(page, retrySource);
+  const dialog = await openMakeup(page, retrySource, retryDestination);
   await expect(dialog.getByText('Không kiểm tra được lịch DEMO', { exact: true })).toBeVisible();
   await expect(dialog.getByLabel('Tiết dạy bù', { exact: true })).toBeDisabled();
   let writes = 0;

@@ -7,37 +7,69 @@ async function login(page, account) {
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 }
-async function showSchedule(page) {
+function nextMonday() {
+  const date = new Date();
+  date.setUTCHours(0, 0, 0, 0);
+  const days = (8 - date.getUTCDay()) % 7 || 7;
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+function nextDay(dateString) {
+  const date = new Date(`${dateString}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+const localToday = page => page.evaluate(() => {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+});
+async function showSchedule(page, fromDate = '2026-09-07', end = '2026-09-08') {
   const initialSchedule = page.waitForResponse(r => r.url().includes('/timetables/schedule?'));
   await page.goto('/timetable');
   await initialSchedule;
   const loadButton = page.getByRole('button', { name: 'Xem lịch', exact: true });
   await expect(loadButton).toBeEnabled();
-  await page.getByLabel('Lịch từ ngày').fill('2026-09-07');
-  await page.getByLabel('Lịch đến ngày').fill('2026-09-08');
+  await page.getByLabel('Lịch từ ngày').fill(fromDate);
+  await page.getByLabel('Lịch đến ngày').fill(end);
   const [response] = await Promise.all([
     page.waitForResponse(response => {
       const url = new URL(response.url());
       return url.pathname.endsWith('/timetables/schedule')
-        && url.searchParams.get('fromDate') === '2026-09-07';
+        && url.searchParams.get('fromDate') === fromDate;
     }),
     loadButton.click(),
   ]);
   expect(response.status()).toBe(200);
 }
+test('teacher cannot open a leave request for a past timetable lesson', async ({ page }) => {
+  await login(page, 'teacher0');
+  await showSchedule(page);
+  await expect(page.getByRole('button', { name: /Xin nghỉ tiết 1 ngày 07\/09\/2026/ })).toHaveCount(0);
+});
+test('teacher opens the dated timetable with the personal teacher scope', async ({ page }) => {
+  await login(page, 'teacher0');
+  const loaded = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith('/timetables/schedule') && response.request().method() === 'GET';
+  });
+  await page.goto('/timetable');
+  expect((await loaded).status()).toBe(200);
+});
 test('teacher submits absence and structured makeup; admin approval updates parent timetable', async ({ browser }) => {
   const teacherContext = await browser.newContext();
   const adminContext = await browser.newContext();
   const parentContext = await browser.newContext();
   try {
     const teacher = await teacherContext.newPage(), admin = await adminContext.newPage(), parent = await parentContext.newPage();
+    const absenceDate = nextMonday(), makeupDate = nextDay(absenceDate);
     await login(teacher, 'teacher0');
     await teacher.goto('/leave');
     await teacher.getByRole('button', { name: 'Gửi đơn', exact: true }).click();
     let dialog = teacher.getByRole('dialog');
+    await expect(dialog.getByLabel('Từ ngày', { exact: true })).toHaveAttribute('min', await localToday(teacher));
     await dialog.getByLabel('Lý do', { exact: true }).fill('QA teaching absence');
-    await dialog.getByLabel('Từ ngày', { exact: true }).fill('2026-09-07');
-    await dialog.getByLabel('Đến ngày', { exact: true }).fill('2026-09-07');
+    await dialog.getByLabel('Từ ngày', { exact: true }).fill(absenceDate);
+    await dialog.getByLabel('Đến ngày', { exact: true }).fill(absenceDate);
     const sent = teacher.waitForResponse(r => r.url().endsWith('/leave-requests') && r.request().method() === 'POST');
     await dialog.getByRole('button', { name: 'Đồng ý', exact: true }).click();
     expect((await sent).status()).toBe(201);
@@ -55,10 +87,11 @@ test('teacher submits absence and structured makeup; admin approval updates pare
     await dialog.getByLabel('Loại đơn', { exact: true }).press('ArrowDown');
     await teacher.getByText('Đề xuất dạy bù', { exact: true }).last().click();
     await dialog.getByLabel('Lý do', { exact: true }).fill('QA makeup lesson');
-    await dialog.getByLabel('Ngày nghỉ cần dạy bù', { exact: true }).fill('2026-09-07');
+    await dialog.getByLabel('Ngày nghỉ cần dạy bù', { exact: true }).fill(absenceDate);
+    await expect(dialog.getByLabel('Ngày dạy bù', { exact: true })).toHaveAttribute('min', makeupDate);
     await dialog.getByLabel('Tiết nghỉ', { exact: true }).press('ArrowDown');
     await teacher.getByText('QA Class 0 · Tiết 1 · QA Math', { exact: true }).click();
-    await dialog.getByLabel('Ngày dạy bù', { exact: true }).fill('2026-09-08');
+    await dialog.getByLabel('Ngày dạy bù', { exact: true }).fill(makeupDate);
     await dialog.getByLabel('Phòng dạy bù', { exact: true }).fill('QA Makeup Room');
     await expect(dialog.getByText('10/10 tiết còn trống theo lịch đã duyệt', { exact: true })).toBeVisible();
     await dialog.getByLabel('Tiết dạy bù', { exact: true }).locator('xpath=ancestor::div[contains(@class,"ant-select-selector")]').click();
@@ -73,7 +106,7 @@ test('teacher submits absence and structured makeup; admin approval updates pare
     await row.getByRole('button', { name: 'Duyệt', exact: true }).click();
     await expect(row.getByText('Đã duyệt', { exact: true })).toBeVisible();
     await login(parent, 'parent0');
-    await showSchedule(parent);
+    await showSchedule(parent, absenceDate, makeupDate);
     await expect(parent.getByText('Nghỉ dạy', { exact: true })).toBeVisible();
     await expect(parent.getByText('Dạy bù', { exact: true })).toBeVisible();
     await expect(parent.getByText('QA Makeup Room', { exact: true })).toBeVisible();
@@ -100,6 +133,34 @@ test('student sees own dated timetable and rejects an excessive date range', asy
   expect((await rejected).status()).toBe(400);
   await expect(page.getByText('Khoảng ngày phải từ 1 đến 31 ngày', { exact: true }).first()).toBeVisible();
 });
+
+for (const [account, ownClass, otherClass] of [['teacher0', 'QA Class 0', 'QA Class 1'], ['student1', 'QA Class 1', 'QA Class 0']]) {
+  test(`${account} sees only their timetable in a day and period grid`, async ({ page }) => {
+    await login(page, account);
+    await showSchedule(page, '2026-09-07', '2026-09-13');
+    const weekly = page.getByRole('table', { name: 'Bảng thời khóa biểu 07/09 – 13/09' });
+    await expect(weekly.getByRole('columnheader', { name: 'Thứ hai 07/09' })).toBeVisible();
+    await expect(weekly.getByRole('columnheader', { name: 'Chủ nhật 13/09' })).toBeVisible();
+    await expect(weekly.locator('[data-slot="1:1"]')).toContainText(ownClass);
+    await expect(weekly).not.toContainText(otherClass);
+    await expect(page.getByLabel('Loại thời khóa biểu')).toHaveCount(0);
+    await expect(page.getByLabel('Lớp học', { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel('Giáo viên', { exact: true })).toHaveCount(0);
+
+    for (const width of [360, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(weekly).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+    }
+    const scrollRegion = page.getByRole('region', { name: 'Bảng thời khóa biểu 07/09 – 13/09' });
+    await scrollRegion.focus();
+    await expect(scrollRegion).toBeFocused();
+    await page.getByRole('tab', { name: 'Lịch định kỳ' }).click();
+    const regular = page.getByRole('table', { name: 'Bảng thời khóa biểu định kỳ' });
+    await expect(regular.locator('[data-slot="1:1"]')).toContainText('QA Math');
+    await expect(regular).not.toContainText(otherClass);
+  });
+}
 
 test('manual date range is preserved while academic years load', async ({ page }) => {
   await login(page, 'student1');

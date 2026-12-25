@@ -1,0 +1,39 @@
+.student-grade-years,
+.student-grade-semesters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+.student-grade-years {
+  gap: 24px;
+}
+
+.student-grade-semesters .student-grade-heading {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.student-grade-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 146px), 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 12px;
+  border: 1px solid #dfe6e9;
+  border-radius: 8px;
+  background: #f5f8fa;
+}
+
+.student-grade-summary dt {
+  color: #44535d;
+  font-size: 13px;
+}
+
+.student-grade-summary dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

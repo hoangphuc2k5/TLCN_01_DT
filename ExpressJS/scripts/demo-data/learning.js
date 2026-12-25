@@ -27,6 +27,8 @@ async function seedLearning(ctx) {
     u.exams=[];u.homeworks=[];
     for(let ci=0;ci<u.classes.length;ci++) {
       const c=u.classes[ci],classId=c.cls._id,teacher=u.staff.find(v=>String(v._id)===String(c.assignments[0].teacherId)),subjectId=u.subjects[0]._id;
+      const course = await create('course', { schoolId, classId, subjectId, academicYearId });
+      const section = await create('course-section', { schoolId, courseId: course._id, title: 'Chương 1 - Khảo sát hàm số', semester: 1, order: 0 });
       const cases=[
         {name:'01 - Đang mở - Cấu trúc THPT 22 câu',status:'PUBLISHED',startAt:date(-1),endAt:date(30),...thptQuestions()},
         {name:'02 - Đang mở - Đủ 5 dạng câu hỏi',status:'PUBLISHED',startAt:date(-1),endAt:date(30),questions:mixedQuestions()},
@@ -34,10 +36,12 @@ async function seedLearning(ctx) {
         {name:'04 - Chưa đến giờ làm bài',status:'PUBLISHED',startAt:date(7),endAt:date(14),questions:mixedQuestions()},
         {name:'05 - Đã hết hạn làm bài',status:'PUBLISHED',startAt:date(-10),endAt:date(-2),questions:mixedQuestions()},
         {name:'06 - Đề đã đóng',status:'CLOSED',startAt:date(-20),endAt:date(-10),questions:mixedQuestions()},
+        {name:'07 - Bài tập câu hỏi',activityType:'HOMEWORK',status:'PUBLISHED',startAt:date(-1),endAt:date(14),questions:mixedQuestions()},
       ];
       for(let ei=0;ei<cases.length;ei++) {
         const config=cases[ei];
         const exam=await s.exam.createExam(teacher,{...config,title:`DEMO ${c.cls.name} ${config.name}`,classId,subjectId,durationMinutes:90,maxAttempts:3,showResults:ei===0,shuffleQuestions:ei===0});u.exams.push(exam);
+        await create('course-item', { schoolId, courseId: course._id, sectionId: section._id, type: 'EXAM', resourceId: exam._id });
         if(ei>1)continue;
         for(let ai=2;ai<Math.min(9,c.students.length);ai++) {
           const wrong=ai%3===0,graded=gradeAnswers(exam,correctAnswers(exam,wrong));
@@ -58,6 +62,7 @@ async function seedLearning(ctx) {
       ];
       for(let hi=0;hi<hwCases.length;hi++) {
         const config=hwCases[hi],hw=await create('homework',{schoolId,classId,subjectId,academicYearId,teacherId:teacher._id,title:`DEMO ${c.cls.name} - ${config.name}`,instructions:'Bài tập DEMO: khảo sát f(x)=x³−3x. Trình bày lời giải hoặc nộp tệp.',maxScore:10,...config});u.homeworks.push(hw);
+        await create('course-item', { schoolId, courseId: course._id, sectionId: section._id, type: 'ASSIGNMENT', resourceId: hw._id });
         if(![1,2,4].includes(hi))continue;
         for(let ai=2;ai<Math.min(12,c.students.length);ai++) {
           const graded=ai%3===0,student=c.students[ai];
@@ -80,6 +85,7 @@ async function seedLearning(ctx) {
       for(let mi=0;mi<3;mi++) {
         const file=await asset(u,teacher,'MATERIAL',`hoc-lieu-${c.cls.name}-${mi+1}.pdf`,ctx.pdf,'application/pdf');
         const material=await create('learning-material',{schoolId,classId,subjectId,uploadedBy:mi===2?u.admin._id:teacher._id,title:`DEMO ${c.cls.name} - ${['Tài liệu ôn tập','Bài giảng có dấu tiếng Việt','Tài liệu riêng của quản trị'][mi]}`,fileAssetId:file._id,fileType:'PDF',topic:'Khảo sát hàm số',description:'Tệp PDF thật, có thể xem và tải trong local.',isShared:mi!==2});
+        await create('course-item', { schoolId, courseId: course._id, sectionId: section._id, type: 'MATERIAL', resourceId: material._id });
         if(mi===0)await insert('material-download',['COMPLETED','STARTED','FAILED'].map((status,k)=>({schoolId,materialId:material._id,fileAssetId:file._id,userId:c.students[k%c.students.length]._id,status,sizeBytes:file.sizeBytes,completedAt:status==='COMPLETED'?date(-1):null,ip:'127.0.0.1',userAgent:'EduMoet demo fixture'})));
       }
       for(let si=0;si<c.students.length;si++) {
