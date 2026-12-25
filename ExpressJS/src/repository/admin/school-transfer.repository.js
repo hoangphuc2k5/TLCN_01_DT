@@ -4,9 +4,6 @@ class SchoolTransferRepository {
   schools(filter = { status: 'ACTIVE' }, session) {
     return this.models.school.find(filter).select('name code clusterId educationLevels schoolType status').sort({ name: 1 }).session(session || null).lean();
   }
-  student(id, session) {
-    return this.models.user.findOne({ _id: id, role: 'STUDENT' }).select('+pendingSchoolTransferId').session(session || null);
-  }
   students(filter, paging, session) {
     const query = this.models.user.find({ ...filter, role: 'STUDENT' })
       .select('name code dateOfBirth gender classId schoolId status classHistory pendingSchoolTransferId')

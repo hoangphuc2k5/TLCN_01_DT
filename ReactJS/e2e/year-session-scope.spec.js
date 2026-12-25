@@ -30,6 +30,12 @@ test('teacher sees only attendance and timetables from assigned school years aft
   const record = (date, note) => post('/attendance', { classId: cls._id, subjectId: math._id, date, period: 1, records: [{ studentId: student._id, status: 'PRESENT', note }] }, 200);
   const old = await record('2026-12-21', 'YEAR_SCOPE_OLD_NOTE');
   expect((await get('/attendance', teacher)).some(row => row._id === old._id)).toBe(true);
+  const oldTimetables = await get(`/timetables?academicYearId=${oldYear}`);
+  for (const table of oldTimetables.filter(row => String(row.classId?._id || row.classId) === String(cls._id))) {
+    const remainingSlots = (table.slots || []).filter(slot => String(slot.teacherId?._id || slot.teacherId) !== String(me._id))
+      .map(slot => ({ dayOfWeek: slot.dayOfWeek, period: slot.period, teacherId: slot.teacherId?._id || slot.teacherId, subjectId: slot.subjectId?._id || slot.subjectId, room: slot.room, locked: slot.locked }));
+    await post('/timetables', { classId: cls._id, academicYearId: oldYear, slots: remainingSlots }, 200);
+  }
   const next = (await get('/academic-years')).find(year => year.name === '2027-2028')
     || await post('/academic-years', { name: '2027-2028', startDate: '2027-08-01', endDate: '2028-07-01' });
   expect((await request.put(`/v1/api/classes/${cls._id}`, { headers: admin, data: { academicYearId: next._id } })).status()).toBe(200);

@@ -36,8 +36,8 @@ test('dashboard shortcuts obey customized permissions for an existing teacher ro
   });
   await login(page, 'teacher0');
   const shortcuts = page.locator('.dashboard-shortcuts');
-  await expect(shortcuts.getByRole('button', { name: 'Lớp phụ trách', exact: true })).toBeVisible();
-  for (const name of ['Nhập điểm', 'Bài tập', 'Học liệu']) {
+  await expect(shortcuts.getByRole('button', { name: 'Thời khóa biểu', exact: true })).toBeVisible();
+  for (const name of ['Môn học', 'Giáo án']) {
     await expect(shortcuts.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
 });
