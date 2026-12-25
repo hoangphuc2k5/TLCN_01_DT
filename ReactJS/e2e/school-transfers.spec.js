@@ -16,6 +16,7 @@ const transferTable = page => page.getByRole('tabpanel', { name: 'Chuyển trư�
 const dropdownOption = (page, name) => page.locator('.ant-select-dropdown:visible')
   .getByText(name, { exact: typeof name === 'string' });
 const selectOption = async (page, label, option) => {
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(label, { exact: true }).and(dialog.getByRole('combobox')).press('ArrowDown');
   await dropdownOption(page, option).click();
@@ -283,6 +284,7 @@ test('school levels are configurable and filterable within a cluster', async ({ 
     await expect(row).toBeVisible();
     await capture(page, testInfo, 'loc-cap-hoc-trong-cum');
     await page.getByRole('combobox', { name: 'Lọc theo cấp học', exact: true }).press('Escape');
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
     await row.getByRole('button', { name: 'Sửa', exact: true }).click();
     await selectOption(page, 'Cấp học', 'THPT');
     await dialog.getByLabel('Cấp học', { exact: true }).press('Escape');

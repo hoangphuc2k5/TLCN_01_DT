@@ -44,8 +44,7 @@ test.beforeAll(async ({ request }, testInfo) => {
   };
   const classes = (await (await request.get('/v1/api/classes', { headers })).json()).data;
   const year = classes.find(c => c.name === 'QA Class 0').academicYearId._id;
-  const directory = (await (await request.get('/v1/api/users/directory?role=SUBJECT_TEACHER', { headers })).json()).data;
-  const other = directory.find(u => u.email === 'security0@test.invalid');
+  const other = await call('/users', { name: `GV đối chiếu DEMO ${suffix}`, email: `partial-other-${suffix}@test.invalid`, password, role: 'SUBJECT_TEACHER' });
   const teacher = await call('/users', { name: 'GV nghỉ theo tiết DEMO', email: `${teacherAccount}@test.invalid`, password, role: 'SUBJECT_TEACHER' });
   const subject = await call('/subjects', { name: 'QA Partial Subject', code: `PARTIAL_QA_${suffix}`, gradeLevels: [10] });
   const a = await call('/classes', { name: classA, gradeLevel: 10, academicYearId: year });
