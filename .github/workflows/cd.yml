@@ -112,13 +112,13 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - name: Validate required Vercel secrets
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_BACKEND_TOKEN || secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_BACKEND_ORG_ID || secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_BACKEND_PROJECT_ID }}
         run: |
           missing=""
-          [ -z "$VERCEL_TOKEN" ] && missing="$missing VERCEL_TOKEN"
-          [ -z "$VERCEL_ORG_ID" ] && missing="$missing VERCEL_ORG_ID"
+          [ -z "$VERCEL_TOKEN" ] && missing="$missing VERCEL_BACKEND_TOKEN(or VERCEL_TOKEN)"
+          [ -z "$VERCEL_ORG_ID" ] && missing="$missing VERCEL_BACKEND_ORG_ID(or VERCEL_ORG_ID)"
           [ -z "$VERCEL_PROJECT_ID" ] && missing="$missing VERCEL_BACKEND_PROJECT_ID"
           if [ -n "$missing" ]; then
             echo "::error::Missing required GitHub Environment secrets:$missing"
@@ -140,8 +140,8 @@ jobs:
         id: deploy
         # Run from repo root because the Vercel project already configures Root Directory = ExpressJS.
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_BACKEND_TOKEN || secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_BACKEND_ORG_ID || secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_BACKEND_PROJECT_ID }}
           TARGET_ENV: ${{ needs.prepare.outputs.target_env }}
           IS_PROD: ${{ needs.prepare.outputs.is_prod }}
@@ -189,13 +189,13 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - name: Validate required Vercel secrets
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_FRONTEND_TOKEN || secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_FRONTEND_ORG_ID || secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
         run: |
           missing=""
-          [ -z "$VERCEL_TOKEN" ] && missing="$missing VERCEL_TOKEN"
-          [ -z "$VERCEL_ORG_ID" ] && missing="$missing VERCEL_ORG_ID"
+          [ -z "$VERCEL_TOKEN" ] && missing="$missing VERCEL_FRONTEND_TOKEN(or VERCEL_TOKEN)"
+          [ -z "$VERCEL_ORG_ID" ] && missing="$missing VERCEL_FRONTEND_ORG_ID(or VERCEL_ORG_ID)"
           [ -z "$VERCEL_PROJECT_ID" ] && missing="$missing VERCEL_FRONTEND_PROJECT_ID"
           if [ -n "$missing" ]; then
             echo "::error::Missing required GitHub Environment secrets:$missing"
@@ -205,8 +205,8 @@ jobs:
         id: deploy
         # Run from repo root because the Vercel project already configures Root Directory = ReactJS.
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_FRONTEND_TOKEN || secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_FRONTEND_ORG_ID || secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
           TARGET_ENV: ${{ needs.prepare.outputs.target_env }}
           IS_PROD: ${{ needs.prepare.outputs.is_prod }}
