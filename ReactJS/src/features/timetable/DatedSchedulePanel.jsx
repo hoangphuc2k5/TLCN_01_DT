@@ -83,7 +83,10 @@ export default function DatedSchedulePanel({ classId, teacherId, active, gridVie
       if (!current) return;
       if (res?.EC === 0 && Array.isArray(res.data) && res.data.length > 0) {
         setYears(res.data);
-        const active = res.data.find(y => y.isCurrent) || res.data[0];
+        const todayStr = dayjs().format('YYYY-MM-DD');
+        const active = res.data.find(y => y.isCurrent)
+          || res.data.find(y => y.startDate && y.endDate && todayStr >= dayjs(y.startDate).format('YYYY-MM-DD') && todayStr <= dayjs(y.endDate).format('YYYY-MM-DD'))
+          || res.data[0];
         setSelectedYearId(active._id);
         const wList = generateWeeks(active);
         setWeeks(wList);
