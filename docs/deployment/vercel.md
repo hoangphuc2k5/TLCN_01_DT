@@ -84,8 +84,8 @@ Workflow [.github/workflows/cd.yml](../../.github/workflows/cd.yml) triển khai
 Tạo hai Environment: `preview` và `production` (nên bật *Required reviewers* cho `production`), sau đó thêm:
 
 - **Secrets** (bắt buộc):
-  - `VERCEL_TOKEN`: Vercel API token.
-  - `VERCEL_ORG_ID`: Org/Team ID (`<project>/.vercel/project.json`).
+  - `VERCEL_BACKEND_TOKEN` / `VERCEL_FRONTEND_TOKEN`: Vercel API token riêng cho từng project (hoặc dùng chung `VERCEL_TOKEN` làm fallback nếu cùng một tài khoản/team).
+  - `VERCEL_BACKEND_ORG_ID` / `VERCEL_FRONTEND_ORG_ID`: Org/Team ID riêng cho từng project (hoặc dùng chung `VERCEL_ORG_ID` làm fallback).
   - `VERCEL_BACKEND_PROJECT_ID`: Project ID của project `ExpressJS`.
   - `VERCEL_FRONTEND_PROJECT_ID`: Project ID của project `ReactJS`.
   - `MONGO_DB_URL`: Chỉ cần nếu chạy tay với `run_sync_indexes=true`.
