@@ -137,7 +137,7 @@ test('student sees own dated timetable and rejects an excessive date range', asy
 for (const [account, ownClass, otherClass] of [['teacher0', 'QA Class 0', 'QA Class 1'], ['student1', 'QA Class 1', 'QA Class 0']]) {
   test(`${account} sees only their timetable in a day and period grid`, async ({ page }) => {
     await login(page, account);
-    await showSchedule(page, '2026-09-13');
+    await showSchedule(page, '2026-09-07', '2026-09-13');
     const weekly = page.getByRole('table', { name: 'Bảng thời khóa biểu 07/09 – 13/09' });
     await expect(weekly.getByRole('columnheader', { name: 'Thứ hai 07/09' })).toBeVisible();
     await expect(weekly.getByRole('columnheader', { name: 'Chủ nhật 13/09' })).toBeVisible();

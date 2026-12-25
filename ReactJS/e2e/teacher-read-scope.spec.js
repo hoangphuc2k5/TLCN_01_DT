@@ -74,7 +74,7 @@ test('teacher history, Excel, dashboard and exams respect subject scope, revocat
   expect((await request.put(`/v1/api/classes/${cls._id}`, { headers: admin, data: { academicYearId: next._id } })).status()).toBe(200);
   await post('/assignments', { ...refs, academicYearId: next._id, teacherId: me._id });
   const fresh = await post('/exams', { ...refs, academicYearId: next._id, title: 'Read scope current-year exam', questions: [] }, teacher);
-  const examsLoaded = page.waitForResponse(r => r.url().endsWith('/v1/api/exams') && r.request().method() === 'GET');
+  const examsLoaded = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/v1/api/exams') && r.request().method() === 'GET');
   await page.goto('/exams');
   expect((await (await examsLoaded).json()).data.map(row => row._id)).toEqual([fresh._id]);
   await expect(page.getByRole('row').filter({ hasText: fresh.title })).toBeVisible();

@@ -684,7 +684,8 @@ body {
 /* Shared contrast and reading hierarchy for application pages. */
 .app-shell-figma .app-content-panel .ant-select-selection-placeholder,
 .app-shell-figma .app-content-panel .ant-input::placeholder,
-.app-shell-figma .app-content-panel .ant-picker-input input::placeholder {
+.app-shell-figma .app-content-panel .ant-picker-input input::placeholder,
+.ant-modal-content .ant-select-disabled .ant-select-selection-item {
   color: #52616a;
   opacity: 1;
 }

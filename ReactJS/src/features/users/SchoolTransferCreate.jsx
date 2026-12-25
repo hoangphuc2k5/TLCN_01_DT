@@ -147,7 +147,7 @@ export default function SchoolTransferCreate({ user, onClose, onCreated }) {
     onCancel={busy ? undefined : onClose} closable={!busy} maskClosable={!busy}
     footer={result ? <Button type="primary" onClick={onClose}>Đóng</Button> : [
       <Button key="back" disabled={busy} onClick={preview ? () => { setPreview(null); setError(''); } : onClose}>{preview ? 'Quay lại' : 'Hủy'}</Button>,
-      <Button key="next" type="primary" loading={busy} disabled={preview ? !preview.succeeded : !selected.size}
+      <Button key={preview ? 'send' : 'preview'} type="primary" loading={busy} disabled={preview ? !preview.succeeded : !selected.size}
         onClick={preview ? send : () => form.submit()}>{preview ? 'Gửi hồ sơ' : 'Xem trước'}</Button>,
     ]}>
     {error && <Alert type="error" showIcon role="alert" message={error} style={{ marginBottom: 16 }} />}

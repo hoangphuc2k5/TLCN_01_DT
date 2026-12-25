@@ -116,7 +116,7 @@ export default function SchoolTransferDecision({ action, records, onClose, onCha
     onCancel={busy ? undefined : onClose} closable={!busy} maskClosable={!busy}
     footer={result ? <Button type="primary" onClick={onClose}>Đóng</Button> : [
       <Button key="back" disabled={busy} onClick={preview ? () => { setPreview(null); setError(''); } : onClose}>{preview ? 'Quay lại' : 'Hủy'}</Button>,
-      <Button key="next" type="primary" danger={action === 'reject'} loading={busy} disabled={preview && !preview.succeeded}
+      <Button key={preview ? 'confirm' : direct ? 'direct' : 'preview'} type="primary" danger={action === 'reject'} loading={busy} disabled={preview && !preview.succeeded}
         onClick={preview ? confirm : () => form.submit()}>{preview || direct ? 'Xác nhận' : 'Xem trước'}</Button>,
     ]}>
     {error && <Alert type="error" showIcon role="alert" message={error} style={{ marginBottom: 16 }} />}
