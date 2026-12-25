@@ -100,9 +100,6 @@ jobs:
     environment:
       name: ${{ needs.prepare.outputs.target_env }}
       url: ${{ steps.deploy.outputs.url }}
-    defaults:
-      run:
-        working-directory: ExpressJS
     steps:
       - name: Checkout target ref
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -129,6 +126,7 @@ jobs:
           fi
       - name: Sync MongoDB indexes (optional manual step)
         if: needs.prepare.outputs.run_sync_indexes == 'true'
+        working-directory: ExpressJS
         env:
           MONGO_DB_URL: ${{ secrets.MONGO_DB_URL }}
         run: |
@@ -140,6 +138,7 @@ jobs:
           npm run sync-indexes
       - name: Pull, build, and deploy backend to Vercel
         id: deploy
+        # Run from repo root because the Vercel project already configures Root Directory = ExpressJS.
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -178,9 +177,6 @@ jobs:
     environment:
       name: ${{ needs.prepare.outputs.target_env }}
       url: ${{ steps.deploy.outputs.url }}
-    defaults:
-      run:
-        working-directory: ReactJS
     steps:
       - name: Checkout target ref
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -207,6 +203,7 @@ jobs:
           fi
       - name: Pull, build, and deploy frontend to Vercel
         id: deploy
+        # Run from repo root because the Vercel project already configures Root Directory = ReactJS.
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}

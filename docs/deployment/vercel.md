@@ -96,3 +96,7 @@ Tạo hai Environment: `preview` và `production` (nên bật *Required reviewer
 ### Tránh deploy trùng trên Vercel
 
 Nếu muốn bắt buộc CI xanh trước khi deploy lên Vercel, vào **Settings → Git → Ignored Build Step** (hoặc tắt automatic Git deployments cho `main`/`Develop`) trên cả hai project Vercel để chỉ `.github/workflows/cd.yml` kích hoạt deploy.
+
+Lưu ý:
+- Workflow chạy `vercel pull/build/deploy --prebuilt` từ **repo root** vì mỗi project Vercel đã cấu hình sẵn `Root Directory` (`ExpressJS` hoặc `ReactJS`), tránh lỗi lặp đường dẫn `ExpressJS/ExpressJS`.
+- Nếu môi trường **preview** bật *Vercel Deployment Protection*, bước smoke check `curl` không có token bypass sẽ nhận HTTP `401`.
