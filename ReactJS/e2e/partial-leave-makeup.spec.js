@@ -121,10 +121,14 @@ test('teacher requests absence and makeup from the original timetable slot', asy
   expect(buttonBounds.y + buttonBounds.height).toBeLessThanOrEqual(subjectBounds.y);
   expect(buttonBounds.x + buttonBounds.width).toBeGreaterThanOrEqual(subjectBounds.x + subjectBounds.width - 1);
   await page.setViewportSize({ width: 1680, height: 1000 });
-  const wideButton = await absenceButton.boundingBox();
-  const wideSubject = await subject.boundingBox();
-  expect(Math.abs(wideButton.y - wideSubject.y)).toBeLessThanOrEqual(2);
-  expect(wideButton.x).toBeGreaterThan(wideSubject.x + wideSubject.width);
+  await expect.poll(async () => source.evaluate((cell) => {
+    const button = cell.querySelector('button.timetable-absence-action');
+    const heading = cell.querySelector('.timetable-lesson-heading strong');
+    if (!button || !heading) return null;
+    const wideButton = button.getBoundingClientRect();
+    const wideSubject = heading.getBoundingClientRect();
+    return Math.abs(wideButton.y - wideSubject.y) <= 2 && wideButton.x > wideSubject.x + wideSubject.width;
+  })).toBe(true);
   await page.setViewportSize({ width: 360, height: 1000 });
   await absenceButton.click();
   let dialog = page.getByRole('dialog', { name: 'Xin nghỉ tiết dạy' });
