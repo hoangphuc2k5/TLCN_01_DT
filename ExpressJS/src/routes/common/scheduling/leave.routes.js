@@ -7,7 +7,9 @@ const controller = require('../../../controllers/common/scheduling/leave.control
 const register1 = router => {
   router.get('/leave-requests', controller.listLeaves);
   router.post('/leave-requests', authorizePermissionAction('create', PERMISSIONS.MANAGE_LEAVE), controller.createLeave);
+  router.post('/leave-requests/:id/reschedule-makeup', authorizePermissionAction('create', PERMISSIONS.MANAGE_LEAVE), controller.rescheduleMakeup);
   router.post('/leave-requests/makeup-availability', authorizePermissionAction('create', PERMISSIONS.MANAGE_LEAVE), controller.makeupAvailability);
+  router.get('/leave-requests/makeup-rooms', authorizePermissionAction('create', PERMISSIONS.MANAGE_LEAVE), controller.makeupRooms);
   router.patch('/leave-requests/:id/review', authorizePermissionAction('execute', PERMISSIONS.MANAGE_LEAVE), authorizeRoles(ROLES.SCHOOL_ADMIN, ROLES.ACADEMIC_AFFAIRS, ROLES.HOMEROOM_TEACHER, ROLES.CLUSTER_ADMIN), audit('REVIEW', 'LeaveRequest'), controller.reviewLeave);
   router.patch('/leave-requests/:id/cancel-makeup', authorizePermissionAction('execute', PERMISSIONS.MANAGE_LEAVE), audit('CANCEL_MAKEUP', 'LeaveRequest'), controller.cancelMakeup);
 };

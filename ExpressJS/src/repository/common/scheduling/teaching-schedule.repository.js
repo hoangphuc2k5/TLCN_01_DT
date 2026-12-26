@@ -10,8 +10,24 @@ class TeachingScheduleRepository {
     return this.models["timetable"].find(arg1).populate(arg2).lean();
   }
 
+  classRoomsFind(arg1) {
+    return this.models["class"].distinct('room', arg1);
+  }
+
+  classRoomFindOne(arg1, arg2) {
+    return this.models["class"].findOne(arg1).select('room').session(arg2).lean();
+  }
+
+  timetableRoomsFind(arg1) {
+    return this.models["timetable"].find(arg1).select('slots.room').lean();
+  }
+
+  approvedMakeupRoomsFind(arg1) {
+    return this.models["leave-request"].find(arg1).distinct('makeup.room');
+  }
+
   makeupsFind(arg1, arg2) {
-    return this.models["leave-request"].find(arg1).select('makeup').populate(arg2).lean();
+    return this.models["leave-request"].find(arg1).select('_id makeup replacesLeaveId').populate(arg2).lean();
   }
 
   absencesFind(arg1) {

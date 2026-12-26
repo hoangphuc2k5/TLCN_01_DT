@@ -109,6 +109,32 @@ function createLeaveService(dependencies) {
       status: LEAVE_STATUS.PENDING,
     });
   };
+
+  const rescheduleMakeup = async (actor, id, data) => {
+    if (![ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(actor.role)) throw new ApiError(403, 'Chỉ giáo viên được đề xuất đổi lịch dạy bù');
+    const existing = await persistence.leaveFindOne({ _id: objectId(id), schoolId: actor.schoolId, requesterId: actor._id,
+      type: LEAVE_TYPES.MAKEUP_CLASS, status: LEAVE_STATUS.APPROVED });
+    if (!existing) throw new ApiError(404, 'Không tìm thấy lịch dạy bù đang được duyệt của bạn');
+    if (existing.makeup.date < dependencies.services['schedule-dates'].dateKey(new Date())) throw new ApiError(409, 'Không thể đổi lịch dạy bù đã qua');
+    if (!data?.reason?.trim() || !data.makeup?.date || !data.makeup?.period) throw new ApiError(400, 'Thiếu lý do hoặc lịch dạy bù mới');
+    if (await persistence.leaveExists({ schoolId: actor.schoolId, requesterId: actor._id, replacesLeaveId: existing._id, status: LEAVE_STATUS.PENDING })) {
+      throw new ApiError(409, 'Đã có đề xuất đổi lịch đang chờ duyệt');
+    }
+    const originalMakeup = existing.makeup.toObject?.() || existing.makeup;
+    const makeup = await schedule.prepareMakeup(actor, { ...originalMakeup, date: data.makeup.date, period: data.makeup.period, room: data.makeup.room });
+    await schedule.validateMakeup({ requesterId: actor._id, schoolId: actor.schoolId, makeup }, null, existing._id);
+    return persistence.createLeaveCreate({
+      schoolId: actor.schoolId,
+      requesterId: actor._id,
+      type: LEAVE_TYPES.MAKEUP_CLASS,
+      reason: data.reason.trim(),
+      fromDate: makeup.date,
+      toDate: makeup.date,
+      makeup,
+      replacesLeaveId: existing._id,
+      status: LEAVE_STATUS.PENDING,
+    });
+  };
   
   const reviewLeave = async (actor, id, data) => {
     const scope = await schoolScope(actor);
@@ -137,8 +163,18 @@ function createLeaveService(dependencies) {
       const current = await persistence.currentFindOne({ ...scope, _id: leave._id, status: LEAVE_STATUS.PENDING }, session);
       if (!current) throw new ApiError(409, 'Đơn đã được xử lý');
       if (data.status === LEAVE_STATUS.APPROVED) {
-        if (current.type === LEAVE_TYPES.MAKEUP_CLASS) await schedule.validateMakeup(current, session);
+        if (current.type === LEAVE_TYPES.MAKEUP_CLASS) await schedule.validateMakeup(current, session, current.replacesLeaveId);
         if (current.type === LEAVE_TYPES.TEACHER_ABSENCE) await schedule.validateAbsence(current, session);
+      }
+      if (data.status === LEAVE_STATUS.APPROVED && current.replacesLeaveId) {
+        const replaced = await persistence.currentFindOne({ ...scope, _id: current.replacesLeaveId,
+          requesterId: current.requesterId, type: LEAVE_TYPES.MAKEUP_CLASS, status: LEAVE_STATUS.APPROVED }, session);
+        if (!replaced) throw new ApiError(409, 'Lịch dạy bù cũ đã thay đổi; không thể duyệt đề xuất này');
+        const cancelled = await persistence.resultFindOneAndUpdate({ ...scope, _id: replaced._id, status: LEAVE_STATUS.APPROVED }, {
+          status: LEAVE_STATUS.CANCELLED, reviewedBy: actor._id, cancelledBy: actor._id, cancelledAt: new Date(),
+          cancellationNote: `Đã thay bằng lịch dạy bù ${current.makeup.date}, tiết ${current.makeup.period}`,
+        }, { new: true, runValidators: true, session });
+        if (!cancelled) throw new ApiError(409, 'Lịch dạy bù cũ đã thay đổi; không thể duyệt đề xuất này');
       }
       const result = await persistence.resultFindOneAndUpdate({ ...scope, _id: leave._id, status: LEAVE_STATUS.PENDING }, { status: data.status, reviewedBy: actor._id, reviewNote: data.reviewNote || '' }, { new: true, runValidators: true, session });
       if (!result) throw new ApiError(409, 'Đơn đã được xử lý');
@@ -173,7 +209,7 @@ function createLeaveService(dependencies) {
     eventBus.emit('leave.reviewed', { leave: cancelled, requesterId: leave.requesterId });
     return cancelled;
   };
-  return { listLeaves, createLeave, reviewLeave, cancelMakeup };
+  return { listLeaves, createLeave, rescheduleMakeup, reviewLeave, cancelMakeup };
   
 }
 

@@ -26,6 +26,7 @@ const leaveRequestSchema = new mongoose.Schema(
     cancelledAt: Date,
     cancellationNote: { type: String, default: '' },
     makeupProposal: { type: String, default: '' },
+    replacesLeaveId: { type: mongoose.Schema.Types.ObjectId, ref: 'LeaveRequest', default: null },
     makeup: {
       type: new mongoose.Schema({
         absenceId: { type: mongoose.Schema.Types.ObjectId, ref: 'LeaveRequest', required: true },

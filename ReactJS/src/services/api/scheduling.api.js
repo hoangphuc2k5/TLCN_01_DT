@@ -17,8 +17,10 @@ export const cancelMakeupApi = (id, data) => axios.patch(`/v1/api/leave-requests
 export const getLeavesApi = (params) => axios.get('/v1/api/leave-requests', { params });
 
 export const createLeaveApi = (data) => axios.post('/v1/api/leave-requests', data);
+export const rescheduleMakeupApi = (id, data) => axios.post(`/v1/api/leave-requests/${id}/reschedule-makeup`, data);
 
 export const getMakeupAvailabilityApi = (data) => axios.post('/v1/api/leave-requests/makeup-availability', data);
+export const getMakeupRoomsApi = () => axios.get('/v1/api/leave-requests/makeup-rooms');
 
 export const reviewLeaveApi = (id, data) =>
   axios.patch(`/v1/api/leave-requests/${id}/review`, data);

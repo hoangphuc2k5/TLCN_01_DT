@@ -26,6 +26,10 @@ class LeaveRepository {
     return this.shared.leaveRepo.create(arg1);
   }
 
+  leaveExists(arg1, arg2) {
+    return this.models["leave-request"].exists(arg1).session(arg2);
+  }
+
   leaveFindOne(arg1) {
     return this.shared.leaveRepo.findOne(arg1);
   }

@@ -78,6 +78,7 @@ async function choose(page, label, text) {
   await expect(control).toBeEnabled();
   await control.locator('xpath=ancestor::div[contains(@class,"ant-select-selector")]').click();
   await expect(page.locator('.ant-select-dropdown:visible')).toBeVisible();
+  if (label === 'Phòng dạy bù') await control.fill(text);
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: text }).click();
   await page.getByRole('dialog').getByLabel('Lý do', { exact: true }).click();
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
@@ -98,7 +99,7 @@ async function openMakeup(page, source, date) {
   await scheduleDate(page, 'Ngày nghỉ cần dạy bù', source);
   await choose(page, 'Tiết nghỉ', `${classA} · Tiết 2 · QA Partial Subject`);
   await dialog.getByLabel('Ngày dạy bù', { exact: true }).fill(date);
-  await dialog.getByLabel('Phòng dạy bù', { exact: true }).fill(busyRoom);
+  await choose(page, 'Phòng dạy bù', busyRoom);
   return dialog;
 }
 
@@ -160,7 +161,28 @@ test('teacher requests absence and makeup from the original timetable slot', asy
   const makeupId = (await makeup.json()).data._id;
   expect((await request.patch(`/v1/api/leave-requests/${makeupId}/review`, { headers, data: { status: 'APPROVED' } })).status()).toBe(200);
   await page.getByRole('button', { name: 'Xem lịch', exact: true }).click();
-  await expect(grid.locator('[data-slot="2:7"]')).toContainText('Dạy bù');
+  const scheduled = grid.locator('[data-slot="2:7"]');
+  await expect(scheduled).toContainText('Dạy bù');
+  await expect(source).toContainText(`Đã xếp bù ngày ${formatShortDate(tuesday)} · tiết 7`);
+  await expect(source.getByRole('button', { name: /Đề xuất dạy bù/ })).toHaveCount(0);
+  const change = scheduled.getByRole('button', { name: /Đề xuất đổi lịch dạy bù/ });
+  await change.click();
+  dialog = page.getByRole('dialog', { name: 'Đề xuất đổi lịch dạy bù' });
+  await expect(dialog.getByLabel('Ngày dạy bù')).toHaveValue(tuesday);
+  await dialog.getByLabel('Lý do').fill('Đổi tiết dạy bù');
+  await choose(page, 'Tiết dạy bù', 'Tiết 8 · Trống');
+  const changed = page.waitForResponse(r => r.url().endsWith(`/leave-requests/${makeupId}/reschedule-makeup`));
+  await dialog.getByRole('button', { name: 'Gửi đơn', exact: true }).click();
+  const response = await changed;
+  expect(response.status()).toBe(201);
+  await expect(scheduled).toContainText('Đang chờ duyệt đổi lịch');
+  await expect(change).toHaveCount(0);
+  const changeId = (await response.json()).data._id;
+  expect((await request.patch(`/v1/api/leave-requests/${changeId}/review`, { headers, data: { status: 'APPROVED' } })).status()).toBe(200);
+  await page.getByRole('button', { name: 'Xem lịch', exact: true }).click();
+  await expect(grid.locator('[data-slot="2:8"]')).toContainText('Đổi lịch bù');
+  await expect(scheduled).not.toContainText('Dạy bù');
+  await expect(source).toContainText(`Đã xếp bù ngày ${formatShortDate(tuesday)} · tiết 8`);
   await expect(grid.locator('[data-slot="1:1"]')).not.toContainText('Nghỉ dạy');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(361);
 });
@@ -202,10 +224,10 @@ for (const [index, width] of [360, 768, 1280].entries()) {
     await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option-disabled')).toHaveCount(3);
     await page.keyboard.press('Escape');
     await choose(page, 'Tiết dạy bù', 'Tiết 7 · Trống');
-    await dialog.getByLabel('Phòng dạy bù', { exact: true }).fill('Other Room');
+    await choose(page, 'Phòng dạy bù', roomB);
     await expect(dialog.getByText('8/10 tiết còn trống theo lịch đã duyệt', { exact: true })).toBeVisible();
     await expect(dialog.getByLabel('Tiết dạy bù', { exact: true })).toHaveValue('');
-    await dialog.getByLabel('Phòng dạy bù', { exact: true }).fill(busyRoom);
+    await choose(page, 'Phòng dạy bù', busyRoom);
     await expect(dialog.getByText('7/10 tiết còn trống theo lịch đã duyệt', { exact: true })).toBeVisible();
     await choose(page, 'Tiết dạy bù', 'Tiết 7 · Trống');
     await page.addScriptTag({ content: axe.source });
@@ -221,8 +243,12 @@ for (const [index, width] of [360, 768, 1280].entries()) {
     await expect(dialog).toBeHidden();
     expect((await request.patch(`/v1/api/leave-requests/${proposal._id}/review`, { headers, data: { status: 'APPROVED' } })).status()).toBe(200);
     await page.goto('/attendance');
-    await page.getByLabel('Ngày', { exact: true }).fill(formatFullDate(destination));
-    await page.getByLabel('Ngày', { exact: true }).press('Enter');
+    await expect(page.getByRole('button', { name: `Tiết 1: QA Partial Subject (${classA})`, exact: true })).toBeVisible();
+    await page.getByLabel('Ngày', { exact: true }).click();
+    const picker = page.locator('.ant-picker-dropdown:visible');
+    if (source.slice(0, 7) !== destination.slice(0, 7)) await picker.locator('.ant-picker-header-next-btn').click();
+    await picker.locator(`td[title="${destination}"]:not(.ant-picker-cell-disabled)`).click();
+    await expect(page.getByLabel('Ngày', { exact: true })).toHaveValue(formatFullDate(destination));
     await expect(page.getByRole('button', { name: `Tiết 7: QA Partial Subject (${classA}) · Dạy bù`, exact: true })).toBeVisible();
   });
 }
