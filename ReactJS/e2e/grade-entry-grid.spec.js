@@ -136,7 +136,7 @@ test('unsaved inline changes lock context and server conflict preserves unsaved 
   await expect(dialog.getByText(/Bảng điểm đã thay đổi/)).toBeVisible();
   await expect(cell(dialog, 'Miệng 2')).toHaveValue('8');
   await dialog.getByRole('button', { name: 'Hoàn tác', exact: true }).click();
-  await page.getByRole('button', { name: 'Hoàn tác', exact: true }).last().click();
+  await page.locator('.ant-modal-confirm').getByRole('button', { name: 'Hoàn tác', exact: true }).click();
   await dialog.getByRole('button', { name: 'Tải lại bảng', exact: true }).click();
   await expect(cell(dialog, 'Miệng 1')).toHaveValue('9');
 });

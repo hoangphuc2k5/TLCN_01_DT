@@ -27,7 +27,7 @@ function formatFullDate(dateString) {
 }
 
 test.beforeAll(async ({ request }, testInfo) => {
-  const suffix = testInfo.workerIndex;
+  const suffix = `${testInfo.workerIndex}-${Date.now().toString(36)}`;
   teacherAccount = `partial-teacher-${suffix}`;
   classA = `QA Partial A ${suffix}`;
   classB = `QA Partial B ${suffix}`;
@@ -44,18 +44,17 @@ test.beforeAll(async ({ request }, testInfo) => {
   };
   const classes = (await (await request.get('/v1/api/classes', { headers })).json()).data;
   const year = classes.find(c => c.name === 'QA Class 0').academicYearId._id;
-  const directory = (await (await request.get('/v1/api/users/directory?role=SUBJECT_TEACHER', { headers })).json()).data;
-  const other = directory.find(u => u.email === 'security0@test.invalid');
   const teacher = await call('/users', { name: 'GV nghỉ theo tiết DEMO', email: `${teacherAccount}@test.invalid`, password, role: 'SUBJECT_TEACHER' });
+  const busyTeacher = await call('/users', { name: 'GV lịch bận DEMO', email: `partial-busy-${suffix}@test.invalid`, password, role: 'SUBJECT_TEACHER' });
   const subject = await call('/subjects', { name: 'QA Partial Subject', code: `PARTIAL_QA_${suffix}`, gradeLevels: [10] });
   const a = await call('/classes', { name: classA, gradeLevel: 10, academicYearId: year });
   const b = await call('/classes', { name: classB, gradeLevel: 10, academicYearId: year });
-  for (const cls of [a, b]) for (const teacherId of [teacher._id, other._id]) {
+  for (const cls of [a, b]) for (const teacherId of [teacher._id, busyTeacher._id]) {
     await call('/assignments', { teacherId, classId: cls._id, subjectId: subject._id, academicYearId: year });
   }
   const slot = (dayOfWeek, period, teacherId, room) => ({ dayOfWeek, period, teacherId, subjectId: subject._id, room });
-  for (const [cls, slots] of [[a, [slot(1, 1, teacher._id, roomA), slot(1, 2, teacher._id, roomA), slot(2, 5, other._id, roomA)]],
-    [b, [slot(1, 3, teacher._id, roomB), slot(2, 4, teacher._id, roomB), slot(2, 6, other._id, busyRoom)]]]) {
+  for (const [cls, slots] of [[a, [slot(1, 1, teacher._id, roomA), slot(1, 2, teacher._id, roomA), slot(2, 5, busyTeacher._id, roomA)]],
+    [b, [slot(1, 3, teacher._id, roomB), slot(2, 4, teacher._id, roomB), slot(2, 6, busyTeacher._id, busyRoom)]]]) {
     const table = await call('/timetables', { classId: cls._id, academicYearId: year, slots }, 200);
     expect((await request.patch(`/v1/api/timetables/${table._id}/approve`, { headers, data: {} })).status()).toBe(200);
     if (cls === a) tableA = table._id;
@@ -112,10 +111,21 @@ test('teacher requests absence and makeup from the original timetable slot', asy
   const fullMonday = formatFullDate(monday);
   await page.setViewportSize({ width: 360, height: 1000 });
   await login(page, monday, '/timetable');
+  const scheduleLoaded = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/v1/api/timetables/schedule'
+      && url.searchParams.get('fromDate') === monday
+      && url.searchParams.get('toDate') === sunday;
+  });
+  await page.getByLabel('Lịch từ ngày', { exact: true }).fill(monday);
+  await page.getByLabel('Lịch đến ngày', { exact: true }).fill(sunday);
+  await page.getByRole('button', { name: 'Xem lịch', exact: true }).click();
+  expect((await scheduleLoaded).status()).toBe(200);
   const grid = page.getByRole('table', { name: `Bảng thời khóa biểu ${shortLabel}` });
   const source = grid.locator('[data-slot="1:2"]');
   const absenceButton = source.getByRole('button', { name: /Xin nghỉ tiết 2/ });
   const subject = source.getByText('QA Partial Subject', { exact: true });
+  await expect(subject).toBeVisible();
   await expect(absenceButton).toHaveCSS('color', 'rgb(160, 19, 27)');
   const buttonBounds = await absenceButton.boundingBox();
   const subjectBounds = await subject.boundingBox();
