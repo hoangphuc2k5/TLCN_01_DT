@@ -8,7 +8,7 @@ import { createHomeworkApi, updateHomeworkApi, submitHomeworkApi, uploadHomework
 const RosterSurface = ({ inline, open, children, ...props }) => inline ? (open ? <div className="assignment-roster">{children}</div> : null) : <Modal open={open} {...props}>{children}</Modal>;
 
 const AssignmentDialogs = ({ editing, course, standalone, workPage, onWorkDone, inlineRoster, rosterLoading, roster, onCreated, onCancelCreate, open, createTitle, setOpen, form, classes, subjects, years, teachers, isTeacher, canGrade, canSyncGrades, loadHomeworks, submitTarget, setSubmitTarget, submitFile, setSubmitFile, submitForm, submissionMode, gradeTarget, setGradeTarget, submissions, setSubmissions, gradeForm, retakeOpen, setRetakeOpen, retakeForm, loadRetakes, formatDate, modeLabels, requestTypeLabels }) => {
-  const teaching = useTeachingScope({ form, classes, subjects, years, enabled: open });
+  const teaching = useTeachingScope({ form, classes, subjects, years, enabled: open, course });
   const [preview, setPreview] = useState(null);
   const [submittingWork, setSubmittingWork] = useState(false);
   const submitLock = useRef(false);
@@ -81,7 +81,7 @@ const AssignmentDialogs = ({ editing, course, standalone, workPage, onWorkDone, 
   };
   return (
   <>
-    <ActivityFormSurface inline={standalone} open={open} title={editing ? 'Chỉnh sửa bài tập' : createTitle} onCancel={() => { setOpen(false); if (!editing) onCancelCreate?.(); }} onOk={() => form.submit()} width={640}>
+    <ActivityFormSurface inline={standalone} open={open} title={editing ? 'Chỉnh sửa bài tập' : createTitle} onCancel={() => { setOpen(false); if (!editing) onCancelCreate?.(); }} onOk={() => form.submit()} okButtonProps={{ disabled: teaching.blocked }} width={640}>
       <Form form={form} name="homework-editor" layout="vertical" onFinish={async values => { const payload = { ...values, ...(course ? { schoolId: course.schoolId, classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : {}), dueAt: new Date(values.dueAt).toISOString(), availableFrom: new Date(values.availableFrom).toISOString(), lateUntil: values.lateUntil ? new Date(values.lateUntil).toISOString() : null }; const result = editing ? await updateHomeworkApi(editing._id, payload) : await createHomeworkApi(payload); if (result?.EC === 0) { message.success(result.EM); setOpen(false); if (!editing) await onCreated?.(result.data?._id); loadHomeworks(); } else message.error(result?.EM); }}>
         <Form.Item name="title" label="Tiêu đề" rules={[{ required: true }]}><Input maxLength={200} /></Form.Item>
         <Form.Item name="instructions" label="Đề bài / hướng dẫn"><Input.TextArea rows={5} maxLength={10000} /></Form.Item>

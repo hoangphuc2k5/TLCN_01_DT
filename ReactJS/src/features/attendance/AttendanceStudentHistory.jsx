@@ -23,6 +23,7 @@ const AttendanceStudentHistory = ({ rows, loading }) => {
         pagination={{ pageSize: 10, showSizeChanger: false }}
         locale={{ emptyText: 'Chưa có dữ liệu điểm danh.' }}
         scroll={{ x: 'max-content' }}
+        expandable={{ expandedRowRender: record => record.note?.trim() || 'Buổi này không có ghi chú.' }}
         columns={[
           { title: 'Ngày', dataIndex: 'date', render: value => dayjs(value).format('DD/MM/YYYY') },
           { title: 'Tiết', dataIndex: 'period' },
@@ -36,7 +37,6 @@ const AttendanceStudentHistory = ({ rows, loading }) => {
               return <Tag color={status.color}>{status.label}</Tag>;
             },
           },
-          { title: 'Ghi chú', dataIndex: 'note', render: value => value?.trim() || '—' },
         ]}
       />
     </section>

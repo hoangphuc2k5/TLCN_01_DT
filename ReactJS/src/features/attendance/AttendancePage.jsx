@@ -39,6 +39,8 @@ const AttendancePage = ({ course } = {}) => {
   const [students, setStudents] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(false);
   const [records, setRecords] = useState({});
+  const [notes, setNotes] = useState({});
+  const [recordsReady, setRecordsReady] = useState(false);
   const [leaves, setLeaves] = useState([]);
   const [saving, setSaving] = useState(false);
   const [form] = Form.useForm();
@@ -50,20 +52,20 @@ const AttendancePage = ({ course } = {}) => {
   const schedule = useAttendanceSchedule({ user, form, enabled: canTake, course });
   const filters = useMemo(() => course ? { schoolId: course.schoolId, classId: course.classId, subjectId: course.subjectId } : undefined, [course]);
   const canSubmitAttendance = Boolean(classId && subjectId && attendanceDate && period)
-    && schedule.valid && !saving && !studentsLoading
+    && schedule.valid && recordsReady && !saving && !studentsLoading
     && students.length > 0
     && students.every(student => Boolean(records[student._id]));
 
   const loadAttendanceHistory = useCallback(async () => {
     setHistoryLoading(true);
     try {
-      const res = await getAttendanceApi();
+      const res = await getAttendanceApi(filters);
       if (res?.EC === 0) setHistoryRows(res.data || []);
       else message.error(res?.EM || 'Không tải được lịch sử điểm danh');
     } finally {
       setHistoryLoading(false);
     }
-  }, []);
+  }, [filters]);
 
   useEffect(() => {
     (async () => {
@@ -134,11 +136,13 @@ const AttendancePage = ({ course } = {}) => {
 
   useEffect(() => {
     let cancelled = false;
+    setRecordsReady(false);
+    setRecords({});
+    setNotes({});
     if (!canTake || !classId || !subjectId || !attendanceDate || !period || !students.length) {
       return undefined;
     }
 
-    setRecords({});
     getAttendanceApi({
       ...(course ? { schoolId: course.schoolId } : {}),
       classId,
@@ -151,13 +155,16 @@ const AttendancePage = ({ course } = {}) => {
         return;
       }
       const session = (res.data || []).find(row => Number(row.period) === Number(period));
-      if (!session) return;
       const savedRecords = {};
-      for (const record of session.records || []) {
+      const savedNotes = {};
+      for (const record of session?.records || []) {
         const studentId = record.studentId?._id || record.studentId;
         if (studentId && record.status) savedRecords[String(studentId)] = record.status;
+        if (studentId && record.note) savedNotes[studentId] = record.note;
       }
       setRecords(savedRecords);
+      setNotes(savedNotes);
+      setRecordsReady(true);
     }).catch(() => {
       if (!cancelled) message.error('Không tải được điểm danh đã lưu');
     });
@@ -196,7 +203,7 @@ const AttendancePage = ({ course } = {}) => {
       ...(course ? { academicYearId: course.academicYearId, courseId: course._id } : {}),
       date: values.date.format('YYYY-MM-DD'),
       period: values.period || 1,
-      records: Object.entries(records).map(([studentId, status]) => ({ studentId, status })),
+      records: students.map(({ _id }) => ({ studentId: _id, status: records[_id], note: notes[_id] })),
     };
     setSaving(true);
     try {
@@ -325,7 +332,7 @@ const AttendancePage = ({ course } = {}) => {
           )}
           <Space style={{ marginBottom: 8, justifyContent: 'space-between', width: '100%' }}>
             <span><strong>Danh sách điểm danh ({students.length} học sinh)</strong></span>
-            <Button disabled={saving || !schedule.valid || studentsLoading} onClick={markAllPresent}>
+            <Button disabled={saving || !schedule.valid || studentsLoading || !recordsReady} onClick={markAllPresent}>
               Tất cả có mặt
             </Button>
           </Space>
@@ -355,7 +362,7 @@ const AttendancePage = ({ course } = {}) => {
                 render: (_, r) => (
                   <Select
                     aria-label={`Trạng thái điểm danh ${r.name}`}
-                    disabled={saving || !schedule.valid || studentsLoading}
+                    disabled={saving || !schedule.valid || studentsLoading || !recordsReady}
                     style={{ width: 180 }}
                     value={records[r._id]}
                     placeholder="Chưa điểm danh"
@@ -364,6 +371,7 @@ const AttendancePage = ({ course } = {}) => {
                   />
                 ),
               },
+              { title: 'Ghi chú', render: (_, r) => notes[r._id] || '—' },
             ]}
           />
         </div>

@@ -32,19 +32,21 @@ test('teacher history, Excel, dashboard and exams respect subject scope, revocat
   for (const [subjectId, period, note] of [[math._id, 1, 'READ_SCOPE_MATH'], [lit._id, 2, 'READ_SCOPE_FORBIDDEN_LIT']]) {
     await post('/attendance', { classId: cls._id, subjectId, date: '2026-12-21', period, records: [{ studentId: pupil._id, status: 'PRESENT', note }] }, admin, 200);
   }
+  const table = await post('/timetables', { classId: cls._id, academicYearId: year,
+    slots: [{ dayOfWeek: 1, period: 1, teacherId: me._id, subjectId: math._id }] }, admin, 200);
+  expect((await request.patch(`/v1/api/timetables/${table._id}/approve`, { headers: admin })).status()).toBe(200);
+  await page.clock.setFixedTime(new Date('2026-12-21T08:00:00Z'));
   await page.goto('/login');
   await page.getByLabel('Email', { exact: true }).fill(`${account}@test.invalid`);
   await page.getByLabel('Mật khẩu', { exact: true }).fill(scenarioPassword);
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  const historyLoaded = page.waitForResponse(r => r.url().endsWith('/v1/api/attendance') && r.request().method() === 'GET');
+  const history = await get('/attendance', teacher);
   await page.goto('/attendance');
-  const history = (await (await historyLoaded).json()).data;
   expect(history.length).toBeGreaterThan(0);
   expect(history.every(row => row.subjectId?._id === math._id)).toBe(true);
-  const mathRow = page.getByRole('row').filter({ hasText: 'QA Math' });
-  await expect(mathRow).toBeVisible();
-  await mathRow.locator('.ant-table-row-expand-icon').click();
+  await page.getByRole('button', { name: `Tiết 1: QA Math (${cls.name})`, exact: true }).click();
+  await expect(page.getByRole('row').filter({ hasText: 'QA Read Scope Student' })).toContainText('Có mặt');
   await expect(page.getByText('READ_SCOPE_MATH', { exact: true })).toBeVisible();
   await expect(page.getByText('QA Literature Read Scope', { exact: true })).toHaveCount(0);
   await expect(page.getByText('READ_SCOPE_FORBIDDEN_LIT', { exact: true })).toHaveCount(0);
@@ -57,6 +59,7 @@ test('teacher history, Excel, dashboard and exams respect subject scope, revocat
   const homework = await post('/homeworks', { ...refs, title: 'Read scope revoked homework', availableFrom: '2026-09-01', dueAt: '2027-05-31' }, teacher);
   expect((await request.patch(`/v1/api/homeworks/${homework._id}/publish`, { headers: teacher, data: {} })).status()).toBe(200);
   await post(`/homeworks/${homework._id}/submissions`, { answerText: 'Synthetic answer' }, student);
+  await post('/timetables', { classId: cls._id, academicYearId: year, slots: [] }, admin, 200);
   const assignments = await get('/assignments');
   for (const assignment of assignments.filter(row => (row.teacherId?._id || row.teacherId) === me._id)) {
     expect((await request.delete(`/v1/api/assignments/${assignment._id}`, { headers: admin })).status()).toBe(200);
