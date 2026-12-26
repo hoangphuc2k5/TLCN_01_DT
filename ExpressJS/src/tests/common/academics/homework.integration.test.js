@@ -108,7 +108,12 @@ test('students submit once per assignment, can replace an ungraded submission be
   assert.equal((await request('POST', `/homeworks/${assignment.data._id}/submissions`, actors.student, { answerText: 'First answer' })).status, 201);
   assert.equal((await request('POST', `/homeworks/${assignment.data._id}/submissions`, actors.student, { answerText: 'Revised answer' })).status, 201);
   assert.equal((await request('POST', `/homeworks/${assignment.data._id}/submissions`, actors.parent, { answerText: 'Wrong role' })).status, 403);
-  const parentList = await request('GET', '/homeworks', actors.parent); assert.equal(parentList.status, 200); assert.equal(parentList.data[0].submission.status, 'SUBMITTED');
+  const ownList = await request('GET', '/homeworks', actors.student);
+  assert.equal(ownList.data.find(row => row._id === assignment.data._id).submission.answerText, 'Revised answer');
+  const parentList = await request('GET', '/homeworks', actors.parent);
+  assert.equal(parentList.status, 200);
+  assert.equal(parentList.data[0].submission.status, 'SUBMITTED');
+  assert.equal(parentList.data.find(row => row._id === assignment.data._id).submission.answerText, undefined);
   const submissions = await request('GET', `/homeworks/${assignment.data._id}/submissions`, actors.parent); assert.equal(submissions.status, 200); assert.equal(submissions.data[0].studentId._id, String(actors.student._id)); assert.equal(submissions.data[0].answerText, 'Revised answer');
 });
 test('file submissions remain incomplete until a file is stored and cannot be graded early', async () => {
@@ -138,7 +143,16 @@ test('teacher grades and regrades submitted work, score is bounded and student s
   const assignment = await create(); await publish(assignment.data._id);
   await request('POST', `/homeworks/${assignment.data._id}/submissions`, actors.student, { answerText: 'Answer' });
   const submissions = await request('GET', `/homeworks/${assignment.data._id}/submissions`, actors.teacher); const submissionId = submissions.data[0]._id;
-  assert.equal((await request('PATCH', `/assignment-submissions/${submissionId}/grade`, actors.teacher, { score: 11 })).status, 400);
+  for (const score of [11, -0.01, 10.01, '', null, 'abc']) {
+    const invalid = await request('PATCH', `/assignment-submissions/${submissionId}/grade`, actors.teacher, { score });
+    assert.equal(invalid.status, 400);
+    assert.match(invalid.EM, /từ 0 đến 10/);
+  }
+  for (const score of [0, 10]) {
+    const boundary = await request('PATCH', `/assignment-submissions/${submissionId}/grade`, actors.teacher, { score });
+    assert.equal(boundary.status, 200, boundary.EM);
+    assert.equal(boundary.data.score, score);
+  }
   const graded = await request('PATCH', `/assignment-submissions/${submissionId}/grade`, actors.teacher, { score: 8.5, feedback: 'Good reasoning' }); assert.equal(graded.status, 200, graded.EM);
   const regraded = await request('PATCH', `/assignment-submissions/${submissionId}/grade`, actors.teacher, { score: 9, expectedUpdatedAt: graded.data.updatedAt });
   assert.equal(regraded.status, 200, regraded.EM);

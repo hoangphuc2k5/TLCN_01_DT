@@ -22,6 +22,7 @@ function createDashboardService(dependencies) {
       const allowed = personal
         ? await cache.canAccess(user.role, 'own_data', 'view')
         : await cache.canAccess(user.role, resource, 'view') ||
+          (user.role === ROLES.CLUSTER_ADMIN && resource === 'schools') ||
           (!teacher && ['grades', 'attendance', 'fees'].includes(resource) && await cache.canAccess(user.role, 'reports', 'view'));
       return [resource, allowed];
     })).then(entries => new Map(entries));

@@ -46,7 +46,7 @@ const personal = new Set(['grades', 'attendance', 'fees', 'exams', 'materials', 
 
 export const canVisit = (user, pathname) => {
   if (!user) return false;
-  const page = pathname.split('/').filter(Boolean)[0] || 'dashboard';
+  const page = pathname.split(/[?#]/, 1)[0].split('/').filter(Boolean)[0] || 'dashboard';
   if (common.has(page)) return true;
   if (page === 'courses') return ['materials', 'assignments', 'exams', 'attendance', 'grades'].some(resource => can(user, resource)) || (['STUDENT', 'PARENT'].includes(user.role) && can(user, 'own_data'));
   if (canExport(user, page)) return true;

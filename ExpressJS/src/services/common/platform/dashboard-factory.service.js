@@ -72,7 +72,8 @@ class SuperAdminDashboard extends BaseDashboard {
 
 class ClusterAdminDashboard extends BaseDashboard {
   async build(user) {
-    const schools = await this.persistence.findSchools({ clusterId: user.clusterId });
+    const { schoolId } = await this.dataScope.schoolScope(user);
+    const schools = await this.persistence.findSchools({ _id: schoolId });
     const schoolIds = schools.map((s) => s._id);
     const [users, unpaid] = await Promise.all([
       this.persistence.count('user', { schoolId: { $in: schoolIds } }),
@@ -126,14 +127,15 @@ class AcademicAffairsDashboard extends SchoolAdminDashboard {
 
 class TeacherDashboard extends BaseDashboard {
   async build(user) {
+    const ownerScope = user.role === ROLES.SUBJECT_TEACHER ? [{ teacherId: user._id }] : [];
     const [scope, attScope, gradeScope] = await Promise.all([
       this.dataScope.schoolScope(user),
       this.dataScope.teacherClassScope(user, 'attendance'),
       this.dataScope.teacherClassScope(user, 'grades'),
     ]);
     const [attendanceCount, gradeCount] = await Promise.all([
-      this.persistence.count('attendance', { $and: [scope, attScope, { teacherId: user._id }] }),
-      this.persistence.count('grade', { $and: [scope, gradeScope, { teacherId: user._id }] }),
+      this.persistence.count('attendance', { $and: [scope, attScope, ...ownerScope] }),
+      this.persistence.count('grade', { $and: [scope, gradeScope, ...ownerScope] }),
     ]);
     return {
       title: 'Bảng điều khiển Giáo viên',

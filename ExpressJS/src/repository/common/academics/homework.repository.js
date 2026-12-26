@@ -25,8 +25,11 @@ class HomeworkRepository {
     return this.models["homework"].find(arg1).populate(arg2).sort(arg3).limit(200);
   }
 
-  submissionsFind(arg1) {
-    return this.models["homework-submission"].find(arg1).select('homeworkId studentId status submissionMode score feedback submittedAt late attachmentIds').populate('attachmentIds', 'originalName mimeType sizeBytes status').lean();
+  submissionsFind(filter, includeAnswer) {
+    const fields = 'homeworkId studentId status submissionMode score feedback submittedAt late attachmentIds';
+    return this.models["homework-submission"].find(filter)
+      .select(includeAnswer ? fields + ' answerText' : fields)
+      .populate('attachmentIds', 'originalName mimeType sizeBytes status').lean();
   }
 
   rowFindOne(arg1, arg2) {

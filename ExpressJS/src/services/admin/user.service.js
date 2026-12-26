@@ -95,6 +95,10 @@ function createUserService(dependencies) {
   
   const listUsers = async (actor, query = {}) => {
     const filter = { ...buildScopeFilter(actor) };
+    if (query.status !== undefined) {
+      if (!['ACTIVE', 'INACTIVE', 'SUSPENDED', 'PENDING'].includes(query.status)) throw new ApiError(400, 'Trạng thái tài khoản không hợp lệ');
+      filter.status = query.status;
+    }
     if (query.role) filter.role = query.role;
     if (query.schoolId && actor.role === ROLES.SUPER_ADMIN) filter.schoolId = query.schoolId;
     if (query.q) {
@@ -127,10 +131,14 @@ function createUserService(dependencies) {
     const maxLimit = query.scope === 'directory' ? 500 : query.role === ROLES.STUDENT ? 1000 : 200;
     const requestedLimit = Number.parseInt(query.limit, 10);
     const limit = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, maxLimit) : 100;
+    const skip = query.offset === undefined ? 0 : Number(query.offset);
+    if (!Number.isSafeInteger(skip) || skip < 0) throw new ApiError(400, 'Vị trí trang người dùng không hợp lệ');
     const users = await persistence.usersFind(filter, {
       select: query.scope === 'directory' ? 'name email code role schoolId classId status' : '-password',
       populate: [{ path: 'schoolId', select: 'name code' }, { path: 'classId', select: 'name gradeLevel' }],
       limit,
+      skip,
+      sort: { createdAt: -1, _id: -1 },
     });
   
     await roleCache.ensureLoaded();

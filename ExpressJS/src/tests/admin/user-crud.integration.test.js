@@ -59,6 +59,15 @@ test('user listing intersects tenant, role, keyword and directory scopes', async
   assert.equal(directory[0].security, undefined);
   const school = await s.listUsers(f.admin);
   assert.ok(school.every(row => String(row.schoolId?._id || row.schoolId) === String(f.school._id)));
+  const first = await s.listUsers(f.admin, { limit: 1, status: 'ACTIVE' });
+  const second = await s.listUsers(f.admin, { limit: 1, status: 'ACTIVE', offset: 1 });
+  assert.equal(first.length, 1);
+  assert.equal(second.length, 1);
+  assert.notEqual(String(first[0]._id), String(second[0]._id));
+  assert.equal((await s.listUsers(f.admin, { q: second[0].email, limit: 1 }))[0].email, second[0].email);
+  assert.deepEqual(await s.listUsers(f.admin, { q: f.foreignStudent.email }), []);
+  await rejects(() => s.listUsers(f.admin, { status: 'unknown' }), 400);
+  await rejects(() => s.listUsers(f.admin, { offset: -1 }), 400);
 });
 
 test('updates normalize identity fields, reject cross-scope edits and preserve student transfer rules', async () => {

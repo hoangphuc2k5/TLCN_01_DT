@@ -232,6 +232,14 @@ test('file homework has dedicated teacher, student and submission pages', async 
     await submission.getByRole('button', { name: 'Nộp bài', exact: true }).click();
     await expect(student).toHaveURL(/\/activity\/assignments\/[a-f0-9]+$/);
     await expect(student.getByText('Đã nộp bài trực tuyến', { exact: false })).toBeVisible();
+    await student.getByRole('button', { name: 'Xem bài đã nộp' }).click();
+    const prior = student.getByRole('dialog', { name: 'Bài đã nộp' });
+    await expect(prior.getByText('Bài làm từ chương học')).toBeVisible();
+    await prior.getByRole('button', { name: 'Close' }).click();
+    await student.getByRole('button', { name: 'Nộp lại bài', exact: true }).click();
+    await expect(student.getByLabel('Nội dung bài làm', { exact: true })).toHaveValue('Bài làm từ chương học');
+    await expect(student.getByText('Nộp lại sẽ thay thế nội dung văn bản của bài đã nộp.')).toBeVisible();
+    await student.getByRole('button', { name: 'Hủy', exact: true }).click();
 
     await details.getByRole('button', { name: 'Làm mới', exact: true }).click();
     const row = details.getByRole('row').filter({ hasText: 'student 1' });
@@ -239,14 +247,27 @@ test('file homework has dedicated teacher, student and submission pages', async 
     await row.getByRole('button', { name: 'Chấm bài', exact: true }).click();
     const grading = teacher.getByRole('dialog', { name: /Chấm bài · student 1/ });
     await expect(grading.getByText('Bài làm từ chương học', { exact: true })).toBeVisible();
-    await grading.getByLabel('Điểm', { exact: true }).fill('8');
+    const score = grading.getByLabel('Điểm', { exact: true });
+    const gradeRequests = [];
+    teacher.on('request', request => {
+      if (request.method() === 'PATCH' && /\/assignment-submissions\/[^/]+\/grade$/.test(request.url())) gradeRequests.push(request);
+    });
+    for (const value of ['11', '-1']) {
+      await score.fill(value);
+      await grading.getByLabel('Nhận xét', { exact: true }).focus();
+      await expect(score).toHaveValue(value);
+      await grading.getByRole('button', { name: 'Lưu', exact: true }).click();
+      await expect(grading.getByText('Nhập điểm từ 0 đến 10')).toBeVisible();
+      expect(gradeRequests).toHaveLength(0);
+    }
+    await score.fill('8');
     await grading.getByLabel('Nhận xét', { exact: true }).fill('Đã chấm từ môn học.');
     await grading.getByRole('button', { name: 'Lưu', exact: true }).click();
     await expect(row.getByRole('button', { name: 'Sửa điểm' })).toBeVisible();
     await expect(row.getByRole('cell', { name: '8', exact: true })).toBeVisible();
     await row.getByRole('button', { name: 'Sửa điểm' }).click();
     const revision = teacher.getByRole('dialog', { name: /Sửa điểm · student 1/ });
-    await expect(revision.getByLabel('Điểm', { exact: true })).toHaveAttribute('aria-valuenow', '8');
+    await expect(revision.getByLabel('Điểm', { exact: true })).toHaveValue('8');
     await expect(revision.getByLabel('Nhận xét', { exact: true })).toHaveValue('Đã chấm từ môn học.');
     await revision.getByLabel('Điểm', { exact: true }).fill('9');
     await revision.getByLabel('Nhận xét', { exact: true }).fill('Điểm đã sửa.');
@@ -271,6 +292,28 @@ test('file homework cannot be assigned after the teacher loses the course assign
   const details = page.locator('.course-activity-page');
   await expect(details.getByText('Bạn không có phân công giảng dạy cho lớp, môn và năm học này.')).toBeVisible();
   await expect(details.getByRole('button', { name: 'Đồng ý', exact: true })).toBeDisabled();
+});
+
+test('student cannot open the submission form before release or after the deadline', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-27T08:00:00Z'));
+  await login(page, 'student1');
+  await page.route('**/v1/api/homeworks', async route => {
+    const response = await route.fetch();
+    const payload = await response.json();
+    const original = payload.data.find(row => row.title === 'QA Homework 1');
+    payload.data = [
+      { ...original, title: 'Bài đã hết hạn', dueAt: '2026-12-26T00:00:00Z', allowLate: false },
+      { ...original, _id: '507f1f77bcf86cd799439011', title: 'Bài chưa mở', availableFrom: '2026-12-28T00:00:00Z' },
+    ];
+    await route.fulfill({ response, json: payload });
+  });
+  await page.goto('/assignments');
+  const expired = page.getByRole('row').filter({ hasText: 'Bài đã hết hạn' });
+  const upcoming = page.getByRole('row').filter({ hasText: 'Bài chưa mở' });
+  await expect(expired).toContainText('Đã quá hạn nộp bài');
+  await expect(upcoming).toContainText('Bài tập chưa đến thời gian mở');
+  for (const row of [expired, upcoming]) await expect(row.getByRole('button', { name: 'Nộp bài', exact: true })).toBeDisabled();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('material pages support create, edit, student view and teacher delete', async ({ browser, baseURL }) => {

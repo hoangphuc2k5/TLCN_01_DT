@@ -9,6 +9,7 @@ async function login(page, account) {
 }
 
 test('dashboard keeps its current chart and shows supplementary grade analytics', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-09-04T08:00:00Z'));
   await page.route('**/v1/api/dashboard', async route => {
     const response = await route.fetch();
     const payload = await response.json();
@@ -20,11 +21,50 @@ test('dashboard keeps its current chart and shows supplementary grade analytics'
   });
   await login(page, 'admin0');
   await expect(page.getByRole('img', { name: 'Biểu đồ tỷ lệ chuyên cần theo ngày' })).toBeVisible();
+  await expect(page.getByText('Hôm nay chưa có dữ liệu', { exact: true })).toBeVisible();
   const panel = page.getByRole('region', { name: 'Thống kê bổ sung' });
   await expect(panel.getByRole('heading', { name: 'Thống kê học tập', exact: true })).toBeVisible();
   await expect(panel.getByText('7,5', { exact: true })).toBeVisible();
   await expect(panel.getByText('Khá — minh chứng tích hợp', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tổng quan', level: 1 })).toHaveCount(1);
+});
+
+test('teacher dashboard opens gradebook and attendance from their own shortcuts', async ({ page }) => {
+  await login(page, 'teacher0');
+  await page.getByRole('button', { name: /Bảng điểm.*Nhập \/ cập nhật điểm/ }).click();
+  await expect(page).toHaveURL(/\/grades$/);
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: /Buổi điểm danh.*Lớp được phân công/ }).click();
+  await expect(page).toHaveURL(/\/attendance$/);
+});
+
+test('librarian dashboard applies the pending status on the facility list', async ({ page }) => {
+  await login(page, 'librarian0');
+  const filter = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return url.pathname === '/v1/api/facilities' && url.searchParams.get('status') === 'PENDING';
+  });
+  await page.locator('.dashboard-shortcuts').getByRole('button', { name: 'Yêu cầu chờ duyệt', exact: true }).click();
+  await expect(page).toHaveURL(/\/facilities\?status=PENDING$/);
+  await filter;
+});
+
+test('creator dashboard offers a shortcut within the role permissions', async ({ page }) => {
+  await login(page, 'creator0');
+  const shortcuts = page.getByRole('heading', { name: 'Truy cập nhanh' }).locator('..');
+  await expect(shortcuts.getByRole('button', { name: 'Học liệu', exact: true })).toBeVisible();
+  await expect(shortcuts.getByRole('button', { name: 'Điểm số', exact: true })).toHaveCount(0);
+});
+
+test('required learning material fields receive focus after an empty submission', async ({ page }) => {
+  await login(page, 'creator0');
+  await page.goto('/materials');
+  await page.getByRole('button', { name: 'Thêm học liệu', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Thêm học liệu' });
+  await dialog.getByRole('button', { name: 'Đồng ý', exact: true }).click();
+  const title = dialog.getByLabel('Tiêu đề', { exact: true });
+  await expect(title).toBeFocused();
+  await expect(title).toHaveAttribute('aria-invalid', 'true');
 });
 
 test('dashboard shortcuts obey customized permissions for an existing teacher role', async ({ page }) => {
