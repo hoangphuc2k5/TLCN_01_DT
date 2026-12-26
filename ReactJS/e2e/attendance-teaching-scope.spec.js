@@ -28,14 +28,23 @@ for (const width of [360, 768, 1280]) {
     await expect(slot).toBeVisible();
     await expect(await options(page, 'Lớp')).toHaveText(['QA Class 0']);
     await page.keyboard.press('Escape');
+    const session = page.waitForResponse(r => r.url().includes('/v1/api/attendance?') && r.request().method() === 'GET');
     await slot.click();
+    const savedSession = (await (await session).json()).data.find(row => row.period === 1);
     await expect(page.getByText('Danh sách điểm danh (2 học sinh)', { exact: true })).toBeVisible();
     await expect(await options(page, 'Môn')).toHaveText(['QA Math']);
     await page.keyboard.press('Escape');
     await expect(await options(page, 'Tiết')).toHaveText(['Tiết 1']);
     await page.keyboard.press('Escape');
     const save = page.getByRole('button', { name: 'Lưu điểm danh', exact: true });
-    await expect(save).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Tất cả có mặt' })).toBeEnabled();
+    if (savedSession) {
+      await expect(page.getByRole('row').filter({ hasText: 'student 0' })).toContainText('Có mặt');
+      await expect(save).toBeEnabled();
+    } else {
+      await expect(page.getByText('Chưa điểm danh', { exact: true })).toHaveCount(2);
+      await expect(save).toBeDisabled();
+    }
     await page.getByRole('button', { name: 'Tất cả có mặt', exact: true }).click();
     await expect(save).toBeEnabled();
     const response = page.waitForResponse(r => r.url().endsWith('/attendance') && r.request().method() === 'POST');

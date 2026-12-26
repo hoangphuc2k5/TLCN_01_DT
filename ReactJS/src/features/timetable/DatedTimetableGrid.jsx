@@ -36,7 +36,13 @@ export default function DatedTimetableGrid({ rows, fromDate, toDate, view, onReq
           {view === 'class' && slot.className && <span>{slot.className}</span>}
           {slot.kind !== 'REGULAR' && scheduleKinds[slot.kind] && <Tag color={scheduleKinds[slot.kind][1]} className="timetable-lesson-status">{scheduleKinds[slot.kind][0]}</Tag>}
           {slot.kind === 'MAKEUP' && <small>Bù tiết {slot.originalPeriod} ngày {dayjs(slot.originalDate).format('DD/MM')}</small>}
-          {onRequestLeave && slot.kind === 'CANCELLED' && slot.timetableId && slot.absenceId && <Button
+          {slot.kind === 'MAKEUP' && slot.reschedulePending && <Tag color="processing">Đang chờ duyệt đổi lịch</Tag>}
+          {slot.kind === 'CANCELLED' && slot.makeupLeaveId && <small>Đã xếp bù ngày {dayjs(slot.makeupDate).format('DD/MM')} · tiết {slot.makeupPeriod}</small>}
+          {onRequestLeave && slot.kind === 'MAKEUP' && slot.leaveId && !slot.reschedulePending && !dayjs(slot.date).isBefore(today, 'day') && <Button
+            size="small" className="timetable-request-action timetable-no-print"
+            aria-label={`Đề xuất đổi lịch dạy bù tiết ${slot.period} ngày ${dayjs(slot.date).format('DD/MM/YYYY')}, ${slot.className}`}
+            onClick={() => onRequestLeave(slot)}>Đổi lịch bù</Button>}
+          {onRequestLeave && slot.kind === 'CANCELLED' && !slot.makeupLeaveId && slot.timetableId && slot.absenceId && <Button
             size="small" className="timetable-request-action timetable-no-print"
             aria-label={`Đề xuất dạy bù cho tiết ${slot.period} ngày ${dayjs(slot.date).format('DD/MM/YYYY')}, ${slot.className}`}
             onClick={() => onRequestLeave(slot)}>Đề xuất bù</Button>}

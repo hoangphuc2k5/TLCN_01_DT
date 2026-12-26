@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux';
 import { getAssignmentsApi } from '../services/api.service';
 import { teachingId, teachingOptions } from '../utils/teaching-options';
 
-export default function useTeachingScope({ form, classes, subjects, years = [], enabled = true, fixed = false }) {
+export default function useTeachingScope({ form, classes, subjects, years = [], enabled = true, course, fixed = !!course }) {
   const user = useSelector(state => state.auth.user);
   const restricted = ['SUBJECT_TEACHER', 'HOMEROOM_TEACHER'].includes(user?.role);
   const classId = Form.useWatch('classId', form);
@@ -31,7 +31,7 @@ export default function useTeachingScope({ form, classes, subjects, years = [], 
     return () => { cancelled = true; };
   }, [enabled, restricted, user?._id]);
 
-  const options = useMemo(() => teachingOptions({ user, assignments: loaded && !error ? assignments : [], classes, subjects, years, classId, academicYearId }), [user, assignments, loaded, error, classes, subjects, years, classId, academicYearId]);
+  const options = useMemo(() => teachingOptions({ user, assignments: loaded && !error ? assignments : [], classes, subjects, years, classId, academicYearId, course }), [user, assignments, loaded, error, classes, subjects, years, classId, academicYearId, course]);
   useEffect(() => {
     if (fixed || !restricted || !loaded || error || !enabled) return;
     const own = assignments.filter(item => teachingId(item.teacherId) === teachingId(user?._id));
@@ -45,10 +45,11 @@ export default function useTeachingScope({ form, classes, subjects, years = [], 
   }, [assignments, classId, academicYearId, subjectId, form, restricted, loaded, error, enabled, options.classes, options.subjects, user?._id, fixed]);
 
   const loading = restricted && !loaded;
+  const courseError = !loading && options.courseDenied ? 'Bạn không có phân công giảng dạy cho lớp, môn và năm học này.' : '';
   const validator = field => async (_rule, value) => {
     if (!restricted || !value) return;
     if (loading) throw new Error('Đang tải phân công giảng dạy. Vui lòng chờ.');
-    if (error) throw new Error(error);
+    if (error || courseError) throw new Error(error || courseError);
     const list = field === 'classId' ? options.classes : field === 'subjectId' ? options.subjects : options.years;
     if (!list.some(item => teachingId(item) === teachingId(value))) throw new Error('Lựa chọn không thuộc phân công giảng dạy của bạn.');
   };
@@ -62,7 +63,7 @@ export default function useTeachingScope({ form, classes, subjects, years = [], 
   };
   return {
     ...options, loading, validator, changeClass, changeYear,
-    blocked: loading || !!error,
-    notice: error || (restricted && loaded && !assignments.some(item => teachingId(item.teacherId) === teachingId(user?._id)) ? 'Bạn chưa có phân công giảng dạy. Liên hệ nhà trường để kiểm tra lớp, môn và năm học.' : ''),
+    blocked: loading || !!error || !!courseError,
+    notice: error || courseError || (restricted && loaded && !assignments.some(item => teachingId(item.teacherId) === teachingId(user?._id)) ? 'Bạn chưa có phân công giảng dạy. Liên hệ nhà trường để kiểm tra lớp, môn và năm học.' : ''),
   };
 }

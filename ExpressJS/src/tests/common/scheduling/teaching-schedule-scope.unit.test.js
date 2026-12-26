@@ -39,8 +39,12 @@ test('dated schedule unwraps the scoped filter before querying Mongo and keeps t
     ],
   });
   assert.deepEqual(calls.makeups, {
-    $and: [{ schoolId: 'school-1' }, { 'makeup.classId': 'class-1' }, { 'makeup.teacherId': 'teacher-1' }],
-    status: 'APPROVED', type: 'MAKEUP_CLASS', 'makeup.date': { $gte: '2026-12-24', $lte: '2026-12-24' },
+    $and: [{ schoolId: 'school-1' }, { 'makeup.classId': 'class-1' }, { 'makeup.teacherId': 'teacher-1' },
+      { $or: [
+        { 'makeup.date': { $gte: '2026-12-24', $lte: '2026-12-24' } },
+        { 'makeup.originalDate': { $gte: '2026-12-24', $lte: '2026-12-24' } },
+      ] }],
+    status: 'APPROVED', type: 'MAKEUP_CLASS',
   });
   assert.deepEqual(calls.absences, {
     schoolId: { $in: [] }, status: 'APPROVED', type: 'TEACHER_ABSENCE',

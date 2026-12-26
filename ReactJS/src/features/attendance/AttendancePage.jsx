@@ -15,6 +15,7 @@ import ImportExcelButton from '../../components/ImportExcelButton';
 import PageShell from '../../components/layout/PageShell';
 import { can, canExport } from '../../utils/permissions';
 import useAttendanceSchedule from './useAttendanceSchedule';
+import AttendanceStudentHistory from './AttendanceStudentHistory';
 import AttendanceHistoryTable from './AttendanceHistoryTable';
 
 const statusOptions = [
@@ -24,23 +25,22 @@ const statusOptions = [
   { value: 'ABSENT_UNEXCUSED', label: 'Vắng không phép' },
 ];
 
-const ATTENDANCE_STATUS_TAGS = {
-  PRESENT: { label: 'Có mặt', color: 'green' },
-  LATE: { label: 'Đi trễ', color: 'gold' },
-  ABSENT_EXCUSED: { label: 'Có phép', color: 'orange' },
-  ABSENT_UNEXCUSED: { label: 'Không phép', color: 'red' },
-};
-
 const AttendancePage = ({ course } = {}) => {
   const user = useSelector((s) => s.auth.user);
   const canTake = can(user, 'attendance', 'create') && can(user, 'attendance', 'update');
+  const canViewPersonalAttendance = ['STUDENT', 'PARENT'].includes(user?.role) && can(user, 'own_data');
+  const canViewAttendanceOverview = !canTake && !canViewPersonalAttendance
+    && (can(user, 'attendance') || can(user, 'reports'));
 
-  const [rows, setRows] = useState([]);
+  const [historyRows, setHistoryRows] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [students, setStudents] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(false);
   const [records, setRecords] = useState({});
+  const [notes, setNotes] = useState({});
+  const [recordsReady, setRecordsReady] = useState(false);
   const [leaves, setLeaves] = useState([]);
   const [saving, setSaving] = useState(false);
   const [form] = Form.useForm();
@@ -52,14 +52,19 @@ const AttendancePage = ({ course } = {}) => {
   const schedule = useAttendanceSchedule({ user, form, enabled: canTake, course });
   const filters = useMemo(() => course ? { schoolId: course.schoolId, classId: course.classId, subjectId: course.subjectId } : undefined, [course]);
   const canSubmitAttendance = Boolean(classId && subjectId && attendanceDate && period)
-    && schedule.valid && !saving && !studentsLoading
+    && schedule.valid && recordsReady && !saving && !studentsLoading
     && students.length > 0
     && students.every(student => Boolean(records[student._id]));
 
-  const loadHistory = useCallback(async () => {
-    const res = await getAttendanceApi(filters);
-    if (res?.EC === 0) setRows(res.data || []);
-    else message.error(res?.EM || 'Không tải được lịch sử điểm danh');
+  const loadAttendanceHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      const res = await getAttendanceApi(filters);
+      if (res?.EC === 0) setHistoryRows(res.data || []);
+      else message.error(res?.EM || 'Không tải được lịch sử điểm danh');
+    } finally {
+      setHistoryLoading(false);
+    }
   }, [filters]);
 
   useEffect(() => {
@@ -68,13 +73,13 @@ const AttendancePage = ({ course } = {}) => {
         !course && canTake ? getClassesApi() : null,
         !course && canTake ? getSubjectsApi() : null,
         canTake ? getLeavesApi({ status: 'APPROVED' }).catch(() => ({ EC: -1 })) : null,
-        loadHistory(),
+        canViewPersonalAttendance || canViewAttendanceOverview ? loadAttendanceHistory() : null,
       ]);
       if (c?.EC === 0) setClasses(c.data || []);
       if (s?.EC === 0) setSubjects(s.data || []);
       if (lv?.EC === 0) setLeaves(lv.data || []);
     })().catch(() => message.error('Không tải được dữ liệu điểm danh. Vui lòng tải lại trang.'));
-  }, [loadHistory, user?._id, course, canTake]);
+  }, [loadAttendanceHistory, user?._id, course, canTake, canViewPersonalAttendance, canViewAttendanceOverview]);
 
   const leaveByStudentId = useMemo(() => {
     const map = new Map();
@@ -117,12 +122,7 @@ const AttendancePage = ({ course } = {}) => {
       if (res?.EC === 0) {
         const studentList = res.data || [];
         setStudents(studentList);
-        const init = {};
-        studentList.forEach((student) => {
-          const leave = getLeaveForStudent(student._id, attendanceDate);
-          init[student._id] = leave ? 'ABSENT_EXCUSED' : undefined;
-        });
-        setRecords(init);
+        setRecords({});
       } else {
         setStudents([]);
         setRecords({});
@@ -132,7 +132,45 @@ const AttendancePage = ({ course } = {}) => {
       if (!cancelled) message.error('Không tải được danh sách học sinh');
     }).finally(() => { if (!cancelled) setStudentsLoading(false); });
     return () => { cancelled = true; };
-  }, [classId, attendanceDate, subjectId, period, getLeaveForStudent, canTake]);
+  }, [classId, canTake]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setRecordsReady(false);
+    setRecords({});
+    setNotes({});
+    if (!canTake || !classId || !subjectId || !attendanceDate || !period || !students.length) {
+      return undefined;
+    }
+
+    getAttendanceApi({
+      ...(course ? { schoolId: course.schoolId } : {}),
+      classId,
+      subjectId,
+      date: attendanceDate.format('YYYY-MM-DD'),
+    }).then((res) => {
+      if (cancelled) return;
+      if (res?.EC !== 0) {
+        message.error(res?.EM || 'Không tải được điểm danh đã lưu');
+        return;
+      }
+      const session = (res.data || []).find(row => Number(row.period) === Number(period));
+      const savedRecords = {};
+      const savedNotes = {};
+      for (const record of session?.records || []) {
+        const studentId = record.studentId?._id || record.studentId;
+        if (studentId && record.status) savedRecords[String(studentId)] = record.status;
+        if (studentId && record.note) savedNotes[studentId] = record.note;
+      }
+      setRecords(savedRecords);
+      setNotes(savedNotes);
+      setRecordsReady(true);
+    }).catch(() => {
+      if (!cancelled) message.error('Không tải được điểm danh đã lưu');
+    });
+
+    return () => { cancelled = true; };
+  }, [canTake, classId, subjectId, attendanceDate, period, students, course]);
 
   const applySlot = (slot) => {
     form.setFieldsValue({
@@ -165,14 +203,13 @@ const AttendancePage = ({ course } = {}) => {
       ...(course ? { academicYearId: course.academicYearId, courseId: course._id } : {}),
       date: values.date.format('YYYY-MM-DD'),
       period: values.period || 1,
-      records: Object.entries(records).map(([studentId, status]) => ({ studentId, status })),
+      records: students.map(({ _id }) => ({ studentId: _id, status: records[_id], note: notes[_id] })),
     };
     setSaving(true);
     try {
       const res = await recordAttendanceApi(payload);
       if (res?.EC === 0) {
         message.success(res.EM);
-        loadHistory();
       } else message.error(res?.EM || 'Lưu điểm danh thất bại');
     } catch {
       message.error('Lưu điểm danh thất bại');
@@ -184,10 +221,13 @@ const AttendancePage = ({ course } = {}) => {
   return (
     <PageShell
       title="Điểm danh"
-      description={course ? undefined : 'Ghi nhận chuyên cần theo lớp, môn học và ngày học; xem lại lịch sử ở bên dưới.'}
+      description={course ? undefined : canTake
+        ? 'Ghi nhận chuyên cần theo lớp, môn học và ngày học.'
+        : canViewPersonalAttendance ? 'Xem ngày học và trạng thái chuyên cần của bạn.'
+          : canViewAttendanceOverview ? 'Xem các buổi điểm danh đã ghi nhận trong trường.' : undefined}
       actions={(canTake || canExport(user, 'attendance')) && (
         <Space wrap>
-          {canTake && <ImportExcelButton type="attendance" onDone={loadHistory} course={course} />}
+          {canTake && <ImportExcelButton type="attendance" course={course} />}
           {canExport(user, 'attendance') && (
             <Button
               onClick={async () => {
@@ -287,12 +327,12 @@ const AttendancePage = ({ course } = {}) => {
               type="warning"
               showIcon
               style={{ marginBottom: 12 }}
-              message={`Phát hiện ${students.filter((st) => getLeaveForStudent(st._id, selectedDate)).length} học sinh có đơn xin nghỉ phép hợp lệ trong ngày. Hệ thống đã tự động chọn trạng thái "Có phép".`}
+              message={`Phát hiện ${students.filter((st) => getLeaveForStudent(st._id, selectedDate)).length} học sinh có đơn xin nghỉ phép hợp lệ trong ngày. Vui lòng kiểm tra trạng thái điểm danh trước khi lưu.`}
             />
           )}
           <Space style={{ marginBottom: 8, justifyContent: 'space-between', width: '100%' }}>
             <span><strong>Danh sách điểm danh ({students.length} học sinh)</strong></span>
-            <Button disabled={saving || !schedule.valid || studentsLoading} onClick={markAllPresent}>
+            <Button disabled={saving || !schedule.valid || studentsLoading || !recordsReady} onClick={markAllPresent}>
               Tất cả có mặt
             </Button>
           </Space>
@@ -322,7 +362,7 @@ const AttendancePage = ({ course } = {}) => {
                 render: (_, r) => (
                   <Select
                     aria-label={`Trạng thái điểm danh ${r.name}`}
-                    disabled={saving || !schedule.valid || studentsLoading}
+                    disabled={saving || !schedule.valid || studentsLoading || !recordsReady}
                     style={{ width: 180 }}
                     value={records[r._id]}
                     placeholder="Chưa điểm danh"
@@ -331,12 +371,14 @@ const AttendancePage = ({ course } = {}) => {
                   />
                 ),
               },
+              { title: 'Ghi chú', render: (_, r) => notes[r._id] || '—' },
             ]}
           />
         </div>
       )}
 
-      <AttendanceHistoryTable rows={rows} statusTags={ATTENDANCE_STATUS_TAGS} />
+      {canViewPersonalAttendance && <AttendanceStudentHistory rows={historyRows} loading={historyLoading} />}
+      {canViewAttendanceOverview && <AttendanceHistoryTable rows={historyRows} loading={historyLoading} />}
     </PageShell>
   );
 };

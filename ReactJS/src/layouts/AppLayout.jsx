@@ -134,6 +134,15 @@ const dashboardMenuByRole = (role, user) => {
     }
   }
 
+  // Keep the timetable next to the course entry for every role that can see both.
+  if (entries.has('/courses') && entries.has('/timetable')) {
+    const orderedEntries = [...entries].filter(([path]) => path !== '/timetable');
+    const courseIndex = orderedEntries.findIndex(([path]) => path === '/courses');
+    orderedEntries.splice(courseIndex + 1, 0, ['/timetable', entries.get('/timetable')]);
+    entries.clear();
+    for (const [path, title] of orderedEntries) entries.set(path, title);
+  }
+
   const groupLabels = ['TỔ CHỨC', 'NGƯỜI DÙNG & QUYỀN', 'HỌC VỤ', 'VẬN HÀNH', 'TÀI KHOẢN'];
   const groupedEntries = new Map(groupLabels.map((label) => [label, []]));
   const accountPaths = new Set(['/profile', '/messages', '/support']);

@@ -257,7 +257,7 @@ test('concurrent approval permits only one makeup for the same original lesson',
   assert.equal(await Leave.countDocuments({ type: 'MAKEUP_CLASS', status: 'APPROVED' }), 1);
 });
 test('concurrent different source lessons cannot occupy the same class period', async () => {
-  const leave = await absence(); const a = await makeup(leave._id); const b = await makeup(leave._id, { originalPeriod: 2, room: 'R9' });
+  const leave = await absence(); const a = await makeup(leave._id); const b = await makeup(leave._id, { originalPeriod: 2, room: 'R0' });
   assert.deepEqual((await Promise.all([review(a.data._id), review(b.data._id)])).map(r => r.status).sort(), [200, 409]);
 });
 test('makeup checks recurring teacher, class and normalized room conflicts across classes', async () => {
@@ -343,6 +343,22 @@ const availability = (absenceId, extra = {}, actor = actors.teacher) => call('PO
   absenceId, timetableId: String(tables[0]._id), originalDate: '2026-09-07', originalPeriod: 1, date: '2026-09-08', room: ' R1 ', ...extra,
 });
 
+test('makeup room choices are listed from fixed class and approved timetable rooms', async () => {
+  const rooms = await call('GET', '/leave-requests/makeup-rooms', actors.teacher);
+  assert.equal(rooms.status, 200, rooms.EM);
+  assert.deepEqual(rooms.data, ['R0', 'R1']);
+  assert.equal((await call('GET', '/leave-requests/makeup-rooms', actors.student)).status, 403);
+});
+
+test('makeup keeps the fixed class room when the timetable slot room is blank', async () => {
+  await Class.updateOne({ _id: classes[0]._id }, { room: 'P101' });
+  await Timetable.updateOne({ _id: tables[0]._id }, { $set: { 'slots.0.room': '' } });
+  const source = await absence();
+  const proposed = await makeup(source._id, { room: '' });
+  assert.equal(proposed.status, 201, proposed.EM);
+  assert.equal(proposed.data.makeup.room, 'P101');
+});
+
 test('makeup availability reports teacher, class and room conflicts without exposing other schedule details', async () => {
   const source = await absence();
   await Timetable.updateOne({ _id: tables[1]._id }, { $push: { slots: { dayOfWeek: 2, period: 4, teacherId: actors.teacher._id, subjectId: subject._id, room: 'r1' } } });
@@ -356,7 +372,7 @@ test('makeup availability reports teacher, class and room conflicts without expo
   assert.equal((await makeup(source._id, { period: 4 })).status, 409);
   assert.equal((await availability(source._id, {}, actors.student)).status, 403);
   assert.equal((await availability(source._id, {}, actors.other)).status, 409);
-  const changedRoom = await availability(source._id, { room: 'R9' });
+  const changedRoom = await availability(source._id, { room: 'R0' });
   assert.deepEqual(changedRoom.data[3].reasons, ['Giáo viên đã có lịch dạy']);
 });
 
@@ -412,6 +428,64 @@ test('makeup remains visible while weekly template is being revised', async () =
   const saved = await call('POST', '/timetables', actors.admin, { academicYearId: String(year._id), classId: String(classes[0]._id), slots: [] });
   assert.equal(saved.status, 200, saved.EM);
   assert.equal((await calendar()).data.filter(r => r.kind === 'MAKEUP').length, 1);
+});
+
+test('approved makeup is linked to its cancelled lesson and can be rescheduled after review', async () => {
+  const source = await absence();
+  const original = await makeup(source._id);
+  assert.equal((await review(original.data._id)).status, 200);
+  const before = await calendar(actors.teacher, '2026-09-07', '2026-09-16');
+  const cancelled = before.data.find(row => row.kind === 'CANCELLED' && row.absenceId === String(source._id));
+  assert.equal(cancelled.makeupLeaveId, String(original.data._id));
+  assert.equal(cancelled.makeupDate, '2026-09-08');
+  assert.equal((await makeup(source._id, { date: '2026-09-15', period: 5 })).status, 409);
+  const availabilityCheck = await call('POST', '/leave-requests/makeup-availability', actors.teacher, {
+    ...original.data.makeup, date: '2026-09-15', room: 'R0', rescheduleLeaveId: String(original.data._id),
+  });
+  assert.equal(availabilityCheck.status, 200, availabilityCheck.EM);
+  assert.equal(availabilityCheck.data[4].available, true);
+  const changed = await call('POST', `/leave-requests/${original.data._id}/reschedule-makeup`, actors.teacher, {
+    reason: 'Đổi lịch do trùng công tác', makeup: { date: '2026-09-15', period: 5, room: 'R0' },
+  });
+  assert.equal(changed.status, 201, changed.EM);
+  assert.equal((await Leave.findById(original.data._id)).status, 'APPROVED');
+  const pendingCalendar = await calendar(actors.teacher, '2026-09-07', '2026-09-16');
+  assert.equal(pendingCalendar.data.find(row => row.kind === 'MAKEUP')?.reschedulePending, true);
+  assert.equal((await call('POST', `/leave-requests/${original.data._id}/reschedule-makeup`, actors.teacher, {
+    reason: 'Duplicate', makeup: { date: '2026-09-15', period: 6, room: 'R0' },
+  })).status, 409);
+  assert.equal((await review(changed.data._id)).status, 200);
+  assert.equal((await Leave.findById(original.data._id)).status, 'CANCELLED');
+  assert.equal((await Leave.findById(changed.data._id)).status, 'APPROVED');
+  const after = await calendar(actors.teacher, '2026-09-07', '2026-09-16');
+  const makeups = after.data.filter(row => row.kind === 'MAKEUP');
+  assert.equal(makeups.length, 1);
+  assert.equal(makeups[0].date, '2026-09-15');
+  assert.equal(makeups[0].period, 5);
+  const sourceOnly = await calendar(actors.teacher, '2026-09-07', '2026-09-07');
+  assert.equal(sourceOnly.data.some(row => row.kind === 'MAKEUP'), false);
+  assert.equal(sourceOnly.data.find(row => row.period === 1).makeupLeaveId, changed.data._id);
+  assert.equal(sourceOnly.data.find(row => row.period === 2).makeupLeaveId, undefined);
+});
+
+test('rejecting a change keeps the approved makeup and past makeups cannot be moved', async () => {
+  const source = await absence();
+  const original = await makeup(source._id);
+  assert.equal((await review(original.data._id)).status, 200);
+  const requestChange = () => call('POST', `/leave-requests/${original.data._id}/reschedule-makeup`, actors.teacher, {
+    reason: 'Change date', makeup: { date: '2026-09-15', period: 5, room: 'R0' },
+  });
+  const changed = await requestChange();
+  assert.equal(changed.status, 201, changed.EM);
+  assert.equal((await review(changed.data._id, 'REJECTED')).status, 200);
+  const result = await calendar(actors.teacher, '2026-09-07', '2026-09-16');
+  const scheduled = result.data.filter(row => row.kind === 'MAKEUP');
+  assert.deepEqual(scheduled.map(row => row.leaveId), [original.data._id]);
+  assert.equal(!!scheduled[0].reschedulePending, false);
+  mock.timers.setTime(Date.parse('2026-09-09T00:00:00Z'));
+  const tooLate = await requestChange();
+  assert.equal(tooLate.status, 409);
+  assert.match(tooLate.EM, /đã qua/);
 });
 
 test('concurrent absence and makeup approvals cannot leave a teacher booked on an approved day off', async () => {

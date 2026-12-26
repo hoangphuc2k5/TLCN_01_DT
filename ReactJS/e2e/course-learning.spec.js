@@ -19,6 +19,8 @@ test('attendance and gradebook stay scoped to the selected course for teachers a
     await login(teacher, 'teacher0');
     await teacher.goto('/courses');
     const loaded = teacher.waitForResponse(r => /\/v1\/api\/courses\/[a-f0-9]+$/.test(r.url()));
+    await expect(teacher.getByRole('button', { name: /QA Math.*QA Class 0/ })).toBeVisible();
+    await expect(teacher.getByText('Tổng hợp học vụ và nội dung dùng chung')).toHaveCount(0);
     await teacher.getByRole('button', { name: /QA Math.*QA Class 0/ }).click();
     const course = (await (await loaded).json()).data;
     const academicTools = teacher.locator('.course-academic-tools');
@@ -29,10 +31,12 @@ test('attendance and gradebook stay scoped to the selected course for teachers a
     const attendanceRead = teacher.waitForResponse(r => r.url().includes('/v1/api/attendance?'));
     await teacher.getByRole('button', { name: 'Điểm danh', exact: true }).click();
     let dialog = teacher.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Tiết 1: QA Math (QA Class 0)', exact: true }).click();
     const historyQuery = new URL((await attendanceRead).url()).searchParams;
+    expect(historyQuery.get('date')).toBe('2026-09-07');
     expect(historyQuery.get('classId')).toBe(course.classId);
     expect(historyQuery.get('subjectId')).toBe(course.subjectId);
-    await dialog.getByRole('button', { name: 'Tiết 1: QA Math (QA Class 0)', exact: true }).click();
+    await expect(dialog.getByText('Lịch sử điểm danh', { exact: true })).toHaveCount(0);
     await expect(dialog.getByText('Danh sách điểm danh (2 học sinh)', { exact: true })).toBeVisible();
     await expect(dialog.getByLabel('Lớp', { exact: true })).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Tất cả có mặt' }).click();
@@ -186,14 +190,30 @@ test('file homework has dedicated teacher, student and submission pages', async 
   try {
     await login(teacher, 'teacher1');
     await teacher.goto('/courses');
+    const loaded = teacher.waitForResponse(r => /\/v1\/api\/courses\/[a-f0-9]+$/.test(r.url()));
     await teacher.getByRole('button', { name: /QA Math.*QA Class 1/ }).click();
+    const course = (await (await loaded).json()).data;
+    // The locked course must work even when the general selector lists are still empty.
+    await teacher.route(/\/v1\/api\/(classes|subjects|academic-years)(\?|$)/, route =>
+      route.fulfill({ json: { EC: 0, data: [] } }));
     await teacher.locator('.ant-card').filter({ hasText: 'Nội dung chung' }).getByRole('button', { name: /Thêm hoạt động/ }).click();
     await teacher.getByRole('menuitem', { name: 'Bài tập nộp file', exact: true }).click();
     await expect(teacher).toHaveURL(/\/new\/assignments$/);
     const details = teacher.locator('.course-activity-page');
     await details.getByLabel('Tiêu đề', { exact: true }).fill(title);
     await details.getByLabel('Đề bài / hướng dẫn').fill('Nộp lời giải của em.');
+    for (const [label, name] of [['Lớp', course.className], ['Môn', course.subjectName], ['Năm học', course.academicYearName]]) {
+      const field = details.getByLabel(label, { exact: true });
+      await expect(field).toBeDisabled();
+      await expect(field.locator('xpath=ancestor::div[contains(@class,"ant-select-selector")]')).toContainText(name);
+    }
+    const created = teacher.waitForResponse(r => r.url().endsWith('/v1/api/homeworks') && r.request().method() === 'POST');
     await details.getByRole('button', { name: 'Đồng ý', exact: true }).click();
+    const saved = await created;
+    expect(saved.status()).toBe(201);
+    expect(saved.request().postDataJSON()).toMatchObject({
+      classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId,
+    });
     await expect(teacher).toHaveURL(/\/activity\/assignments\/[a-f0-9]+$/);
     await details.getByRole('button', { name: 'Mở bài', exact: true }).click();
     await expect(details.getByRole('button', { name: 'Đóng bài', exact: true })).toBeVisible();
@@ -239,6 +259,18 @@ test('file homework has dedicated teacher, student and submission pages', async 
     await teacherContext.close().catch(() => {});
     await studentContext.close().catch(() => {});
   }
+});
+
+test('file homework cannot be assigned after the teacher loses the course assignment', async ({ page }) => {
+  await login(page, 'teacher1');
+  await page.goto('/courses');
+  await page.getByRole('button', { name: /QA Math.*QA Class 1/ }).click();
+  await page.locator('.ant-card').filter({ hasText: 'Nội dung chung' }).getByRole('button', { name: /Thêm hoạt động/ }).click();
+  await page.route('**/v1/api/assignments', route => route.fulfill({ json: { EC: 0, data: [] } }));
+  await page.getByRole('menuitem', { name: 'Bài tập nộp file', exact: true }).click();
+  const details = page.locator('.course-activity-page');
+  await expect(details.getByText('Bạn không có phân công giảng dạy cho lớp, môn và năm học này.')).toBeVisible();
+  await expect(details.getByRole('button', { name: 'Đồng ý', exact: true })).toBeDisabled();
 });
 
 test('material pages support create, edit, student view and teacher delete', async ({ browser, baseURL }) => {

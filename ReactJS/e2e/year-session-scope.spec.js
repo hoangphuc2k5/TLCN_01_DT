@@ -46,12 +46,16 @@ test('teacher sees only attendance and timetables from assigned school years aft
   const current = await record('2027-09-06', 'YEAR_SCOPE_CURRENT_NOTE');
   expect(await get(`/timetables?academicYearId=${oldYear}`, teacher)).toEqual([]);
   expect(await get('/timetables/schedule?fromDate=2026-12-21&toDate=2026-12-21', teacher)).toEqual([]);
+  const table = await post('/timetables', { classId: cls._id, academicYearId: next._id,
+    slots: [{ dayOfWeek: 1, period: 1, teacherId: me._id, subjectId: math._id }] }, 200);
+  expect((await request.patch(`/v1/api/timetables/${table._id}/approve`, { headers: admin })).status()).toBe(200);
+  expect((await get('/attendance', teacher)).map(row => row._id)).toEqual([current._id]);
+  await page.clock.setFixedTime(new Date('2027-09-06T08:00:00Z'));
   await login(page);
-  const loaded = page.waitForResponse(r => r.url().endsWith('/v1/api/attendance') && r.request().method() === 'GET');
+  const loaded = page.waitForResponse(r => r.url().includes('/v1/api/attendance?') && r.request().method() === 'GET');
   await page.goto('/attendance');
+  await page.getByRole('button', { name: 'Tiết 1: QA Math (QA Class 0)', exact: true }).click();
   expect((await (await loaded).json()).data.map(row => row._id)).toEqual([current._id]);
-  const row = page.getByRole('row').filter({ hasText: 'QA Math' });
-  await expect(row).toBeVisible(); await row.locator('.ant-table-row-expand-icon').click();
   await expect(page.getByText('YEAR_SCOPE_CURRENT_NOTE', { exact: true })).toBeVisible();
   await expect(page.getByText('YEAR_SCOPE_OLD_NOTE', { exact: true })).toHaveCount(0);
   const download = page.waitForEvent('download');
