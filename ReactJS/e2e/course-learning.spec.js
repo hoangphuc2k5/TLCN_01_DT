@@ -8,6 +8,25 @@ async function login(page, account) {
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
+test('returning from an activity brings the student back to that item', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 560 });
+  await login(page, 'student1');
+  await page.goto('/courses');
+  await page.getByRole('button', { name: /QA Math.*QA Class 1/ }).click();
+  const activity = page.getByRole('button', { name: 'QA Homework 1', exact: true });
+
+  await activity.click();
+  await page.getByRole('link', { name: /QA Math · QA Class 1/ }).click();
+  await expect(activity).toBeInViewport();
+  await expect(activity).toBeFocused();
+
+  await activity.click();
+  await expect(page.getByRole('heading', { name: 'QA Homework 1', exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(activity).toBeInViewport();
+  await expect(activity).toBeFocused();
+});
+
 test('attendance and gradebook stay scoped to the selected course for teachers and families', async ({ browser, baseURL }) => {
   test.setTimeout(90000);
   const teacherContext = await browser.newContext({ baseURL, timezoneId: 'Asia/Ho_Chi_Minh' });

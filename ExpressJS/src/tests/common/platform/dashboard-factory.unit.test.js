@@ -9,7 +9,7 @@ const cases = [
   ['ACADEMIC_AFFAIRS', ['students', 'teachers', 'classes', 'pendingLeave', 'unpaid']],
   ['SUBJECT_TEACHER', ['attendanceSessions', 'gradeSheets']],
   ['HOMEROOM_TEACHER', ['attendanceSessions', 'gradeSheets']],
-  ['ACCOUNTANT', ['unpaid', 'paid', 'overdue']],
+  ['ACCOUNTANT', []],
   ['STUDENT', ['subjects', 'attendanceSessions', 'invoices']],
   ['PARENT', ['children', 'grades', 'invoices', 'leaveRequests']],
   ['LIBRARIAN', ['books', 'loans', 'facilities']],
@@ -24,7 +24,18 @@ for (const [role, expectedKeys] of cases) test(`dashboard factory builds ${role}
   const persistence = {
     count: async (model, filter = {}) => { calls.push({ model, filter }); return 7; },
     findSchools: async filter => { assert.deepEqual(filter, { _id: { $in: ['school'] } }); return [school]; },
-    findGrades: async filter => { assert.deepEqual(filter, { schoolId: 'school', studentId: { $in: ['child'] } }); return grades; },
+    findGrades: async filter => {
+      assert.equal(filter.schoolId, 'school');
+      assert.deepEqual(filter.studentId, { $in: ['child'] });
+      if (role === 'STUDENT') assert.ok(filter.$or);
+      return grades;
+    },
+    findGradedSubjectIds: async filter => {
+      assert.equal(filter.schoolId, 'school');
+      assert.deepEqual(filter.studentId, { $in: ['child'] });
+      assert.deepEqual(filter.$or, [{ average: { $type: 'number' } }, { 'scores.score': { $type: 'number' } }]);
+      return ['math', 'literature'];
+    },
     findInvoices: async filter => { assert.deepEqual(filter, { schoolId: 'school', studentId: { $in: ['child'] } }); return invoices; },
   };
   const scope = {
@@ -51,5 +62,6 @@ for (const [role, expectedKeys] of cases) test(`dashboard factory builds ${role}
     assert.equal(result.grades, grades);
     assert.equal(result.invoices, invoices);
     assert.ok(calls.every(call => call.filter.schoolId === 'school'));
+    if (role === 'STUDENT') assert.equal(result.stats[0].value, 2);
   } else if (role === 'CUSTOM_ROLE') assert.deepEqual(result, { title: 'Dashboard', stats: [], widgets: [] });
 });

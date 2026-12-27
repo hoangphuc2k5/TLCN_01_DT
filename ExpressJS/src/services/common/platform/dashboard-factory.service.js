@@ -148,25 +148,8 @@ class TeacherDashboard extends BaseDashboard {
 }
 
 class AccountantDashboard extends BaseDashboard {
-  async build(user) {
-    const schoolId = user.schoolId;
-    const [unpaid, paid, overdue] = await Promise.all([
-      this.persistence.count('fee-invoice', { schoolId, status: FEE_STATUS.UNPAID }),
-      this.persistence.count('fee-invoice', { schoolId, status: FEE_STATUS.PAID }),
-      this.persistence.count('fee-invoice', {
-        schoolId,
-        dueDate: { $lt: new Date() },
-        $expr: { $lt: [{ $ifNull: ['$paidAmount', 0] }, '$amount'] },
-      }),
-    ]);
-    return {
-      title: 'Bảng điều khiển Kế toán',
-      stats: [
-        { key: 'unpaid', label: 'Chưa thanh toán', value: unpaid },
-        { key: 'paid', label: 'Đã thanh toán', value: paid },
-        { key: 'overdue', label: 'Quá hạn', value: overdue },
-      ],
-    };
+  async build() {
+    return { title: 'Bảng điều khiển Kế toán', stats: [] };
   }
 }
 
@@ -176,11 +159,15 @@ class StudentDashboard extends BaseDashboard {
       this.dataScope.schoolScope(user),
       this.dataScope.personalStudentIds(user),
     ]);
-    const gradeFilter = { ...scope, studentId: { $in: studentIds } };
+    const gradeFilter = {
+      ...scope,
+      studentId: { $in: studentIds },
+      $or: [{ average: { $type: 'number' } }, { 'scores.score': { $type: 'number' } }],
+    };
     const invoiceFilter = { ...scope, studentId: { $in: studentIds } };
-    const [grades, gradeCount, attendance, invoices, invoiceCount] = await Promise.all([
+    const [grades, gradedSubjects, attendance, invoices, invoiceCount] = await Promise.all([
       this.persistence.findGrades(gradeFilter, [['subjectId', 'name code']], { sort: { updatedAt: -1 }, limit: 5 }),
-      this.persistence.count('grade', gradeFilter),
+      this.persistence.findGradedSubjectIds(gradeFilter),
       this.persistence.count('attendance', { ...scope, 'records.studentId': { $in: studentIds } }),
       this.persistence.findInvoices(invoiceFilter, { sort: { dueDate: 1 }, limit: 5 }),
       this.persistence.count('fee-invoice', invoiceFilter),
@@ -188,7 +175,7 @@ class StudentDashboard extends BaseDashboard {
     return {
       title: 'Bảng điều khiển Học sinh',
       stats: [
-        { key: 'subjects', label: 'Môn có điểm', value: gradeCount },
+        { key: 'subjects', label: 'Môn có điểm', value: gradedSubjects.length },
         { key: 'attendanceSessions', label: 'Buổi điểm danh', value: attendance },
         { key: 'invoices', label: 'Hóa đơn', value: invoiceCount },
       ],

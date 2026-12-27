@@ -29,6 +29,8 @@ const FeesPage = () => {
   const canRemind = can(user, 'fees', 'execute');
   const [searchParams, setSearchParams] = useSearchParams();
   const status = searchParams.get('status') || undefined;
+  const page = searchParams.get('page') || '1';
+  const limit = searchParams.get('limit') || '10';
   const [result, setResult] = useState(null);
   const [revision, setRevision] = useState(0);
   const [students, setStudents] = useState([]);
@@ -46,13 +48,28 @@ const FeesPage = () => {
   const load = useCallback(() => setRevision(value => value + 1), []);
   useEffect(() => {
     let active = true;
-    getFeesApi({ status }).then(res => {
+    getFeesApi({ status, page, limit }).then(res => {
       if (res?.EC !== 0) throw new Error(res?.EM || 'Không tải được hóa đơn');
-      if (active) setResult({ status, revision, rows: res.data || [] });
-    }).catch(error => { if (active) setResult({ status, revision, error: error.message }); });
+      if (active) setResult({ status, page, limit, revision, listing: res.data });
+    }).catch(error => { if (active) setResult({ status, page, limit, revision, error: error.message }); });
     return () => { active = false; };
-  }, [status, revision]);
-  const loading = result?.status !== status || result?.revision !== revision;
+  }, [status, page, limit, revision]);
+  const loading = result?.status !== status || result?.page !== page || result?.limit !== limit || result?.revision !== revision;
+
+  const updateStatus = value => setSearchParams(current => {
+    const next = new URLSearchParams(current);
+    if (value) next.set('status', value);
+    else next.delete('status');
+    next.delete('page');
+    return next;
+  });
+
+  const updatePage = (nextPage, nextLimit) => setSearchParams(current => {
+    const next = new URLSearchParams(current);
+    next.set('page', String(nextLimit === Number(limit) ? nextPage : 1));
+    next.set('limit', String(nextLimit));
+    return next;
+  });
 
   useEffect(() => {
     if (canManage) {
@@ -99,10 +116,19 @@ const FeesPage = () => {
       )}
       <Select allowClear aria-label="Lọc trạng thái hóa đơn" placeholder="Tất cả trạng thái" value={status} style={{ minWidth: 190, marginBottom: 16 }}
         options={['UNPAID', 'PARTIAL', 'PAID', 'OVERDUE'].map(value => ({ value, label: enumLabel(value) }))}
-        onChange={value => setSearchParams(current => { const next = new URLSearchParams(current); if (value) next.set('status', value); else next.delete('status'); return next; })} />
+        onChange={updateStatus} />
       {loading ? <Skeleton active /> : result.error ? <Alert type="error" message={result.error} /> : <Table
         rowKey="_id"
-        dataSource={result.rows}
+        dataSource={result.listing.rows}
+        pagination={{
+          current: result.listing.page,
+          pageSize: result.listing.limit,
+          total: result.listing.total,
+          showSizeChanger: result.listing.total > 10,
+          pageSizeOptions: [10, 20, 50, 100],
+          showTotal: total => `${total.toLocaleString('vi-VN')} hóa đơn`,
+          onChange: updatePage,
+        }}
         expandable={{
           rowExpandable: row => (row.lineItems || []).length > 0,
           expandedRowRender: row => <Table

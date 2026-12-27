@@ -3,6 +3,7 @@ function createFeeService(dependencies) {
   const ApiError = require("../../utils/common/http/api-error.util");
   const { isTransactionUnavailable } = require('../../utils/common/database/transaction-error.util');
   const { FEE_STATUS } = require("../../config/constants/status.config");
+  const { effectiveFeeStatus, effectiveFeeStatusExpression } = require('../../utils/common/payments/fee-status.util');
   const { ROLES } = require("../../config/constants/roles.config");
   const { USER_DISPLAY_FIELDS } = require('../../config/constants/user-reference.config');
   const { buildExportScope } = dependencies.services["export-scope"];
@@ -13,43 +14,38 @@ function createFeeService(dependencies) {
   const { normalizeLineItems, totalOf, recalculateLineItems, allocatePayment, withLineItemStatus, money } = dependencies.services["fee-invoice-accounting"];
   const invoicePopulate = [{ path: 'studentId', select: USER_DISPLAY_FIELDS }, { path: 'academicYearId', select: 'name isCurrent' }];
   
-  const refreshStatus = (invoice) => {
-    const paidAmount = Number(invoice.paidAmount || 0);
-    const amount = Number(invoice.amount || 0);
-    if (paidAmount > 0 && paidAmount >= amount) {
-      invoice.status = FEE_STATUS.PAID;
-    } else if (new Date(invoice.dueDate) < new Date()) {
-      invoice.status = FEE_STATUS.OVERDUE;
-    } else if (paidAmount > 0) {
-      invoice.status = FEE_STATUS.PARTIAL;
-    } else {
-      invoice.status = FEE_STATUS.UNPAID;
-    }
+  const refreshStatus = (invoice, now) => {
+    invoice.status = effectiveFeeStatus(invoice, now);
     return invoice;
   };
 
-  const statusFilter = (status, now) => {
-    const paidAmount = { $ifNull: ['$paidAmount', 0] };
-    if (status === FEE_STATUS.UNPAID) {
-      return { dueDate: { $gte: now }, $expr: { $lte: [paidAmount, 0] } };
+  const positiveInteger = (value, fallback, field) => {
+    if (value === undefined) return fallback;
+    if (typeof value === 'string' && /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) > 0) {
+      return Number(value);
     }
-    if (status === FEE_STATUS.PARTIAL) {
-      return { dueDate: { $gte: now }, $expr: { $and: [{ $gt: [paidAmount, 0] }, { $lt: [paidAmount, '$amount'] }] } };
-    }
-    if (status === FEE_STATUS.PAID) {
-      return { $expr: { $and: [{ $gt: [paidAmount, 0] }, { $gte: [paidAmount, '$amount'] }] } };
-    }
-    return { dueDate: { $lt: now }, $expr: { $lt: [paidAmount, '$amount'] } };
+    throw new ApiError(400, `${field} phải là số nguyên dương`);
   };
   
   const listInvoices = async (actor, query = {}) => {
     const { filter } = await buildExportScope(actor, 'fees', query);
-    if (query.status) {
-      if (!Object.values(FEE_STATUS).includes(query.status)) throw new ApiError(400, 'Invalid fee status');
-      filter.$and.push(statusFilter(query.status, new Date()));
+    const now = new Date();
+    if (query.status !== undefined) {
+      if (!Object.values(FEE_STATUS).includes(query.status)) throw new ApiError(400, 'Trạng thái hóa đơn không hợp lệ');
+      filter.$and.push({ $expr: { $eq: [effectiveFeeStatusExpression(now), query.status] } });
     }
-    const rows = await persistence.rowsFind(filter, { populate: invoicePopulate, limit: 200 });
-    return rows.map((row) => withLineItemStatus(refreshStatus(row)));
+    const options = { populate: invoicePopulate, sort: { createdAt: -1, _id: -1 } };
+    const formatRows = rows => rows.map(row => withLineItemStatus(refreshStatus(row, now)));
+    // Keep the array response for existing callers without paging parameters.
+    if (query.page === undefined && query.limit === undefined) {
+      return formatRows(await persistence.rowsFind(filter, { ...options, limit: 200 }));
+    }
+    const requestedPage = positiveInteger(query.page, 1, 'Trang');
+    const limit = Math.min(positiveInteger(query.limit, 10, 'Số dòng mỗi trang'), 100);
+    const total = await persistence.countInvoices(filter);
+    const page = Math.min(requestedPage, Math.max(1, Math.ceil(total / limit)));
+    const rows = await persistence.rowsFind(filter, { ...options, limit, skip: (page - 1) * limit });
+    return { rows: formatRows(rows), total, page, limit };
   };
   
   const createInvoice = async (actor, data) => {

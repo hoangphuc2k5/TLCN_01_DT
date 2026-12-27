@@ -68,7 +68,7 @@ export default function CourseActivityPage({ mode = 'detail' }) {
   };
   if (mode === 'work' && type.examType) return <ExamWorkPage key={attemptId} course={course} item={item} attemptId={attemptId} detailPath={detailPath} />;
   return <div className="course-detail course-activity-page">
-    <Link className="course-back" to={mode === 'work' ? detailPath : coursePath}><ArrowLeftOutlined /> {course.subjectName} · {course.className}{mode === 'work' ? ' / ' + item.title : ''}</Link>
+    <Link className="course-back" to={mode === 'work' ? detailPath : coursePath} state={mode === 'detail' ? { focusActivity: resourceId } : undefined}><ArrowLeftOutlined /> {course.subjectName} · {course.className}{mode === 'work' ? ' / ' + item.title : ''}</Link>
     <Card size="small" className="course-detail-header">
       <Typography.Text type="secondary">{section.title} · {type.title}</Typography.Text>
       <Typography.Title level={2}>{create ? 'Thêm ' + type.title.toLocaleLowerCase('vi') : item.title}</Typography.Title>

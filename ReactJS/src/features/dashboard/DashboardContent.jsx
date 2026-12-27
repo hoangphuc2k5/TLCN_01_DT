@@ -167,7 +167,6 @@ const DashboardContent = ({ data, role, user, analytics = {}, activities = [], n
   const todayStats = trend.find(row => row.date === today);
   const todayRate = todayStats ? (todayStats.present + todayStats.late) * 100 / todayStats.total : null;
   const metrics = config.metrics.map((metric) => ({ metric, value: metricValue(metric, stats, analytics, todayRate) }));
-  const totalCount = (key) => readStat(stats, key);
 
   const renderActivity = () => activities.length ? (
     <ol className="dashboard-activity-list">
@@ -220,7 +219,7 @@ const DashboardContent = ({ data, role, user, analytics = {}, activities = [], n
   const renderFees = () => {
     const fees = analytics.fees;
     if (!fees) return <EmptyState>Chưa có dữ liệu thu học phí trong phạm vi tài khoản.</EmptyState>;
-    const overdueCount = totalCount('overdue') || 0;
+    const overdueCount = fees.statuses.find(row => row.status === 'OVERDUE')?.count ?? 0;
     const collectionRate = Number(fees.collectionRate) || 0;
     const overdueRate = fees.invoiceCount ? (overdueCount / fees.invoiceCount) * 100 : 0;
     const rows = [

@@ -38,6 +38,54 @@ test('teacher dashboard opens gradebook and attendance from their own shortcuts'
   await expect(page).toHaveURL(/\/attendance$/);
 });
 
+test('accountant opens the overdue list and requests the next filtered page', async ({ page, request }) => {
+  const loginResponse = await request.post('/v1/api/auth/login', {
+    data: { email: 'admin1@test.invalid', password: 'Phase0@Test123' },
+  });
+  expect(loginResponse.ok()).toBeTruthy();
+  const { access_token: token } = (await loginResponse.json()).data;
+  const headers = { Authorization: `Bearer ${token}` };
+  const existing = await request.get('/v1/api/fees', { headers });
+  expect(existing.ok()).toBeTruthy();
+  const { studentId, academicYearId } = (await existing.json()).data[0];
+  for (let index = 1; index <= 11; index += 1) {
+    const response = await request.post('/v1/api/fees', {
+      headers,
+      data: {
+        studentId: studentId._id,
+        academicYearId: academicYearId._id,
+        title: `QA Hóa đơn quá hạn ${index}`,
+        amount: 100,
+        dueDate: new Date(Date.now() - 86400000).toISOString(),
+      },
+    });
+    expect(response.status()).toBe(201);
+  }
+  await login(page, 'accountant1');
+  const overdueShortcut = page.getByRole('button', { name: /Hóa đơn quá hạn.*Cần ưu tiên rà soát/ });
+  await overdueShortcut.click();
+  await expect(page).toHaveURL(/\/fees\?status=OVERDUE$/);
+  const lastInvoice = page.getByRole('cell', { name: 'QA Hóa đơn quá hạn 11', exact: true });
+  await expect(lastInvoice).toBeVisible();
+  const firstInvoice = page.getByRole('cell', { name: 'QA Hóa đơn quá hạn 1', exact: true });
+  await expect(firstInvoice).toHaveCount(0);
+
+  const pageTwoResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/v1/api/fees' && url.searchParams.get('status') === 'OVERDUE'
+      && url.searchParams.get('page') === '2';
+  });
+  await page.locator('.ant-pagination-next button').click();
+  const response = await pageTwoResponse;
+  expect(response.ok()).toBeTruthy();
+  const listing = (await response.json()).data;
+  expect(listing.page).toBe(2);
+  expect(listing.rows.some(row => row.title === 'QA Hóa đơn quá hạn 11')).toBe(false);
+  expect(listing.rows.every(row => row.status === 'OVERDUE')).toBe(true);
+  await expect(firstInvoice).toBeVisible();
+  await expect(lastInvoice).toHaveCount(0);
+});
+
 test('librarian dashboard applies the pending status on the facility list', async ({ page }) => {
   await login(page, 'librarian0');
   const filter = page.waitForRequest(request => {

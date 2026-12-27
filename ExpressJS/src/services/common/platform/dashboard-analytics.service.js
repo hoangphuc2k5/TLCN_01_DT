@@ -1,3 +1,5 @@
+const { effectiveFeeStatusExpression } = require('../../../utils/common/payments/fee-status.util');
+
 function createDashboardAnalyticsService(dependencies) {
   const persistence = dependencies.persistence;
   const { ATTENDANCE_STATUS, FEE_STATUS } = require("../../../config/constants/status.config");
@@ -122,7 +124,7 @@ function createDashboardAnalyticsService(dependencies) {
   const buildFees = async (actor, memo) => {
     const rows = await persistence.rowsAggregate([
       { $match: await feeFilter(actor, memo) },
-      { $group: { _id: '$status', count: { $sum: 1 }, amount: { $sum: '$amount' }, paidAmount: { $sum: '$paidAmount' } } },
+      { $group: { _id: effectiveFeeStatusExpression(new Date()), count: { $sum: 1 }, amount: { $sum: '$amount' }, paidAmount: { $sum: '$paidAmount' } } },
     ]);
     const byStatus = new Map(rows.map(row => [row._id, row]));
     const statuses = feeStatuses.map(status => {

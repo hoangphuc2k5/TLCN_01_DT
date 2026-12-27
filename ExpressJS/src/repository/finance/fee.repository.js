@@ -11,6 +11,10 @@ class FeeRepository {
     return this.shared.feeRepo.find(arg1, arg2);
   }
 
+  countInvoices(filter) {
+    return this.shared.feeRepo.count(filter);
+  }
+
   invoiceCreate(arg1) {
     return this.shared.feeRepo.create(arg1);
   }
