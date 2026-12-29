@@ -3,24 +3,29 @@ import { Form, Input, Modal, Select, Typography, message } from 'antd';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import { ROLES } from '../../constants/roles';
-import { createLeaveApi } from '../../services/api.service';
+import { createLeaveApi, rescheduleMakeupApi } from '../../services/api.service';
 import MakeupFields from './MakeupFields';
 import TeacherAbsenceFields from './TeacherAbsenceFields';
 
 export default function LeaveRequestModal({ typeOptions = [], slot, onClose, onCreated }) {
   const user = useSelector(state => state.auth.user);
   const [form] = Form.useForm();
-  const slotType = slot?.kind === 'CANCELLED' ? 'MAKEUP_CLASS' : 'TEACHER_ABSENCE';
+  const slotType = ['CANCELLED', 'MAKEUP'].includes(slot?.kind) ? 'MAKEUP_CLASS' : 'TEACHER_ABSENCE';
   const [type, setType] = useState(slot ? slotType : typeOptions[0]?.value);
   const [submitting, setSubmitting] = useState(false);
   const [makeupRefresh, setMakeupRefresh] = useState(0);
   const submitLock = useRef(false);
   const isMakeup = type === 'MAKEUP_CLASS';
+  const isReschedulingMakeup = slot?.kind === 'MAKEUP';
   const isTeacherAbsence = type === 'TEACHER_ABSENCE' && [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(user?.role);
-  const initialValues = { type, ...(slot && isMakeup ? { makeup: {
-    absenceId: slot.absenceId, timetableId: slot.timetableId, originalDate: slot.date, originalPeriod: slot.period,
+  const initialValues = { type, ...(slot && isMakeup ? { reason: '', makeup: {
+    absenceId: slot.absenceId, timetableId: slot.timetableId,
+    originalDate: isReschedulingMakeup ? slot.originalDate : slot.date,
+    originalPeriod: isReschedulingMakeup ? slot.originalPeriod : slot.period,
+    room: slot.room || (isReschedulingMakeup ? undefined : slot.classId?.room || undefined),
+    ...(isReschedulingMakeup ? { date: slot.date } : {}),
   } } : {}) };
-  const slotTitle = isMakeup ? 'Đề xuất dạy bù' : 'Xin nghỉ tiết dạy';
+  const slotTitle = isReschedulingMakeup ? 'Đề xuất đổi lịch dạy bù' : isMakeup ? 'Đề xuất dạy bù' : 'Xin nghỉ tiết dạy';
 
   const submit = async values => {
     if (submitLock.current) return;
@@ -58,9 +63,11 @@ export default function LeaveRequestModal({ typeOptions = [], slot, onClose, onC
     }
 
     try {
-      const result = await createLeaveApi(payload);
+      const result = isReschedulingMakeup
+        ? await rescheduleMakeupApi(slot.leaveId, { reason: payload.reason, makeup: payload.makeup })
+        : await createLeaveApi(payload);
       if (result?.EC !== 0) throw new Error(result?.EM || 'Gửi đơn thất bại');
-      message.success(slot ? 'Đã gửi đơn và đang chờ duyệt' : result.EM);
+      message.success(isReschedulingMakeup ? 'Đã gửi đề xuất đổi lịch, lịch hiện tại giữ nguyên đến khi được duyệt' : slot ? 'Đã gửi đơn và đang chờ duyệt' : result.EM);
       onClose();
       onCreated?.();
     } catch (error) {
@@ -91,7 +98,8 @@ export default function LeaveRequestModal({ typeOptions = [], slot, onClose, onC
       <Form.Item name="reason" label="Lý do" rules={[{ required: true, whitespace: true, message: 'Nhập lý do gửi đơn' }]}>
         <Input.TextArea rows={3} />
       </Form.Item>
-      {isMakeup && <MakeupFields form={form} teacherId={user?._id} refresh={makeupRefresh} sourceSlot={slot} />}
+      {isMakeup && <MakeupFields form={form} teacherId={user?._id} refresh={makeupRefresh} sourceSlot={slot}
+        rescheduleLeaveId={isReschedulingMakeup ? slot.leaveId : undefined} />}
       {!slot && (isTeacherAbsence ? <TeacherAbsenceFields form={form} teacherId={user?._id} /> : !isMakeup && <>
         <Form.Item name="fromDate" label="Từ ngày" rules={[{ required: true }]}><Input type="date" /></Form.Item>
         <Form.Item name="toDate" label="Đến ngày" rules={[{ required: true }]}><Input type="date" /></Form.Item>

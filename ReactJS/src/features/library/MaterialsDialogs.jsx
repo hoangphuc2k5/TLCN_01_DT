@@ -7,7 +7,7 @@ import useTeachingScope from '../../hooks/useTeachingScope';
 import ActivityFormSurface from '../../components/layout/ActivityFormSurface';
 
 const MaterialsDialogs = ({ downloads, setDownloads, open, setOpen, saving, setSaving, form, source, setSource, file, setFile, usage, load, subjects, classes, preview, closePreview, course, onCreated, onCancelCreate, standalone }) => {
-  const scope = useTeachingScope({ form, classes, subjects, enabled: open });
+  const scope = useTeachingScope({ form, classes, subjects, enabled: open, course });
   return (
   <>
       <ActivityFormSurface inline={standalone}

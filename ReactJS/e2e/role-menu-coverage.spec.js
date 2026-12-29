@@ -41,7 +41,12 @@ for (const [account, expectedRoutes] of Object.entries(roleMenus)) {
       await collectRoutes();
     }
     for (const route of expectedRoutes) expect(visibleRoutes, `${account} menu missing /${route}`).toContain(route);
+    if (visibleRoutes.has('courses') && visibleRoutes.has('timetable')) {
+      const routes = [...visibleRoutes];
+      expect(routes[routes.indexOf('courses') + 1]).toBe('timetable');
+    }
     if (['teacher0', 'homeroom0', 'student0', 'parent0'].includes(account)) {
+      expect(visibleRoutes).toContain('timetable');
       for (const route of ['classes', 'attendance', 'exams', 'materials', 'assignments']) expect(visibleRoutes).not.toContain(route);
       if (account !== 'student0') expect(visibleRoutes).not.toContain('grades');
     }

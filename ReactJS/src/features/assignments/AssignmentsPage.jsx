@@ -80,7 +80,7 @@ export default function AssignmentsPage({ course, selectedId, activityOnly = fal
   useEffect(() => {
     const requests = [loadHomeworks(), loadRetakes()];
     if (manage) {
-      requests.push(getClassesApi().then(result => setClasses(result?.data || [])));
+      if (!course) requests.push(getClassesApi().then(result => setClasses(result?.data || [])));
       if (!isTeacher) {
         requests.push(
           Promise.all([
@@ -90,12 +90,12 @@ export default function AssignmentsPage({ course, selectedId, activityOnly = fal
         );
       }
     }
-    if (manage || seeRetakes) {
+    if (!course && (manage || seeRetakes)) {
       requests.push(getSubjectsApi().then(result => setSubjects(result?.data || [])));
       requests.push(getAcademicYearsApi().then(result => setYears(result?.data || [])));
     }
     void Promise.allSettled(requests);
-  }, [isTeacher, loadHomeworks, loadRetakes, manage, seeRetakes]);
+  }, [course, isTeacher, loadHomeworks, loadRetakes, manage, seeRetakes]);
 
   const startSubmission = useCallback(row => {
     const mode = row.submission?.status === 'UPLOADING' ? 'FILE' : 'WEB';

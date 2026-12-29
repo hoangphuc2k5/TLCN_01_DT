@@ -11,6 +11,10 @@ const createLeave = asyncHandler(async (req, res) => {
   return success(res, responseDto.fromService(await leaveService.createLeave(req.user, requestDto.body(req))), 'Gửi đơn thành công', 201);
 });
 
+const rescheduleMakeup = asyncHandler(async (req, res) => {
+  return success(res, responseDto.fromService(await leaveService.rescheduleMakeup(req.user, requestDto.params(req).id, requestDto.body(req))), 'Đã gửi đề xuất đổi lịch bù', 201);
+});
+
 const reviewLeave = asyncHandler(async (req, res) => {
   return success(res, responseDto.fromService(await leaveService.reviewLeave(req.user, requestDto.params(req).id, requestDto.body(req))), 'Duyệt đơn thành công');
 });
@@ -23,4 +27,8 @@ const makeupAvailability = asyncHandler(async (req, res) => {
   return success(res, responseDto.fromService(await require('../../../config/container').services['teaching-schedule'].makeupAvailability(req.user, requestDto.body(req))));
 });
 
-module.exports = { listLeaves, createLeave, reviewLeave, cancelMakeup, makeupAvailability };
+const makeupRooms = asyncHandler(async (req, res) => {
+  return success(res, responseDto.fromService(await require('../../../config/container').services['teaching-schedule'].makeupRooms(req.user)));
+});
+
+module.exports = { listLeaves, createLeave, rescheduleMakeup, reviewLeave, cancelMakeup, makeupAvailability, makeupRooms };

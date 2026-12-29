@@ -20,7 +20,7 @@ const ExamBuilderModal = ({ open, setOpen, form, draft, classes, subjects, onSub
   const [preview, setPreview] = useState(null);
   const [previewAnswers, setPreviewAnswers] = useState({});
   const activityName = activityType === 'HOMEWORK' ? 'bài tập' : 'đề thi';
-  const teaching = useTeachingScope({ form, classes, subjects, enabled: open });
+  const teaching = useTeachingScope({ form, classes, subjects, enabled: open, course });
   const gradeTarget = Form.useWatch('gradeTarget', form);
   const handleFinish = values => {
     if (!draft.questions.length) {
@@ -36,6 +36,7 @@ const ExamBuilderModal = ({ open, setOpen, form, draft, classes, subjects, onSub
       title={(editing ? 'Chỉnh sửa ' : 'Tạo ') + activityName}
       onCancel={() => setOpen(false)}
       onOk={() => form.submit()}
+      okButtonProps={{ disabled: teaching.blocked }}
       confirmLoading={saving}
       okText={course || editing ? 'Lưu nháp' : 'Tạo đề thi'}
       cancelText="Hủy"

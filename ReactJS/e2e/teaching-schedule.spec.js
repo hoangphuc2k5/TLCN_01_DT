@@ -92,7 +92,7 @@ test('teacher submits absence and structured makeup; admin approval updates pare
     await dialog.getByLabel('Tiết nghỉ', { exact: true }).press('ArrowDown');
     await teacher.getByText('QA Class 0 · Tiết 1 · QA Math', { exact: true }).click();
     await dialog.getByLabel('Ngày dạy bù', { exact: true }).fill(makeupDate);
-    await dialog.getByLabel('Phòng dạy bù', { exact: true }).fill('QA Makeup Room');
+    await expect(dialog.getByText('Phòng cố định', { exact: true })).toBeVisible();
     await expect(dialog.getByText('10/10 tiết còn trống theo lịch đã duyệt', { exact: true })).toBeVisible();
     await dialog.getByLabel('Tiết dạy bù', { exact: true }).locator('xpath=ancestor::div[contains(@class,"ant-select-selector")]').click();
     await teacher.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Tiết 4 · Trống' }).click();
@@ -102,14 +102,14 @@ test('teacher submits absence and structured makeup; admin approval updates pare
     await expect(dialog).toBeHidden();
     await admin.reload();
     row = admin.getByRole('row').filter({ hasText: 'QA makeup lesson' });
-    await expect(row.getByText('QA Makeup Room', { exact: false })).toBeVisible();
+    await expect(row).toContainText('QA Room 0');
     await row.getByRole('button', { name: 'Duyệt', exact: true }).click();
     await expect(row.getByText('Đã duyệt', { exact: true })).toBeVisible();
     await login(parent, 'parent0');
     await showSchedule(parent, absenceDate, makeupDate);
     await expect(parent.getByText('Nghỉ dạy', { exact: true })).toBeVisible();
     await expect(parent.getByText('Dạy bù', { exact: true })).toBeVisible();
-    await expect(parent.getByText('QA Makeup Room', { exact: true })).toBeVisible();
+    await expect(parent.getByRole('row').filter({ hasText: 'Dạy bù' })).toContainText('QA Room 0');
     await expect(parent.getByText('QA teaching absence', { exact: true })).toHaveCount(0);
     await expect(parent.getByText('QA Class 1', { exact: true })).toHaveCount(0);
     await row.getByRole('button', { name: 'Hủy lịch bù', exact: true }).click();

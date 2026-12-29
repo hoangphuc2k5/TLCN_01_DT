@@ -130,19 +130,47 @@ test('assignment, tenant, role and submission completeness are enforced', async 
   assert.equal((await request('POST', '/lesson-plans', actors.teacher, payload({ activities: [{ title: 'Quá dài', durationMinutes: 46 }] }))).status, 201);
 });
 
-test('review transition is atomic and approved plans cannot be deleted', async () => {
+async function submitPlan() {
   const created = await request('POST', '/lesson-plans', actors.teacher, payload());
-  await request('PATCH', `/lesson-plans/${created.data._id}/submit`, actors.teacher);
+  assert.equal(created.status, 201, created.EM);
+  const submitted = await request('PATCH', `/lesson-plans/${created.data._id}/submit`, actors.teacher);
+  assert.equal(submitted.status, 200, submitted.EM);
+  return submitted.data._id;
+}
+
+test('concurrent reviews persist only the winning decision and reviewer', async () => {
+  const id = await submitPlan();
   const reviews = await Promise.all([
-    request('PATCH', `/lesson-plans/${created.data._id}/review`, actors.admin, { status: 'APPROVED' }),
-    request('PATCH', `/lesson-plans/${created.data._id}/review`, actors.academic, { status: 'REJECTED', reviewNote: 'Cần sửa.' }),
+    request('PATCH', `/lesson-plans/${id}/review`, actors.admin, { status: 'APPROVED' }),
+    request('PATCH', `/lesson-plans/${id}/review`, actors.academic, { status: 'REJECTED', reviewNote: 'Cần sửa.' }),
   ]);
   assert.deepEqual(reviews.map(result => result.status).sort(), [200, 409]);
-  const saved = await LessonPlan.findById(created.data._id);
+  const approved = reviews[0].status === 200;
+  const saved = await LessonPlan.findById(id);
+  assert.equal(saved.status, approved ? 'APPROVED' : 'REJECTED');
+  assert.equal(String(saved.reviewedBy), String(approved ? actors.admin._id : actors.academic._id));
   assert.equal(saved.reviews.length, 1);
-  assert.equal((await request('DELETE', `/lesson-plans/${created.data._id}`, actors.teacher)).status, 409);
+  assert.equal(saved.reviews[0].status, saved.status);
+  assert.equal(String(saved.reviews[0].reviewedBy), String(saved.reviewedBy));
+});
 
+test('submitted and approved plans cannot be deleted', async () => {
+  const id = await submitPlan();
+  assert.equal((await request('DELETE', `/lesson-plans/${id}`, actors.teacher)).status, 409);
+  const approved = await request('PATCH', `/lesson-plans/${id}/review`, actors.admin, { status: 'APPROVED' });
+  assert.equal(approved.status, 200, approved.EM);
+  assert.equal((await request('DELETE', `/lesson-plans/${id}`, actors.teacher)).status, 409);
+  assert.equal((await LessonPlan.findById(id)).status, 'APPROVED');
+});
+
+test('a teacher can delete their rejected and draft plans', async () => {
+  const id = await submitPlan();
+  const rejected = await request('PATCH', `/lesson-plans/${id}/review`, actors.academic, { status: 'REJECTED', reviewNote: 'Cần sửa.' });
+  assert.equal(rejected.status, 200, rejected.EM);
+  assert.equal((await request('DELETE', `/lesson-plans/${id}`, actors.teacher)).status, 200);
+  assert.equal(await LessonPlan.exists({ _id: id }), null);
   const draft = await request('POST', '/lesson-plans', actors.teacher, payload({ title: 'Bản nháp có thể xóa' }));
+  assert.equal(draft.status, 201, draft.EM);
   assert.equal((await request('DELETE', `/lesson-plans/${draft.data._id}`, actors.teacher)).status, 200);
   assert.equal(await LessonPlan.exists({ _id: draft.data._id }), null);
 });

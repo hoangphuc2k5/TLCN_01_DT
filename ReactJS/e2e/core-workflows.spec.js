@@ -259,22 +259,26 @@ test('school admin sees edit only for owned roles after reloading account data',
 test('pilot modules use the shared page heading', async ({ page }) => {
   await login(page, 'admin0');
   const standardizedPages = [
-    ['/attendance', '/attendance', 'Điểm danh'],
+    ['/attendance', null, 'Điểm danh'],
     ['/timetable', '/timetables', 'Thời khóa biểu'],
     ['/admissions', '/admissions', 'Tuyển sinh'],
     ['/grades', '/grades', 'Điểm số'],
     ['/fees', '/fees', 'Học phí'],
     ['/materials', '/materials', 'Học liệu'],
   ];
-  for (const [path, endpoint, title] of standardizedPages) {
-    await openPage(page, path, endpoint);
-    await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
-  }
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  for (const [path, endpoint, title] of standardizedPages) {
-    await openPage(page, path, endpoint);
-    await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  for (const mobile of [false, true]) {
+    if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+    for (const [path, endpoint, title] of standardizedPages) {
+      if (endpoint) {
+        await openPage(page, path, endpoint);
+      } else {
+        // Attendance records load only after a lesson is selected.
+        await page.goto(path);
+        await expect(page.getByLabel('Ngày', { exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Lưu điểm danh', exact: true })).toBeDisabled();
+      }
+      await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
+      if (mobile) expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
   }
 });

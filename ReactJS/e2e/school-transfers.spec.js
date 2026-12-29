@@ -14,7 +14,7 @@ const login = async (page, email, path = '/users?tab=school-transfers') => {
 
 const transferTable = page => page.getByRole('tabpanel', { name: 'Chuyển trường', exact: true });
 const dropdownOption = (page, name) => page.locator('.ant-select-dropdown:visible')
-  .getByText(name, { exact: typeof name === 'string' });
+  .last().getByText(name, { exact: typeof name === 'string' }).last();
 const selectOption = async (page, label, option) => {
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
   const dialog = page.getByRole('dialog');

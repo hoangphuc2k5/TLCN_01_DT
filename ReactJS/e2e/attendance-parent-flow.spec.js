@@ -18,9 +18,8 @@ test('teacher records attendance and parent sees only their child status', async
   try {
     await teacherPage.clock.setFixedTime(new Date('2026-09-07T01:00:00Z'));
     await login(teacherPage, 'teacher0');
-    const history = teacherPage.waitForResponse(r => r.url().endsWith('/v1/api/attendance') && r.request().method() === 'GET');
     await teacherPage.goto('/attendance');
-    expect((await history).status()).toBe(200);
+    await expect(teacherPage.getByRole('button', { name: 'Tiết 1: QA Math (QA Class 0)' })).toBeVisible();
 
     await teacherPage.getByRole('combobox').nth(0).click();
     const classOption = teacherPage.locator('.ant-select-item-option:visible').filter({ hasText: 'QA Class 0' });
@@ -33,7 +32,9 @@ test('teacher records attendance and parent sees only their child status', async
     await expect(subjectOption).toBeVisible();
     await subjectOption.click();
     await teacherPage.getByLabel('Tiết', { exact: true }).locator('xpath=ancestor::div[contains(@class,"ant-select-selector")]').click();
+    const history = teacherPage.waitForResponse(r => r.url().includes('/v1/api/attendance?') && r.request().method() === 'GET');
     await teacherPage.locator('.ant-select-item-option:visible').filter({ hasText: 'Tiết 1' }).click();
+    expect((await history).status()).toBe(200);
     const studentRow = teacherPage.getByRole('row').filter({ hasText: 'student 0' });
     const peerRow = teacherPage.getByRole('row').filter({ hasText: 'peer 0' });
     await studentRow.getByRole('combobox').click();
@@ -57,20 +58,11 @@ test('teacher records attendance and parent sees only their child status', async
     await parentPage.goto('/attendance');
     expect((await parentHistory).status()).toBe(200);
 
-    const classRows = parentPage.getByRole('row').filter({ hasText: 'QA Class 0' });
-    let recordedRow;
-    for (let index = 0; index < await classRows.count(); index += 1) {
-      const candidate = classRows.nth(index);
-      if (await candidate.getByRole('cell').nth(1).innerText() === '07/09/2026') {
-        recordedRow = candidate;
-        break;
-      }
-    }
-    expect(recordedRow).toBeTruthy();
-    await expect(recordedRow.getByRole('cell').nth(6)).toContainText('Có học sinh vắng');
+    const recordedRow = parentPage.getByRole('row').filter({ hasText: 'QA Class 0' }).filter({ hasText: '07/09/2026' });
+    await expect(recordedRow).toHaveCount(1);
+    await expect(recordedRow).toContainText('Vắng không phép');
     await recordedRow.getByRole('button', { name: 'Mở rộng dòng', exact: true }).click();
     await expect(parentPage.getByText('Buổi này không có ghi chú.')).toBeVisible();
-    await expect(parentPage.getByRole('row').filter({ hasText: 'peer 0' })).toHaveCount(0);
     await expect(parentPage.getByRole('row').filter({ hasText: 'peer 0' })).toHaveCount(0);
   } finally {
     if (restoreAttendance) {

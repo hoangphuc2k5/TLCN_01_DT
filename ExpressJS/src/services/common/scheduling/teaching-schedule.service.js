@@ -7,7 +7,7 @@ function createTeachingScheduleService(dependencies) {
   const dates = dependencies.services["schedule-dates"];
   const same = (a, b) => String(a?._id || a) === String(b?._id || b);
   const approved = { status: 'APPROVED' };
-  const populate = [{ path: 'classId', select: 'name' }, { path: 'academicYearId', select: 'name startDate endDate' }, { path: 'slots.subjectId', select: 'name' }, { path: 'slots.teacherId', select: 'name' }];
+  const populate = [{ path: 'classId', select: 'name room' }, { path: 'academicYearId', select: 'name startDate endDate' }, { path: 'slots.subjectId', select: 'name' }, { path: 'slots.teacherId', select: 'name' }];
   const roomKey = value => dates.room(value).toLocaleLowerCase('vi');
   const overlaps = (a, b) => same(a.classId, b.classId) || same(a.teacherId, b.teacherId) ||
     (!!roomKey(a.room) && roomKey(a.room) === roomKey(b.room));
@@ -66,6 +66,7 @@ function createTeachingScheduleService(dependencies) {
       }
     }
     for (const leave of makeups) {
+      if (leave.makeup.date < days[0] || leave.makeup.date > days.at(-1)) continue;
       rows.push({ ...leave.makeup, key: String(leave._id), leaveId: leave._id, kind: 'MAKEUP' });
     }
     return rows.sort((a, b) => a.date.localeCompare(b.date) || a.period - b.period || a.key.localeCompare(b.key));
@@ -128,11 +129,48 @@ function createTeachingScheduleService(dependencies) {
     };
     const makeupScope = remap(scope.$and || [scope]);
     if (teacherId) makeupScope.push({ 'makeup.teacherId': teacherId });
-    const makeups = await persistence.makeupsFind({ $and: makeupScope, ...approved, type: 'MAKEUP_CLASS', 'makeup.date': { $gte: days[0], $lte: days.at(-1) } }, ['classId', 'subjectId', 'teacherId', 'academicYearId'].map(field => ({ path: `makeup.${field}`, select: 'name' })));
+    const makeups = await persistence.makeupsFind({
+      $and: [...makeupScope, { $or: [
+        { 'makeup.date': { $gte: days[0], $lte: days.at(-1) } },
+        { 'makeup.originalDate': { $gte: days[0], $lte: days.at(-1) } },
+      ] }],
+      ...approved,
+      type: 'MAKEUP_CLASS',
+    }, ['classId', 'subjectId', 'teacherId', 'academicYearId'].map(field => ({ path: `makeup.${field}`, select: field === 'classId' ? 'name room' : 'name' })));
     const schoolIds = [...new Set(tables.map(t => String(t.schoolId)))];
     const absences = await persistence.absencesFind({ schoolId: { $in: schoolIds }, ...approved, type: 'TEACHER_ABSENCE', ...(teacherId ? { requesterId: teacherId } : {}),
       fromDate: { $lt: new Date(Date.parse(days.at(-1)) + dates.DAY) }, toDate: { $gte: new Date(days[0]) } });
-    return project(tables, absences, makeups, days);
+    const rows = project(tables, absences, makeups, days);
+    const visibleMakeupIds = rows.filter(row => row.kind === 'MAKEUP').map(row => row.leaveId);
+    const pendingChanges = visibleMakeupIds.length ? await persistence.makeupsFind({ schoolId: { $in: schoolIds },
+      type: 'MAKEUP_CLASS', status: 'PENDING', replacesLeaveId: { $in: visibleMakeupIds } }) : [];
+    for (const row of rows) {
+      if (row.kind === 'MAKEUP' && pendingChanges.some(change => String(change.replacesLeaveId) === String(row.leaveId))) {
+        row.reschedulePending = true;
+      }
+      if (row.kind !== 'CANCELLED') continue;
+      const linked = makeups.find(leave => String(leave.makeup?.timetableId) === String(row.timetableId)
+        && leave.makeup?.originalDate === row.date && leave.makeup?.originalPeriod === row.period);
+      if (linked) {
+        row.makeupLeaveId = linked._id;
+        row.makeupDate = linked.makeup.date;
+        row.makeupPeriod = linked.makeup.period;
+      }
+    }
+    return rows;
+  };
+
+  const schoolRoomList = async schoolId => {
+    const [classRooms, tables, makeupRooms] = await Promise.all([
+      persistence.classRoomsFind({ schoolId }),
+      persistence.timetableRoomsFind({ schoolId }),
+      persistence.approvedMakeupRoomsFind({ schoolId, ...approved, type: 'MAKEUP_CLASS' }),
+    ]);
+    const rooms = [...classRooms, ...tables.flatMap(table => table.slots.map(slot => slot.room)), ...makeupRooms]
+      .filter(room => typeof room === 'string' && room.trim())
+      .map(room => room.trim().normalize('NFC'));
+    return [...new Map(rooms.map(room => [room.toLocaleLowerCase('vi'), room])).values()]
+      .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
   };
   
   const prepareMakeup = async (actor, input, session = null) => {
@@ -157,17 +195,25 @@ function createTeachingScheduleService(dependencies) {
     if (!await persistence.prepareMakeupExists({ schoolId: actor.schoolId, teacherId: actor._id, classId: table.classId,
       subjectId: slot.subjectId, academicYearId: table.academicYearId }, session)) throw new ApiError(403, 'Bạn không còn được phân công môn/lớp này');
     if (!await persistence.prepareMakeupExists2({ _id: actor._id, schoolId: actor.schoolId, status: 'ACTIVE', role: { $in: [ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER] } }, session)) throw new ApiError(403, 'Giáo viên không còn hoạt động trong trường');
+    const classroom = !input.room && !slot.room
+      ? await persistence.classRoomFindOne({ _id: table.classId, schoolId: actor.schoolId }, session)
+      : null;
+    const room = dates.room(input.room || slot.room || classroom?.room);
+    const roomList = await schoolRoomList(actor.schoolId);
+    if (room && !roomList.some(value => roomKey(value) === roomKey(room))) throw new ApiError(400, 'Phòng không có trong danh sách phòng của trường');
     return { absenceId: absence._id, timetableId: table._id, classId: table.classId, academicYearId: table.academicYearId,
-      subjectId: slot.subjectId, teacherId: actor._id, originalDate, originalPeriod, date, period, room: dates.room(input.room) };
+      subjectId: slot.subjectId, teacherId: actor._id, originalDate, originalPeriod, date, period, room };
   };
   
-  const makeupChoices = async (schoolId, m, session = null) => {
+  const makeupChoices = async (schoolId, m, session = null, excludeLeaveId = null) => {
     const previous = await persistence.previousExists({ schoolId, ...approved, type: 'MAKEUP_CLASS',
+      ...(excludeLeaveId ? { _id: { $ne: excludeLeaveId } } : {}),
       'makeup.timetableId': m.timetableId, 'makeup.originalDate': m.originalDate, 'makeup.originalPeriod': m.originalPeriod }, session);
     const absences = await persistence.absencesFind2({ schoolId, ...approved, type: 'TEACHER_ABSENCE',
       fromDate: { $lt: new Date(Date.parse(m.date) + dates.DAY) }, toDate: { $gte: new Date(m.date) } }, session);
     const tables = await persistence.tablesFind2({ schoolId, ...approved }, session);
-    const makeups = await persistence.makeupsFind2({ schoolId, ...approved, type: 'MAKEUP_CLASS', 'makeup.date': m.date }, session);
+    const makeups = (await persistence.makeupsFind2({ schoolId, ...approved, type: 'MAKEUP_CLASS', 'makeup.date': m.date }, session))
+      .filter(leave => !excludeLeaveId || String(leave._id) !== String(excludeLeaveId));
     const occupied = project(tables, absences, makeups, [m.date]);
     return Array.from({ length: 10 }, (_, index) => {
       const period = index + 1, reasons = new Set();
@@ -183,15 +229,26 @@ function createTeachingScheduleService(dependencies) {
   };
   const makeupAvailability = async (actor, input) => {
     if (![ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(actor.role)) throw new ApiError(403, 'Chỉ giáo viên được chọn lịch dạy bù');
+    let excludeLeaveId = null;
+    if (input.rescheduleLeaveId) {
+      const existing = await persistence.absenceFindOne({ _id: objectId(input.rescheduleLeaveId), schoolId: actor.schoolId,
+        requesterId: actor._id, type: 'MAKEUP_CLASS', status: 'APPROVED' });
+      if (!existing) throw new ApiError(404, 'Không tìm thấy lịch bù đang được duyệt của bạn');
+      excludeLeaveId = existing._id;
+    }
     const m = await prepareMakeup(actor, { ...input, period: 1 });
-    return makeupChoices(actor.schoolId, m);
+    return makeupChoices(actor.schoolId, m, null, excludeLeaveId);
   };
-  const validateMakeup = async (leave, session = null) => {
+  const makeupRooms = async actor => {
+    if (![ROLES.SUBJECT_TEACHER, ROLES.HOMEROOM_TEACHER].includes(actor.role)) throw new ApiError(403, 'Chỉ giáo viên được chọn phòng dạy bù');
+    return schoolRoomList(actor.schoolId);
+  };
+  const validateMakeup = async (leave, session = null, excludeLeaveId = null) => {
     const m = await prepareMakeup({ _id: leave.requesterId, schoolId: leave.schoolId }, leave.makeup, session);
     for (const field of ['classId', 'academicYearId', 'subjectId', 'teacherId']) {
       if (!same(m[field], leave.makeup[field])) throw new ApiError(409, 'Tiết gốc đã thay đổi; vui lòng gửi lại đơn');
     }
-    const choice = (await makeupChoices(leave.schoolId, m, session)).find(c => c.period === m.period);
+    const choice = (await makeupChoices(leave.schoolId, m, session, excludeLeaveId)).find(c => c.period === m.period);
     if (!choice.available) throw new ApiError(409, choice.reasons.join('; '));
     return m;
   };
@@ -255,7 +312,7 @@ function createTeachingScheduleService(dependencies) {
       if (conflict) throw new ApiError(409, `${conflict} (ngày ${slot.dayOfWeek}, tiết ${slot.period})`);
     }
   };
-  return { schedule, prepareAbsence, prepareMakeup, makeupAvailability, validateMakeup, validateAbsence, validateWeekly, weeklyConflicts };
+  return { schedule, prepareAbsence, prepareMakeup, makeupAvailability, makeupRooms, validateMakeup, validateAbsence, validateWeekly, weeklyConflicts };
   
 }
 

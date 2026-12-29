@@ -1,15 +1,18 @@
 import { Space, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
-import { getAttendanceNoteRows, summarizeAttendanceRecords } from './attendance-history';
+import { getAttendanceStatusInfo } from './attendance-status';
 
-const AttendanceHistoryTable = ({ rows }) => (
+const AttendanceHistoryTable = ({ rows, loading }) => (
   <>
       <Space style={{ marginBottom: 8 }}>
         <strong>Lịch sử điểm danh</strong>
       </Space>
       <Table
         rowKey="_id"
+        loading={loading}
         dataSource={rows}
+        pagination={{ pageSize: 10, showSizeChanger: false }}
+        locale={{ emptyText: 'Chưa có lịch sử điểm danh.' }}
         scroll={{ x: 'max-content' }}
         columns={[
           {
@@ -21,29 +24,30 @@ const AttendanceHistoryTable = ({ rows }) => (
           { title: 'Lớp', render: (_, r) => r.classId?.name },
           { title: 'Môn', render: (_, r) => r.subjectId?.name || '—' },
           { title: 'GV', render: (_, r) => r.teacherId?.name },
-          {
-            title: 'Trạng thái điểm danh',
-            render: (_, r) => {
-              const status = summarizeAttendanceRecords(r.records);
-              return <Tag color={status.color}>{status.label}</Tag>;
-            },
-          },
         ]}
         expandable={{
-          expandedRowRender: (r) => (
-            getAttendanceNoteRows(r.records).length ? (
+          expandedRowRender: (r) => {
+            const records = r.records || [];
+            return records.length ? (
               <Table
                 size="small"
                 pagination={false}
                 rowKey={(x) => x.studentId?._id || x.studentId}
-                dataSource={getAttendanceNoteRows(r.records)}
+                dataSource={records}
                 columns={[
                   { title: 'Học sinh', render: (_, x) => x.studentId?.name || x.studentId },
-                  { title: 'Ghi chú', dataIndex: 'note' },
+                  {
+                    title: 'Trạng thái',
+                    render: (_, x) => {
+                      const status = getAttendanceStatusInfo(x.status);
+                      return <Tag color={status.color}>{status.label}</Tag>;
+                    },
+                  },
+                  { title: 'Ghi chú', render: (_, x) => x.note?.trim() || '—' },
                 ]}
               />
-            ) : <Typography.Text type="secondary">Buổi này không có ghi chú.</Typography.Text>
-          ),
+            ) : <Typography.Text type="secondary">Buổi này chưa có dữ liệu điểm danh.</Typography.Text>;
+          },
         }}
       />
   </>

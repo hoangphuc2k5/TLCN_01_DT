@@ -14,6 +14,27 @@ const assignments = [
 const options = input => teachingOptions({ user: { _id: 'teacher', role: 'SUBJECT_TEACHER' }, assignments, classes, subjects, years, ...input });
 const ids = values => values.map(item => item._id);
 
+const course = {
+  classId: 'a', className: '12A1', subjectId: 'lit', subjectName: 'Ngữ văn',
+  academicYearId: 'current', academicYearName: '2026-2027',
+};
+
+test('locked course choices do not depend on the general selector lists', () => {
+  const result = options({ course, classes: [], subjects: [], years: [] });
+  assert.equal(result.courseDenied, false);
+  assert.deepEqual(result.classes, [{ _id: 'a', name: '12A1' }]);
+  assert.deepEqual(result.subjects, [{ _id: 'lit', name: 'Ngữ văn' }]);
+  assert.deepEqual(result.years, [{ _id: 'current', name: '2026-2027' }]);
+});
+
+test('a locked course requires one assignment matching the teacher, class, subject and year', () => {
+  assert.equal(options({ course, assignments: [] }).courseDenied, true);
+  assert.equal(options({ course: { ...course, subjectId: 'math' } }).courseDenied, true);
+  assert.equal(options({ course: { ...course, academicYearId: 'old' } }).courseDenied, true);
+  assert.equal(options({ course, user: { _id: 'other', role: 'HOMEROOM_TEACHER' } }).courseDenied, true);
+  assert.equal(options({ course, assignments: [], user: { role: 'SCHOOL_ADMIN' } }).courseDenied, false);
+});
+
 test('teacher subject choices follow the exact class and academic year combination', () => {
   const result = options({ classId: 'a', academicYearId: 'current' });
   assert.deepEqual(ids(result.subjects), ['lit']);
