@@ -93,7 +93,7 @@ const dashboardNavByRole = {
   ],
   [ROLES.LIBRARIAN]: [
     ['CHUNG', [['Tổng quan', '/dashboard']]],
-    ['NGHIỆP VỤ', [['Thư viện & mượn trả', '/library'], ['Cơ sở vật chất', '/facilities'], ['Yêu cầu chờ duyệt', '/equipment-maintenance']]],
+    ['NGHIỆP VỤ', [['Thư viện & mượn trả', '/library'], ['Cơ sở vật chất', '/facilities'], ['Yêu cầu chờ duyệt', '/facilities?status=PENDING'], ['Bảo trì thiết bị', '/equipment-maintenance']]],
     ['TÀI KHOẢN', [['Thông tin cá nhân', '/profile'], ['Trợ giúp', '/messages']]],
   ],
   [ROLES.STUDENT]: [
@@ -391,7 +391,7 @@ const AppLayout = () => {
   const isDashboard = location.pathname === '/dashboard';
   const items = useMemo(() => dashboardMenuByRole(user?.role, user), [user]);
   const selectableItems = useMemo(() => items.flatMap((item) => item.children || [item]), [items]);
-  const selectedItem = selectableItems
+  const selectedItem = selectableItems.find(item => item.key === location.pathname + location.search) || selectableItems
     .filter((item) => item.key !== '/dashboard')
     .sort((a, b) => b.key.length - a.key.length)
     .find((item) => location.pathname === item.key || location.pathname.startsWith(`${item.key}/`));

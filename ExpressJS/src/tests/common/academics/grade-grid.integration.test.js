@@ -6,6 +6,26 @@ const oral = score => ({ type: 'ORAL', score, weight: 1 });
 const payload = (scores, extra = {}) => ({ studentId: f.student._id, classId: f.cls._id, subjectId: f.subject._id, academicYearId: f.year._id, semester: 1, scores, ...extra });
 const rejected = (work, status) => assert.rejects(work, reason => reason.statusCode === status);
 
+test('student dashboard counts only distinct subjects with a grade, including zero and legacy scores', async () => {
+  const subject = code => f.models.subject.create({ schoolId: f.school._id, code, name: code });
+  const [legacy, empty, peerOnly] = await Promise.all(['LEGACY', 'EMPTY', 'PEER'].map(subject));
+  const base = { schoolId: f.school._id, teacherId: f.teacher._id };
+  await f.models.grade.create([
+    { ...base, ...payload([oral(0)]), average: 0 },
+    { ...base, ...payload([oral(8)], { semester: 2 }), average: 8 },
+    { ...base, ...payload([oral(7)], { subjectId: legacy._id }) },
+    { ...base, ...payload([], { subjectId: empty._id }) },
+    { ...base, ...payload([oral(9)], { subjectId: peerOnly._id, studentId: f.peer._id }), average: 9 },
+  ]);
+
+  const dashboard = await f.services.dashboard.getDashboard(f.student);
+  assert.equal(dashboard.stats.find(row => row.key === 'subjects').value, 2);
+  assert.equal(dashboard.analytics.grades.sheetCount, 4);
+  assert.equal(dashboard.analytics.grades.scoredCount, 3);
+  assert.deepEqual(new Set(dashboard.grades.map(row => row.subjectId.code)), new Set(['MATH', 'LEGACY']));
+  assert.ok(dashboard.grades.some(row => row.average === 0));
+});
+
 test('invalid grade identities and score payloads leave existing scores and the student revision unchanged', async () => {
   const grade = await f.services.grade.upsertGrade(f.teacher, payload([oral(8)]));
   const before = JSON.stringify(grade.scores);

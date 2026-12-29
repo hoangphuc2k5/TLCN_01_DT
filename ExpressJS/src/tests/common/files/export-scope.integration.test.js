@@ -119,6 +119,17 @@ test('teacher grade export checks class, subject and academic year assignment', 
   assert.deepEqual([...new Set(result.map(r => r.Mon))], ['MATH']);
 });
 test('teacher attendance export only contains assigned classes', async () => assert.deepEqual(codes(await rows('attendance', actors.teacher)), ['ST0', 'ST1']));
+test('attendance export formats dates and gives identity and status columns room', async () => {
+  const response = await request('attendance', actors.parent);
+  assert.equal(response.status, 200);
+  const workbook = XLSX.read(Buffer.from(await response.arrayBuffer()), { type: 'buffer', cellDates: true, cellNF: true, cellStyles: true });
+  const sheet = workbook.Sheets.DiemDanh;
+  assert.equal(sheet.A2.t, 'd');
+  assert.equal(sheet.A2.z, 'dd/mm/yyyy');
+  assert.match(sheet.A2.w, /^\d{2}\/\d{2}\/\d{4}$/);
+  for (const column of [0, 3, 4, 5]) assert.ok(sheet['!cols'][column].wch >= 14);
+  assert.deepEqual(codes(XLSX.utils.sheet_to_json(sheet)), ['ST0', 'ST2']);
+});
 test('teacher cannot export fees without finance/report permission', async () => assert.equal((await request('fees', actors.teacher)).status, 403));
 
 const write = (path, actor, data, method = 'PATCH') => fetch(`${origin}/v1/api${path}`, {
@@ -349,6 +360,41 @@ test('audit: teacher dashboard uses current class/subject/year scope', async () 
   assert.equal(data.stats.find(s => s.key === 'attendanceSessions').value, attendance);
   assert.equal(data.analytics.grades.sheetCount, grades);
   assert.equal(data.analytics.attendance.total, 2);
+});
+
+test('cluster dashboard lists only the schools readable from the cluster directory', async () => {
+  const dashboard = (await (await read('/dashboard', actors.cluster)).json()).data;
+  const directory = (await (await read('/schools', actors.cluster)).json()).data;
+  const codes = list => list.map(row => row.code).sort();
+  assert.deepEqual(codes(dashboard.schools), codes(directory));
+  assert.deepEqual(codes(dashboard.schools), ['S0', 'S1']);
+  assert.equal(dashboard.stats.find(row => row.key === 'schools').value, 2);
+});
+
+test('homeroom dashboard counts records by other teachers for the homeroom class only', async () => {
+  const advisor = await User.create({ name: 'Homeroom advisor', email: 'advisor@test.invalid', role: 'HOMEROOM_TEACHER', schoolId: schools[0]._id });
+  await Class.updateOne({ _id: classes[0]._id }, { homeroomTeacherId: advisor._id });
+  const dashboard = (await (await read('/dashboard', advisor)).json()).data;
+  assert.equal(dashboard.analytics.attendance.total, 2);
+  assert.equal(dashboard.analytics.grades.sheetCount, await Grade.countDocuments({ classId: classes[0]._id, schoolId: schools[0]._id, academicYearId: year._id }));
+  assert.ok(dashboard.analytics.grades.sheetCount > 0);
+  const unassigned = await User.create({ name: 'Unassigned advisor', email: 'unassigned-advisor@test.invalid', role: 'HOMEROOM_TEACHER', schoolId: schools[0]._id });
+  const empty = (await (await read('/dashboard', unassigned)).json()).data;
+  assert.equal(empty.analytics.attendance.attendanceRate, null);
+  assert.equal(empty.analytics.grades.sheetCount, 0);
+});
+
+test('grade list filters before pagination and retains tenant and year boundaries', async () => {
+  const query = `/grades?classId=${classes[0]._id}&academicYearId=${year._id}&semester=1`;
+  const response = await read(query, actors.school);
+  assert.equal(response.status, 200);
+  const first = (await response.json()).data;
+  assert.notEqual(first.length, 0);
+  assert.ok(first.every(row => row.classId._id === String(classes[0]._id) && row.semester === 1));
+  assert.deepEqual((await (await read(query + '&offset=1', actors.school)).json()).data.map(row => row._id), first.slice(1).map(row => row._id));
+  assert.equal((await read(query + '&offset=-1', actors.school)).status, 400);
+  const foreign = (await (await read(`/grades?classId=${classes[3]._id}&offset=0`, actors.school)).json()).data;
+  assert.deepEqual(foreign, []);
 });
 
 test('audit: dashboard analytics keep fee and homework rows inside the actor scope', async () => {

@@ -38,6 +38,10 @@ class DashboardRepository {
     return query.lean();
   }
 
+  findGradedSubjectIds(filter) {
+    return this.models.grade.distinct('subjectId', filter);
+  }
+
   findInvoices(filter, options = {}) {
     let query = this.models['fee-invoice'].find(filter).select('studentId title amount paidAmount status dueDate createdAt').populate('studentId', 'name code');
     if (options.sort) query = query.sort(options.sort);

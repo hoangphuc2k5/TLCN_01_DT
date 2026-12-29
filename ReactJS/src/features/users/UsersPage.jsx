@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Button,
+  Alert,
   Form,
   Input,
   Modal,
   Space,
+  Skeleton,
   Table,
   Tabs,
   message,
@@ -35,12 +37,7 @@ const SchoolTransfers = lazy(() => import('./SchoolTransfers'));
 
 const USER_STATUSES = ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'PENDING'];
 
-const normalizeSearchValue = (value) => String(value ?? '')
-  .normalize('NFD')
-  .replace(/[\u0300-\u036f]/g, '')
-  .replace(/[đĐ]/g, 'd')
-  .toLocaleLowerCase('vi-VN')
-  .trim();
+const PAGE_SIZE = 20;
 
 const UsersPage = () => {
   const me = useSelector((s) => s.auth.user);
@@ -53,7 +50,9 @@ const UsersPage = () => {
       (p) => p.resource === 'roles' && (p.actions || []).includes('view')
     );
 
-  const [rows, setRows] = useState([]);
+  const [result, setResult] = useState(null);
+  const [page, setPage] = useState(1);
+  const [revision, setRevision] = useState(0);
   const [roleOptions, setRoleOptions] = useState([]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -66,24 +65,42 @@ const UsersPage = () => {
   const [roleFilter, setRoleFilter] = useState();
   const [statusFilter, setStatusFilter] = useState();
 
-  const load = async () => {
-    const [usersRes, rolesRes] = await Promise.all([getUsersApi(), getAssignableRolesApi()]);
-    if (usersRes?.EC === 0) setRows(usersRes.data || []);
-    else message.error(usersRes?.EM);
-    if (rolesRes?.EC === 0) {
-      setRoleOptions(
-        (rolesRes.data || []).map((r) => ({
+  const load = () => setRevision(value => value + 1);
+  useEffect(() => {
+    let active = true;
+    getAssignableRolesApi().then(rolesRes => {
+      if (active && rolesRes?.EC === 0) {
+        setRoleOptions((rolesRes.data || []).map((r) => ({
           value: r.code,
           label: `${r.name} (L${r.level})`,
           level: r.level,
-        }))
-      );
-    }
-  };
+        })));
+      }
+    }).catch(() => { if (active) message.error('Không tải được danh sách vai trò'); });
+    return () => { active = false; };
+  }, [revision]);
+
+  const params = useMemo(() => ({
+    q: searchText.trim() || undefined, role: roleFilter, status: statusFilter,
+    limit: PAGE_SIZE + 1, offset: (page - 1) * PAGE_SIZE,
+  }), [searchText, roleFilter, statusFilter, page]);
 
   useEffect(() => {
-    load();
-  }, []);
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const response = await getUsersApi(params);
+        if (response?.EC !== 0) throw new Error(response?.EM || 'Không tải được người dùng');
+        if (active) setResult({ params, revision, rows: response.data || [] });
+      } catch (error) {
+        if (active) setResult({ params, revision, rows: [], error: error.message });
+      }
+    }, params.q ? 250 : 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [params, revision]);
+  const loading = result?.params !== params || result?.revision !== revision;
+  const rows = loading ? [] : result.rows;
+  const hasNext = rows.length > PAGE_SIZE;
 
   const canManageRow = (user) => {
     const level = user.roleLevel ?? roleOptions.find((o) => o.value === user.role)?.level;
@@ -125,24 +142,9 @@ const UsersPage = () => {
     return map;
   }, [roleOptions]);
 
-  const userRoleOptions = useMemo(() => [...new Set(rows.map((row) => row.role).filter(Boolean))]
-    .sort((a, b) => (roleLabelMap[a] || a).localeCompare(roleLabelMap[b] || b, 'vi'))
-    .map((value) => ({
-      value,
-      label: rows.find((row) => row.role === value)?.roleLabel || roleLabelMap[value] || value,
-    })), [rows, roleLabelMap]);
-
-  const filteredRows = useMemo(() => {
-    const query = normalizeSearchValue(searchText);
-    return rows.filter((row) => {
-      if (roleFilter && row.role !== roleFilter) return false;
-      if (statusFilter && row.status !== statusFilter) return false;
-      if (!query) return true;
-      const roleLabel = row.roleLabel || roleLabelMap[row.role] || row.role;
-      return [row.code, row.name, row.email, row.schoolId?.name, roleLabel, enumLabel(row.status)]
-        .some((value) => normalizeSearchValue(value).includes(query));
-    });
-  }, [rows, roleFilter, statusFilter, searchText, roleLabelMap]);
+  const userRoleOptions = useMemo(() => Object.entries(roleLabelMap)
+    .map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'vi')), [roleLabelMap]);
 
   const hasUserFilters = Boolean(searchText.trim() || roleFilter || statusFilter);
 
@@ -167,10 +169,10 @@ const UsersPage = () => {
           <Input
             allowClear
             aria-label="Tìm người dùng"
-            placeholder="Tìm mã, họ tên, email, trường..."
+            placeholder="Tìm mã, họ tên hoặc email"
             prefix={<SearchOutlined aria-hidden="true" />}
             value={searchText}
-            onChange={(event) => setSearchText(event.target.value)}
+            onChange={(event) => { setSearchText(event.target.value); setPage(1); }}
           />
           <Select
             allowClear
@@ -179,7 +181,7 @@ const UsersPage = () => {
             optionFilterProp="label"
             placeholder="Tất cả vai trò"
             value={roleFilter}
-            onChange={setRoleFilter}
+            onChange={value => { setRoleFilter(value); setPage(1); }}
             options={userRoleOptions}
           />
           <Select
@@ -187,20 +189,22 @@ const UsersPage = () => {
             aria-label="Lọc theo trạng thái"
             placeholder="Tất cả trạng thái"
             value={statusFilter}
-            onChange={setStatusFilter}
+            onChange={value => { setStatusFilter(value); setPage(1); }}
             options={USER_STATUSES.map((value) => ({ value, label: `${value} · ${enumLabel(value)}` }))}
           />
           {hasUserFilters && <Button onClick={() => {
             setSearchText('');
             setRoleFilter(undefined);
             setStatusFilter(undefined);
+            setPage(1);
           }}>Xóa lọc</Button>}
         </div>
       </div>
-      <Table
+      {loading ? <Skeleton active /> : result?.error ? <Alert type="error" message={result.error} /> : <Table
         rowKey="_id"
         className="users-table"
-        dataSource={filteredRows}
+        dataSource={rows.slice(0, PAGE_SIZE)}
+        pagination={false}
         columns={[
           { title: 'Mã', dataIndex: 'code' },
           { title: 'Họ tên', dataIndex: 'name' },
@@ -280,7 +284,12 @@ const UsersPage = () => {
           },
         ]}
         scroll={{ x: 1100, y: 'min(62vh, 640px)' }}
-      />
+      />}
+      <Space style={{ marginTop: 12 }}>
+        <Button disabled={page === 1 || loading} onClick={() => setPage(value => value - 1)}>Trang trước</Button>
+        <span>Trang {page}</span>
+        <Button disabled={!hasNext || loading} onClick={() => setPage(value => value + 1)}>Trang sau</Button>
+      </Space>
       <UserDialogs open={open} setOpen={setOpen} editing={editing} form={form} onSubmit={onSubmit} onResetPassword={onResetPassword} roleOptions={roleOptions} transferStudent={transferStudent} setTransferStudent={setTransferStudent} transferring={transferring} setTransferring={setTransferring} transferForm={transferForm} transferClasses={transferClasses} load={load} />
     </div>
   );

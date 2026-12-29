@@ -18,25 +18,65 @@ import StudentGradesPage from './StudentGradesPage';
 import { summarizeGradeAverages } from './grade-summary';
 
 const getClassificationTag = classification => <GradeClassificationTag classification={classification} />;
+const PAGE_SIZE = 200;
+
+function useGradeRows(params, revision, enabled = true) {
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let active = true;
+    const read = async () => {
+      const rows = [];
+      let page;
+      do {
+        const response = await getGradesApi({ ...params, offset: (params.offset || 0) + rows.length });
+        if (!active) return;
+        if (response?.EC !== 0) throw new Error(response?.EM || 'Không tải được sổ điểm');
+        page = response.data || [];
+        rows.push(...page);
+      } while (params.classId && page.length === PAGE_SIZE);
+      setResult({ params, revision, rows });
+    };
+    read().catch(error => {
+      if (active) setResult({ params, revision, rows: [], error: error.message });
+    });
+    return () => { active = false; };
+  }, [params, revision, enabled]);
+  if (!enabled || result?.params !== params || result?.revision !== revision) return { rows: [], loading: enabled };
+  return result;
+}
 
 const GradeManagementPage = ({ course, onEditStateChange }) => {
   const user = useSelector((s) => s.auth.user);
   const canEnter = can(user, 'grades', 'create') && can(user, 'grades', 'update');
-  const [rows, setRows] = useState([]);
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [years, setYears] = useState([]);
   const [filterClass, setFilterClass] = useState(null);
   const [filterSubject, setFilterSubject] = useState(null);
   const [filterSemester, setFilterSemester] = useState(null);
+  const [filterYear, setFilterYear] = useState(null);
   const [summaryClassId, setSummaryClassId] = useState(null);
   const [summarySemester, setSummarySemester] = useState(1);
+  const [summaryYear, setSummaryYear] = useState(null);
+  const [detailsPage, setDetailsPage] = useState(1);
+  const [revision, setRevision] = useState(0);
 
-  const load = useCallback(async () => {
-    const res = await getGradesApi(course ? { schoolId: course.schoolId, classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : undefined);
-    if (res?.EC === 0) setRows(res.data || []);
-    else message.error(res?.EM || 'Không tải được sổ điểm');
-  }, [course]);
+  const load = useCallback(() => setRevision(value => value + 1), []);
+  const detailsParams = useMemo(() => ({
+    ...(course ? { schoolId: course.schoolId, classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : {
+      ...(filterClass && { classId: filterClass }),
+      ...(filterSubject && { subjectId: filterSubject }),
+      ...(filterYear && { academicYearId: filterYear }),
+    }),
+    ...(filterSemester && { semester: filterSemester }),
+    ...(!course && !filterClass && detailsPage > 1 && { offset: (detailsPage - 1) * PAGE_SIZE }),
+  }), [course, filterClass, filterSubject, filterYear, filterSemester, detailsPage]);
+  const summaryParams = useMemo(() => ({
+    classId: summaryClassId, academicYearId: summaryYear, semester: summarySemester,
+  }), [summaryClassId, summaryYear, summarySemester]);
+  const details = useGradeRows(detailsParams, revision);
+  const summary = useGradeRows(summaryParams, revision, !!summaryClassId && !!summaryYear && !course);
 
   useEffect(() => {
     (async () => {
@@ -44,29 +84,23 @@ const GradeManagementPage = ({ course, onEditStateChange }) => {
         !course || canEnter ? getClassesApi() : null,
         !course || canEnter ? getSubjectsApi() : null,
         !course || canEnter ? getAcademicYearsApi() : null,
-        load(),
       ]);
       if (c?.EC === 0) {
         setClasses(c.data || []);
         if (c.data?.length > 0) setSummaryClassId(c.data[0]._id);
       }
       if (s?.EC === 0) setSubjects(s.data || []);
-      if (y?.EC === 0) setYears(y.data || []);
+      if (y?.EC === 0) {
+        const availableYears = y.data || [];
+        setYears(availableYears);
+        setSummaryYear((availableYears.find(year => year.isCurrent) || availableYears[0])?._id || null);
+      }
     })().catch(() => message.error('Không tải được sổ điểm'));
-  }, [course, canEnter, load]);
-
-  const displayRows = useMemo(() => rows.filter((r) => {
-    if (filterClass && (r.classId?._id || r.classId) !== filterClass) return false;
-    if (filterSubject && (r.subjectId?._id || r.subjectId) !== filterSubject) return false;
-    if (filterSemester && r.semester !== filterSemester) return false;
-    return true;
-  }), [rows, filterClass, filterSubject, filterSemester]);
+  }, [course, canEnter]);
 
   const summaryData = useMemo(() => {
     if (!summaryClassId) return { students: [], subjects: [], stats: { excellent: 0, good: 0, average: 0, weak: 0 } };
-    const classGrades = rows.filter(
-      (r) => (r.classId?._id || r.classId) === summaryClassId && r.semester === summarySemester
-    );
+    const classGrades = summary.rows;
     const subMap = new Map();
     classGrades.forEach((g) => {
       const sId = g.subjectId?._id || g.subjectId;
@@ -102,7 +136,7 @@ const GradeManagementPage = ({ course, onEditStateChange }) => {
     });
 
     return { students: stuList, subjects: subList, stats };
-  }, [rows, summaryClassId, summarySemester]);
+  }, [summary.rows, summaryClassId]);
 
   const exportClassGradeSummary = () => {
     if (!summaryData.students.length) {
@@ -154,7 +188,22 @@ const GradeManagementPage = ({ course, onEditStateChange }) => {
     message.success('Đã xuất bảng điểm tổng kết lớp thành công');
   };
 
-  const gradebook = <GradebookPanel course={course} onEditStateChange={onEditStateChange} canEnter={canEnter} canExportGrades={canExport(user, 'grades')} onImportDone={load} onExport={() => downloadExport('grades', course ? { schoolId: course.schoolId, classId: course.classId, subjectId: course.subjectId, academicYearId: course.academicYearId } : undefined)} years={years} classes={classes} subjects={subjects} displayRows={displayRows} getClassificationTag={getClassificationTag} filterClass={filterClass} setFilterClass={setFilterClass} filterSubject={filterSubject} setFilterSubject={setFilterSubject} filterSemester={filterSemester} setFilterSemester={setFilterSemester} />;
+  const changeFilter = setter => value => { setDetailsPage(1); setter(value); };
+  const gradebook = <GradebookPanel
+    course={course} onEditStateChange={onEditStateChange} canEnter={canEnter} canExportGrades={canExport(user, 'grades')}
+    onImportDone={load} onExport={() => {
+      const params = { ...detailsParams };
+      delete params.offset;
+      return downloadExport('grades', params);
+    }}
+    years={years} classes={classes} subjects={subjects} displayRows={details.rows} getClassificationTag={getClassificationTag}
+    filterClass={filterClass} setFilterClass={changeFilter(setFilterClass)}
+    filterSubject={filterSubject} setFilterSubject={changeFilter(setFilterSubject)}
+    filterSemester={filterSemester} setFilterSemester={changeFilter(setFilterSemester)}
+    filterYear={filterYear} setFilterYear={changeFilter(setFilterYear)}
+    page={detailsPage} setPage={setDetailsPage} hasNext={details.rows.length === PAGE_SIZE}
+    loading={details.loading} error={details.error}
+  />;
   if (course) return gradebook;
 
   return (
@@ -173,7 +222,7 @@ const GradeManagementPage = ({ course, onEditStateChange }) => {
             key: 'summary',
             label: 'Bảng tổng kết ĐTB & Học lực cả lớp',
             children: (
-<GradeSummaryPanel summaryData={summaryData} classes={classes} summaryClassId={summaryClassId} setSummaryClassId={setSummaryClassId} summarySemester={summarySemester} setSummarySemester={setSummarySemester} canExport={canExport(user, 'grades')} onExport={exportClassGradeSummary} getClassificationTag={getClassificationTag} />
+<GradeSummaryPanel summaryData={summaryData} classes={classes} years={years} summaryClassId={summaryClassId} setSummaryClassId={setSummaryClassId} summarySemester={summarySemester} setSummarySemester={setSummarySemester} summaryYear={summaryYear} setSummaryYear={setSummaryYear} loading={summary.loading} error={summary.error} canExport={canExport(user, 'grades')} onExport={exportClassGradeSummary} getClassificationTag={getClassificationTag} />
             ),
           },
         ]}

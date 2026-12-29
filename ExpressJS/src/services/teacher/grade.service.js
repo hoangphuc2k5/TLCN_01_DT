@@ -42,6 +42,8 @@ function createGradeService(dependencies) {
   
   const listGrades = async (actor, query = {}) => {
     const { filter } = await buildExportScope(actor, 'grades', query);
+    const offset = query.offset === undefined ? 0 : Number(query.offset);
+    if (!Number.isSafeInteger(offset) || offset < 0) throw new ApiError(400, 'Vị trí trang điểm không hợp lệ');
   
     return persistence.listGradesFind(filter, {
       populate: [
@@ -49,6 +51,8 @@ function createGradeService(dependencies) {
         { path: 'subjectId' }, { path: 'classId' },
         { path: 'teacherId', select: USER_DISPLAY_FIELDS },
       ],
+      sort: { createdAt: -1, _id: -1 },
+      skip: offset,
       limit: 200,
     });
   };

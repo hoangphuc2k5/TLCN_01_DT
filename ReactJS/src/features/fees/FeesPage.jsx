@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Form, Space, Table, Tag, message } from 'antd';
+import { Alert, Button, Form, Select, Skeleton, Space, Table, Tag, message } from 'antd';
 import { PrinterOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
+import { useSearchParams } from 'react-router-dom';
 import {
   createOnlinePaymentApi,
   getAcademicYearsApi,
@@ -26,7 +27,12 @@ const FeesPage = () => {
   const canManage = can(user, 'fees', 'create');
   const canOnline = can(user, 'online_payments', 'create');
   const canRemind = can(user, 'fees', 'execute');
-  const [rows, setRows] = useState([]);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const status = searchParams.get('status') || undefined;
+  const page = searchParams.get('page') || '1';
+  const limit = searchParams.get('limit') || '10';
+  const [result, setResult] = useState(null);
+  const [revision, setRevision] = useState(0);
   const [students, setStudents] = useState([]);
   const [classes, setClasses] = useState([]);
   const [years, setYears] = useState([]);
@@ -39,15 +45,35 @@ const FeesPage = () => {
   const [feeForm] = Form.useForm();
   const [payForm] = Form.useForm();
 
-  const load = useCallback(async () => {
-    const res = await getFeesApi();
-    if (res?.EC === 0) setRows(res.data || []);
-  }, []);
+  const load = useCallback(() => setRevision(value => value + 1), []);
+  useEffect(() => {
+    let active = true;
+    getFeesApi({ status, page, limit }).then(res => {
+      if (res?.EC !== 0) throw new Error(res?.EM || 'Không tải được hóa đơn');
+      if (active) setResult({ status, page, limit, revision, listing: res.data });
+    }).catch(error => { if (active) setResult({ status, page, limit, revision, error: error.message }); });
+    return () => { active = false; };
+  }, [status, page, limit, revision]);
+  const loading = result?.status !== status || result?.page !== page || result?.limit !== limit || result?.revision !== revision;
+
+  const updateStatus = value => setSearchParams(current => {
+    const next = new URLSearchParams(current);
+    if (value) next.set('status', value);
+    else next.delete('status');
+    next.delete('page');
+    return next;
+  });
+
+  const updatePage = (nextPage, nextLimit) => setSearchParams(current => {
+    const next = new URLSearchParams(current);
+    next.set('page', String(nextLimit === Number(limit) ? nextPage : 1));
+    next.set('limit', String(nextLimit));
+    return next;
+  });
 
   useEffect(() => {
-    const tasks = [load()];
     if (canManage) {
-      tasks.push(
+      void (
         Promise.all([
           getUserDirectoryApi({ role: ROLES.STUDENT }),
           getAcademicYearsApi(),
@@ -59,8 +85,7 @@ const FeesPage = () => {
         }).catch(() => {})
       );
     }
-    void Promise.all(tasks);
-  }, [canManage, load]);
+  }, [canManage]);
 
   return (
     <div>
@@ -89,9 +114,21 @@ const FeesPage = () => {
           {canRemind && <Button onClick={async () => { const res = await runFeeRemindersApi(); if (res?.EC === 0) message.success(`Đã gửi ${res.data.notifications} thông báo`); else message.error(res?.EM); }}>Nhắc nợ</Button>}
         </Space>
       )}
-      <Table
+      <Select allowClear aria-label="Lọc trạng thái hóa đơn" placeholder="Tất cả trạng thái" value={status} style={{ minWidth: 190, marginBottom: 16 }}
+        options={['UNPAID', 'PARTIAL', 'PAID', 'OVERDUE'].map(value => ({ value, label: enumLabel(value) }))}
+        onChange={updateStatus} />
+      {loading ? <Skeleton active /> : result.error ? <Alert type="error" message={result.error} /> : <Table
         rowKey="_id"
-        dataSource={rows}
+        dataSource={result.listing.rows}
+        pagination={{
+          current: result.listing.page,
+          pageSize: result.listing.limit,
+          total: result.listing.total,
+          showSizeChanger: result.listing.total > 10,
+          pageSizeOptions: [10, 20, 50, 100],
+          showTotal: total => `${total.toLocaleString('vi-VN')} hóa đơn`,
+          onChange: updatePage,
+        }}
         expandable={{
           rowExpandable: row => (row.lineItems || []).length > 0,
           expandedRowRender: row => <Table
@@ -191,7 +228,7 @@ const FeesPage = () => {
               }
             : {},
         ].filter((c) => c.title)}
-      />
+      />}
 
       <FeeInvoiceModal
         openFee={openFee}

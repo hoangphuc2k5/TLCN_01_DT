@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Form, Input, Modal, Select, Space, Table, Tag, message } from 'antd';
+import { Alert, Button, Card, Form, Input, Modal, Select, Skeleton, Space, Table, Tag, message } from 'antd';
 import { useSelector } from 'react-redux';
 import {
   createContactBookApi,
@@ -25,6 +25,8 @@ export default function ContactBookPage() {
   const parent = user?.role === 'PARENT';
 
   const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [classes, setClasses] = useState([]);
   const [years, setYears] = useState([]);
   const [students, setStudents] = useState([]);
@@ -34,9 +36,14 @@ export default function ContactBookPage() {
   const [replyForm] = Form.useForm();
 
   const load = useCallback(async () => {
-    const r = await getContactBooksApi();
-    if (r?.EC === 0) setRows(r.data || []);
-    else message.error(r?.EM || 'Không thể tải sổ liên lạc');
+    setLoading(true);
+    setLoadError('');
+    try {
+      const r = await getContactBooksApi();
+      if (r?.EC !== 0) throw new Error(r?.EM || 'Không thể tải sổ liên lạc');
+      setRows(r.data || []);
+    } catch (error) { setLoadError(error.message); }
+    finally { setLoading(false); }
   }, []);
 
   useEffect(() => {
@@ -134,7 +141,8 @@ export default function ContactBookPage() {
         )
       }
     >
-      <Table rowKey="_id" dataSource={rows} columns={columns} />
+      {loading ? <Skeleton active /> : loadError ? <Alert type="error" message={loadError} /> :
+        <Table rowKey="_id" dataSource={rows} columns={columns} locale={{ emptyText: parent ? 'Chưa có sổ liên lạc đã công bố cho con em bạn' : 'Chưa có mục sổ liên lạc' }} />}
 
       <Modal
         open={open}

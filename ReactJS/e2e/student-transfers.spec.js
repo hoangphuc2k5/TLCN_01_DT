@@ -6,7 +6,7 @@ test('admin transfers a student through the UI and reloads persisted class histo
   await page.getByLabel('Mật khẩu', { exact: true }).fill('Phase0@Test123');
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  const usersResponse = page.waitForResponse(r => r.url().endsWith('/v1/api/users') && r.request().method() === 'GET');
+  const usersResponse = page.waitForResponse(r => new URL(r.url()).pathname === '/v1/api/users' && r.request().method() === 'GET');
   await page.goto('/users');
   const response = await usersResponse;
   const authorization = response.request().headers().authorization;
@@ -15,6 +15,7 @@ test('admin transfers a student through the UI and reloads persisted class histo
   const original = classes.data.find(item => item.name === 'QA Class 1');
   const created = await page.request.post('/v1/api/classes', { headers, data: { name: 'QA Transfer destination', schoolId: original.schoolId, academicYearId: original.academicYearId._id, gradeLevel: 10 } });
   expect(created.status()).toBe(201);
+  await page.getByLabel('Tìm người dùng').fill('peer1@test.invalid');
   const row = page.getByRole('row').filter({ hasText: 'peer1@test.invalid' });
   await row.getByRole('button', { name: 'Chuyển lớp', exact: true }).click();
   const dialog = page.getByRole('dialog');

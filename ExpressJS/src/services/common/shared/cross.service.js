@@ -206,7 +206,13 @@ function createCrossService(dependencies) {
     }
     const XLSX = getXLSX();
     const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet(rows);
+    const headers = ['Ngay', 'Tiet', 'Lop', 'HocSinh', 'MaHS', 'TrangThai', 'GhiChu'];
+    const ws = XLSX.utils.json_to_sheet(rows, { header: headers, cellDates: true, dateNF: 'dd/mm/yyyy' });
+    const widths = [14, 8, 14, 25, 14, 20, 24];
+    for (const row of rows) for (const [index, key] of headers.entries()) {
+      if (key !== 'Ngay') widths[index] = Math.min(80, Math.max(widths[index], String(row[key] ?? '').length + 3));
+    }
+    ws['!cols'] = widths.map(wch => ({ wch }));
     XLSX.utils.book_append_sheet(wb, ws, 'DiemDanh');
     return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
   };

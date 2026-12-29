@@ -72,7 +72,8 @@ class SuperAdminDashboard extends BaseDashboard {
 
 class ClusterAdminDashboard extends BaseDashboard {
   async build(user) {
-    const schools = await this.persistence.findSchools({ clusterId: user.clusterId });
+    const { schoolId } = await this.dataScope.schoolScope(user);
+    const schools = await this.persistence.findSchools({ _id: schoolId });
     const schoolIds = schools.map((s) => s._id);
     const [users, unpaid] = await Promise.all([
       this.persistence.count('user', { schoolId: { $in: schoolIds } }),
@@ -126,14 +127,15 @@ class AcademicAffairsDashboard extends SchoolAdminDashboard {
 
 class TeacherDashboard extends BaseDashboard {
   async build(user) {
+    const ownerScope = user.role === ROLES.SUBJECT_TEACHER ? [{ teacherId: user._id }] : [];
     const [scope, attScope, gradeScope] = await Promise.all([
       this.dataScope.schoolScope(user),
       this.dataScope.teacherClassScope(user, 'attendance'),
       this.dataScope.teacherClassScope(user, 'grades'),
     ]);
     const [attendanceCount, gradeCount] = await Promise.all([
-      this.persistence.count('attendance', { $and: [scope, attScope, { teacherId: user._id }] }),
-      this.persistence.count('grade', { $and: [scope, gradeScope, { teacherId: user._id }] }),
+      this.persistence.count('attendance', { $and: [scope, attScope, ...ownerScope] }),
+      this.persistence.count('grade', { $and: [scope, gradeScope, ...ownerScope] }),
     ]);
     return {
       title: 'Bảng điều khiển Giáo viên',
@@ -146,25 +148,8 @@ class TeacherDashboard extends BaseDashboard {
 }
 
 class AccountantDashboard extends BaseDashboard {
-  async build(user) {
-    const schoolId = user.schoolId;
-    const [unpaid, paid, overdue] = await Promise.all([
-      this.persistence.count('fee-invoice', { schoolId, status: FEE_STATUS.UNPAID }),
-      this.persistence.count('fee-invoice', { schoolId, status: FEE_STATUS.PAID }),
-      this.persistence.count('fee-invoice', {
-        schoolId,
-        dueDate: { $lt: new Date() },
-        $expr: { $lt: [{ $ifNull: ['$paidAmount', 0] }, '$amount'] },
-      }),
-    ]);
-    return {
-      title: 'Bảng điều khiển Kế toán',
-      stats: [
-        { key: 'unpaid', label: 'Chưa thanh toán', value: unpaid },
-        { key: 'paid', label: 'Đã thanh toán', value: paid },
-        { key: 'overdue', label: 'Quá hạn', value: overdue },
-      ],
-    };
+  async build() {
+    return { title: 'Bảng điều khiển Kế toán', stats: [] };
   }
 }
 
@@ -174,11 +159,15 @@ class StudentDashboard extends BaseDashboard {
       this.dataScope.schoolScope(user),
       this.dataScope.personalStudentIds(user),
     ]);
-    const gradeFilter = { ...scope, studentId: { $in: studentIds } };
+    const gradeFilter = {
+      ...scope,
+      studentId: { $in: studentIds },
+      $or: [{ average: { $type: 'number' } }, { 'scores.score': { $type: 'number' } }],
+    };
     const invoiceFilter = { ...scope, studentId: { $in: studentIds } };
-    const [grades, gradeCount, attendance, invoices, invoiceCount] = await Promise.all([
+    const [grades, gradedSubjects, attendance, invoices, invoiceCount] = await Promise.all([
       this.persistence.findGrades(gradeFilter, [['subjectId', 'name code']], { sort: { updatedAt: -1 }, limit: 5 }),
-      this.persistence.count('grade', gradeFilter),
+      this.persistence.findGradedSubjectIds(gradeFilter),
       this.persistence.count('attendance', { ...scope, 'records.studentId': { $in: studentIds } }),
       this.persistence.findInvoices(invoiceFilter, { sort: { dueDate: 1 }, limit: 5 }),
       this.persistence.count('fee-invoice', invoiceFilter),
@@ -186,7 +175,7 @@ class StudentDashboard extends BaseDashboard {
     return {
       title: 'Bảng điều khiển Học sinh',
       stats: [
-        { key: 'subjects', label: 'Môn có điểm', value: gradeCount },
+        { key: 'subjects', label: 'Môn có điểm', value: gradedSubjects.length },
         { key: 'attendanceSessions', label: 'Buổi điểm danh', value: attendance },
         { key: 'invoices', label: 'Hóa đơn', value: invoiceCount },
       ],
