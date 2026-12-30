@@ -32,11 +32,33 @@ Workbook không lưu timestamp cho từng phản hồi. Theo mốc hồi tưởn
 
 Git không xác minh được khoảng này. Workbook được lưu lần cuối ngày 25/12/2026 lúc 13:40 giờ Việt Nam, chỉ cho biết thời điểm lưu tệp. Các commit ngày 26–27/12 có góp ý gần chủ đề menu và thời gian tải danh sách, nhưng không liên kết trực tiếp với buổi khảo sát. Vì vậy cần giữ nhãn **ước tính theo hồi tưởng của nhóm**, không ghi như ngày đã được hệ thống ghi nhận.
 
+Các thay đổi sau khoảng ước tính có chủ đề gần với một số góp ý:
+
+| Góp ý | Thay đổi code cùng chủ đề | Mốc |
+| --- | --- | --- |
+| Bố cục mobile/menu | Chỉnh sidebar và tương phản menu mobile | `8930958`, 14/12/2026 |
+| Khả năng dùng/tốc độ | Audit accessibility/performance và cập nhật nhiều màn hình | `adf327e`, 20/12/2026 |
+| Sắp xếp menu | Đặt mục thời khóa biểu liền kề môn học trên sidebar | `5e5828b`, 26/12/2026 |
+| Tải danh sách | Thêm phân trang học phí và căn chỉnh số liệu dashboard | `47abb98`, 27/12/2026 |
+
+Các mốc này cho thấy có thay đổi code cùng chủ đề sau khoảng khảo sát nhóm nhớ lại. Commit không dẫn tới survey, ticket hay biên bản; chưa thể kết luận các thay đổi được tạo ra do phản hồi đó. Chưa có kết quả UAT sau các thay đổi để đo trước/sau.
+
+## Các thay đổi code có chủ đề gần với góp ý
+
+| Góp ý trong khảo sát | Thay đổi sau khoảng khảo sát có chủ đề gần | Mốc |
+| --- | --- | --- |
+| Menu dễ nhóm hơn; bố cục mobile | Chỉnh sidebar/mobile menu contrast | `8930958`, 14/12/2026 |
+| Hướng dẫn/khả năng dùng và tốc độ | Audit accessibility/performance và cập nhật UI ở nhiều màn hình | `adf327e`, 20/12/2026 |
+| Sắp xếp menu | Đặt mục thời khóa biểu liền kề môn học trong sidebar | `5e5828b`, 26/12/2026 |
+| Tải danh sách nhanh, lọc và số liệu học phí | Thêm phân trang học phí và căn chỉnh số dashboard | `47abb98`, 27/12/2026 |
+
+Đây là các thay đổi có chủ đề tương tự và xảy ra sau khoảng khảo sát ước tính. Repo không có ticket, PR hay biên bản nối trực tiếp các commit này với phản hồi trong workbook; không ghi chúng là sửa theo UAT nếu nhóm không có thêm chứng cứ. Chưa có dữ liệu UAT sau thay đổi để so sánh trước/sau.
+
 Danh sách [mã người tham gia đã ẩn danh](user-evaluation-participants.csv) được tạo theo thứ tự dòng trong workbook, không chứa tên/liên hệ. Mã này giúp truy vết phép tính trong bảng nguồn nhưng không thay cho biên bản thu thập hoặc xác nhận nhóm người dùng mục tiêu.
 
 ## Hồ sơ cần lưu cùng kết quả
 
 - Lưu workbook gốc trong kho nội bộ có giới hạn quyền; không commit bản có thông tin nhận dạng.
-- Bổ sung ngày, cách tuyển người tham gia, nhóm người dùng mục tiêu, kịch bản và tiêu chí đạt của từng tác vụ.
 - Bổ sung ngày, cách tuyển người tham gia và biên bản buổi thử.
+- Xác nhận nhóm người dùng mục tiêu, kịch bản và tiêu chí đạt của từng tác vụ.
 - Chọn một hoặc nhiều góp ý, ghi thay đổi/commit tương ứng rồi đo lại cùng tác vụ và SUS để chứng minh vòng cải tiến.
