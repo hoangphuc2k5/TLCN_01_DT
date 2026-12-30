@@ -19,7 +19,9 @@ Dùng mẫu này sau khi nhóm chọn một góp ý thật, triển khai thay đ
 
 | Góp ý nguồn | Vấn đề quan sát | Thay đổi đã triển khai | Commit/PR | Ngày triển khai |
 | --- | --- | --- | --- | --- |
-|  |  |  |  |  |
+| Khảo sát đầu: muốn menu được nhóm rõ hơn | Người dùng cần tìm được lịch học trong menu theo vai trò | Xếp Thời khóa biểu ngay sau Môn học trong sidebar; đây là thay đổi cùng chủ đề, chưa có issue/PR nối trực tiếp với survey | `5e5828bab2315d34b7ea88720379fe30bc68a7c3` | 26/12/2026 |
+
+Mã nguồn có [Playwright regression](../../ReactJS/e2e/role-menu-coverage.spec.js) kiểm tra vị trí menu và CI sau merge PR #95 đã pass E2E. Đây là kiểm tra tự động về thứ tự menu; lượt UAT vẫn cần người dùng mục tiêu tự tìm và mở lịch.
 
 ## 3. Kịch bản và điều kiện thành công
 
@@ -27,7 +29,7 @@ Viết điều kiện có thể quan sát trước khi chạy, chẳng hạn ng�
 
 | Mã tác vụ | Vai trò | Các bước ngắn | Điều kiện thành công | Dữ liệu/fixture |
 | --- | --- | --- | --- | --- |
-| TASK-01 |  |  |  |  |
+| TASK-MENU-01 | Giáo viên đúng nhóm người dùng | Đăng nhập, tìm Thời khóa biểu trong sidebar, mở lịch tuần rồi quay lại Môn học | Tự tìm đúng mục và mở lịch tuần không cần điều phối viên chỉ vị trí; ghi thời gian và số lần cần trợ giúp | Tài khoản test theo vai trò, dữ liệu lớp/lịch đã chuẩn bị |
 | TASK-02 |  |  |  |  |
 
 ## 4. Kết quả quan sát theo người và tác vụ
