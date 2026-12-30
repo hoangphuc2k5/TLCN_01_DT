@@ -28,9 +28,9 @@ SUS trung bình 85,0 vượt ngưỡng 80 trong rubric TC2.7 Mức 5. Tuy nhiên
 
 ## Ước lượng thời điểm khảo sát
 
-Workbook được lưu lần cuối vào **25/12/2026 lúc 13:40 giờ Việt Nam** theo metadata của tệp. Một số góp ý về cách sắp xếp menu và thời gian tải danh sách có chủ đề gần với các commit sau đó: `5e5828b` ngày 26/12 lúc 09:02 sắp xếp mục thời khóa biểu trong sidebar; `47abb98` ngày 27/12 lúc 23:47 thêm phân trang học phí và căn chỉnh số liệu dashboard.
+Workbook không lưu timestamp cho từng phản hồi. Theo mốc hồi tưởng nhóm cung cấp, thời gian khảo sát được ghi là **ước tính từ ngày 01 đến 10/12/2026**; không gán ngày riêng cho từng người trả lời.
 
-Từ hai tín hiệu này, nhóm có thể ghi **khoảng ước tính 23–25/12/2026, độ tin cậy thấp** nếu phù hợp với trí nhớ của người tổ chức. Đây chỉ là suy luận: thời điểm lưu workbook không chứng minh thời điểm trả lời, còn nội dung commit không liên kết trực tiếp tới buổi khảo sát. Không ghi giờ test hoặc trình bày khoảng này như ngày đã xác minh.
+Git không xác minh được khoảng này. Workbook được lưu lần cuối ngày 25/12/2026 lúc 13:40 giờ Việt Nam, chỉ cho biết thời điểm lưu tệp. Các commit ngày 26–27/12 có góp ý gần chủ đề menu và thời gian tải danh sách, nhưng không liên kết trực tiếp với buổi khảo sát. Vì vậy cần giữ nhãn **ước tính theo hồi tưởng của nhóm**, không ghi như ngày đã được hệ thống ghi nhận.
 
 Danh sách [mã người tham gia đã ẩn danh](user-evaluation-participants.csv) được tạo theo thứ tự dòng trong workbook, không chứa tên/liên hệ. Mã này giúp truy vết phép tính trong bảng nguồn nhưng không thay cho biên bản thu thập hoặc xác nhận nhóm người dùng mục tiêu.
 
