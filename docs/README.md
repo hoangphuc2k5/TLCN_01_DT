@@ -17,6 +17,9 @@
 - [Khảo sát thực trạng tại đơn vị giáo dục](quality/school-context-survey.md)
 - [Mẫu lượt UAT sau cải tiến](quality/user-evaluation-retest-template.md)
 - [Trạng thái 12 hồ sơ rubric](quality/rubric-evidence-status.md)
+- [Luồng nghiệp vụ chính và truy vết test](quality/school-workflows.md)
+- [Phiếu ghi nhận UAT chạy tại máy](quality/uat-session.html)
+- [Rà soát báo cáo và chốt hồ sơ](quality/final-report-review.md)
 
 Tài liệu mới cần được đặt theo mục đích sử dụng thay vì theo thời điểm tạo.
 

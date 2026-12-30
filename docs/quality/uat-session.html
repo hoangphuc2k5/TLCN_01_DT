@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ghi nhận UAT EduMoet</title>
+<style>body{font:16px system-ui;max-width:860px;margin:32px auto;padding:0 20px;color:#172b3a;background:#f7f9fb}h1{font-size:26px}fieldset{background:white;border:1px solid #bbc8d2;padding:20px;margin:20px 0}label{display:block;margin:12px 0}input,select,textarea,button{font:inherit;padding:8px;box-sizing:border-box}input,select,textarea{display:block;width:100%;margin-top:5px}button{margin:6px 6px 6px 0;cursor:pointer}#status{white-space:pre-wrap}p{line-height:1.6}.sus label{margin:16px 0}input[type=checkbox]{display:inline;width:auto}</style>
+<h1>Ghi nhận lượt UAT sau cải tiến</h1>
+<p>Chỉ nhập lượt quan sát thật. Mỗi bản ghi là một người với tác vụ menu cố định, tối đa 10 phút. Không nhập tên, trường, mật khẩu hay thông tin liên hệ. Dữ liệu chỉ nằm trong bộ nhớ trang; tải JSON trước khi đóng hoặc tải lại trang.</p>
+<form id="uat">
+<fieldset><legend>Buổi thử</legend>
+<label>Ngày giờ thực hiện (giờ trên máy)<input id="performedAt" type="datetime-local" required></label>
+<label>Múi giờ<input id="timezone" required placeholder="Asia/Ho_Chi_Minh"></label>
+<label>Mã buổi thử<input id="session" required placeholder="SESSION-01"></label>
+<label>URL môi trường<input id="url" type="url" required></label>
+<label>SHA đã triển khai<input id="sha" required pattern="[a-fA-F0-9]{40}" placeholder="SHA đầy đủ của môi trường được thử"></label>
+<label>Mã người tham gia<input id="person" required pattern="U[0-9]{2,4}" placeholder="U01"></label>
+<label>Vai trò thực tế<input id="role" required placeholder="Giáo viên"></label>
+<label>Thiết bị/trình duyệt<input id="device" required></label>
+<label><input id="consent" type="checkbox" required> Người tham gia thuộc nhóm mục tiêu và đã đồng ý tham gia</label>
+</fieldset>
+<fieldset><legend>TASK-MENU-01: tìm và mở lịch tuần</legend>
+<p>Giao đề: “Từ trang sau đăng nhập, hãy xem lịch dạy tuần này, rồi quay lại Môn học.” Người điều phối không chỉ vị trí menu. Thành công khi mở được lịch đúng tuần và quay lại Môn học; ghi riêng hỗ trợ nếu có.</p>
+<label>Đạt điều kiện thành công?<select id="success" required><option value="">Chọn kết quả</option><option value="yes">Có</option><option value="no">Không</option></select></label>
+<label>Cần người điều phối hỗ trợ?<select id="assistance" required><option value="">Chọn kết quả</option><option value="yes">Có</option><option value="no">Không</option></select></label>
+<label>Thời gian thao tác (giây, tối đa 600)<input id="seconds" type="number" min="0" max="600" step="0.1" required></label>
+<label>Lỗi/ghi chú đã ẩn danh<textarea id="notes" maxlength="1000"></textarea></label>
+</fieldset>
+<fieldset class="sus"><legend>SUS sau khi sử dụng, 1 = rất không đồng ý, 5 = rất đồng ý</legend><div id="questions"></div></fieldset>
+<button type="submit">Lưu bản ghi vào buổi thử</button><button type="button" id="download">Tải JSON của buổi thử</button>
+</form>
+<p id="status" role="status" aria-live="polite">Chưa có dữ liệu lượt sau. Chưa thể tính tỷ lệ hoàn thành hoặc SUS.</p>
+<script>
+'use strict';
+const questions=[
+'Tôi nghĩ mình sẽ dùng hệ thống này thường xuyên.',
+'Tôi thấy hệ thống phức tạp hơn mức cần thiết.',
+'Tôi thấy hệ thống dễ dùng.',
+'Tôi nghĩ mình cần người có chuyên môn kỹ thuật hỗ trợ để dùng hệ thống.',
+'Tôi thấy các chức năng trong hệ thống phối hợp với nhau tốt.',
+'Tôi thấy hệ thống có nhiều điểm thiếu nhất quán.',
+'Tôi nghĩ phần lớn người dùng có thể học cách dùng hệ thống khá nhanh.',
+'Tôi thấy thao tác với hệ thống khá rườm rà.',
+'Tôi tự tin khi sử dụng hệ thống.',
+'Tôi phải học nhiều thứ trước khi có thể bắt đầu sử dụng hệ thống.'
+];
+const records=[];
+const get=id=>document.getElementById(id);
+questions.forEach((q,i)=>{
+ const label=document.createElement('label'); label.textContent=`${i+1}. ${q}`;
+ const select=document.createElement('select');select.id=`sus${i}`;select.required=true;
+ const empty=document.createElement('option');empty.value='';empty.textContent='Chọn 1–5';select.append(empty);
+ for(let v=1;v<=5;v++){const o=document.createElement('option');o.value=String(v);o.textContent=String(v);select.append(o);}
+ label.append(select);get('questions').append(label);
+});
+get('uat').addEventListener('submit',event=>{
+ event.preventDefault();
+ if(records.some(r=>r.person===get('person').value.trim())){get('status').textContent='Mã người này đã được lưu. Dùng một mã duy nhất cho mỗi người trong buổi.';return;}
+ if(records.length && ['session','sha','url','timezone'].some(k=>records[0][k]!==get(k).value.trim())){get('status').textContent='Buổi thử, SHA, URL và múi giờ phải giống nhau. Tải JSON buổi hiện tại rồi mở lại trang để bắt đầu buổi khác.';return;}
+ const sus=questions.map((_,i)=>Number(get(`sus${i}`).value));
+ const score=sus.reduce((sum,v,i)=>sum+(i%2===0?v-1:5-v),0)*2.5;
+ const r={}; for(const k of ['performedAt','timezone','session','url','sha','person','role','device','notes'])r[k]=get(k).value.trim();
+ Object.assign(r,{task:'TASK-MENU-01',consent:true,success:get('success').value==='yes',assisted:get('assistance').value==='yes',seconds:Number(get('seconds').value),sus,score});
+ records.push(r);
+ const n=records.length,passed=records.filter(x=>x.success).length,independent=records.filter(x=>x.success&&!x.assisted).length;
+ const mean=records.reduce((sum,x)=>sum+x.score,0)/n;
+ get('status').textContent=`Đã ghi ${n} người/lượt. Đạt: ${passed}/${n} (${(passed/n*100).toFixed(1)}%). Đạt độc lập: ${independent}/${n}. SUS trung bình: ${mean.toFixed(1)}/100.\nLượt đầu: SUS 85,0/100; tỷ lệ 29/30 chỉ là tự báo, không so trực tiếp với tỷ lệ quan sát này.`;
+ for(const k of ['performedAt','person','role','device','success','assistance','seconds','notes'])get(k).value='';
+ questions.forEach((_,i)=>get(`sus${i}`).value='');get('consent').checked=false;
+});
+get('download').addEventListener('click',()=>{
+ if(!records.length){get('status').textContent='Chưa có bản ghi thật để xuất.';return;}
+ const blob=new Blob([JSON.stringify({schema:1,exportedAt:new Date().toISOString(),records},null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='uat-retest.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+</script></html>

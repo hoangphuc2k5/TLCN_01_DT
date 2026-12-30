@@ -10,6 +10,8 @@ Các vai trò được chọn gồm học sinh, giáo viên, phụ huynh, thủ 
 
 ## Kết quả định lượng
 
+Phép tính có thể chạy lại bằng [script đọc workbook](survey-metrics.py) với [kết quả tổng hợp và mã băm nguồn](survey-metrics.json). Không đưa dữ liệu nhận dạng vào kết quả JSON.
+
 | Chỉ số | Kết quả | Cách tính |
 | --- | ---: | --- |
 | Số phản hồi | 30 | Số dòng dữ liệu, không gồm hàng tiêu đề |
@@ -28,20 +30,9 @@ SUS trung bình 85,0 vượt ngưỡng 80 trong rubric TC2.7 Mức 5. Tuy nhiên
 
 ## Ước lượng thời điểm khảo sát
 
-Workbook không lưu timestamp cho từng phản hồi. Theo mốc hồi tưởng nhóm cung cấp, thời gian khảo sát được ghi là **ước tính từ ngày 01 đến 10/12/2026**; không gán ngày riêng cho từng người trả lời.
+Workbook không lưu timestamp cho từng phản hồi. Nhóm đề nghị khoảng **01–10/12/2026** để ước lượng; đây là khoảng chưa được kiểm chứng bằng nguồn gốc hoặc xác nhận ngày thu thập. Không gán ngày riêng cho từng người trả lời.
 
-Git không xác minh được khoảng này. Workbook được lưu lần cuối ngày 25/12/2026 lúc 13:40 giờ Việt Nam, chỉ cho biết thời điểm lưu tệp. Các commit ngày 26–27/12 có góp ý gần chủ đề menu và thời gian tải danh sách, nhưng không liên kết trực tiếp với buổi khảo sát. Vì vậy cần giữ nhãn **ước tính theo hồi tưởng của nhóm**, không ghi như ngày đã được hệ thống ghi nhận.
-
-Các thay đổi sau khoảng ước tính có chủ đề gần với một số góp ý:
-
-| Góp ý | Thay đổi code cùng chủ đề | Mốc |
-| --- | --- | --- |
-| Bố cục mobile/menu | Chỉnh sidebar và tương phản menu mobile | `8930958`, 14/12/2026 |
-| Khả năng dùng/tốc độ | Audit accessibility/performance và cập nhật nhiều màn hình | `adf327e`, 20/12/2026 |
-| Sắp xếp menu | Đặt mục thời khóa biểu liền kề môn học trên sidebar | `5e5828b`, 26/12/2026 |
-| Tải danh sách | Thêm phân trang học phí và căn chỉnh số liệu dashboard | `47abb98`, 27/12/2026 |
-
-Các mốc này cho thấy có thay đổi code cùng chủ đề sau khoảng khảo sát nhóm nhớ lại. Commit không dẫn tới survey, ticket hay biên bản; chưa thể kết luận các thay đổi được tạo ra do phản hồi đó. Chưa có kết quả UAT sau các thay đổi để đo trước/sau.
+Git không xác minh được khoảng này. Workbook được lưu lần cuối ngày 25/12/2026 lúc 13:40 giờ Việt Nam, chỉ cho biết thời điểm lưu tệp. Các commit ngày 26–27/12 có thay đổi gần chủ đề menu và thời gian tải danh sách, nhưng không liên kết trực tiếp với buổi khảo sát. Vì vậy cần giữ nhãn **khoảng thời gian nhóm đề nghị, chưa kiểm chứng**, không ghi như ngày đã được hệ thống ghi nhận.
 
 ## Các thay đổi code có chủ đề gần với góp ý
 

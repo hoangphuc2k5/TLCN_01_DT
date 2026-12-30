@@ -4,11 +4,13 @@
 
 ## Nguồn và bảo vệ dữ liệu
 
-Nguồn là workbook `PHIẾU KHẢO SÁT THỰC TRẠNG_TLCN_01_ĐT (Câu trả lời).xlsx` do nhóm cung cấp. Nhóm xác nhận các phản hồi là dữ liệu thu thực. Bảng nguồn có 18 dòng phản hồi từ 10 đơn vị và chứa tên, đơn vị, vai trò cùng thông tin liên hệ. Các thông tin nhận dạng không được chép vào tài liệu này hoặc commit lên repository.
+Nguồn là workbook `PHIẾU KHẢO SÁT THỰC TRẠNG_TLCN_01_ĐT (Câu trả lời).xlsx` do nhóm cung cấp. Nhóm xác nhận các phản hồi là dữ liệu thu thực. Bảng nguồn có 18 dòng phản hồi, chứa tên, đơn vị, vai trò và thông tin liên hệ. Có 10 chuỗi tên đơn vị thô; sau khi bỏ khoảng trắng đầu/cuối còn 9 tên khác nhau. Đây là đếm tên khai báo, chưa đối chiếu định danh từng đơn vị. Các thông tin nhận dạng không được chép vào tài liệu này hoặc commit lên repository.
 
 ## Quy mô và phạm vi câu hỏi
 
-- 18 người trả lời; 10 đơn vị khác nhau trong trường đơn vị.
+Số liệu được tái tính từ workbook bằng [script chuẩn hóa](survey-metrics.py); [kết quả JSON](survey-metrics.json) lưu SHA-256 của hai nguồn và số tổng hợp, không lưu tên đơn vị/người trả lời. Chạy `python docs/quality/survey-metrics.py "<duong-dan-zip>"` từ gốc repo để đối chiếu lại.
+
+- 18 dòng phản hồi; 9 tên đơn vị khác nhau sau khi bỏ khoảng trắng đầu/cuối. Số 10 ghi trước đây là đếm chuỗi thô, gồm khác biệt khoảng trắng.
 - Vai trò ghi trong phiếu: 10 giáo viên chủ nhiệm, 5 giáo viên bộ môn, 1 ban giám hiệu, 1 người chọn “Khác”, và 1 người chọn nhiều vai trò.
 - Phiếu hỏi quy mô đơn vị, công cụ đang dùng, hạ tầng, mức độ thành thạo công nghệ, mức sẵn sàng chuyển đổi và ưu tiên chức năng.
 - Phiếu có 10 khối câu hỏi về hiện trạng, khó khăn và kỳ vọng. Có 180/180 ô hiện trạng được trả lời; 70/180 ô khó khăn và 63/180 ô kỳ vọng có nội dung.
