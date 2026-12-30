@@ -1,0 +1,28 @@
+{
+  "source_sha256": {
+    "Khao_sat_EduMoet_30_phan_hoi.xlsx": "aea71a0ca25aa0619dd945fa7e2167c2c8d871c0ad6017a0ae9a63d887d44289",
+    "PHIẾU KHẢO SÁT THỰC TRẠNG_TLCN_01_ĐT (Câu trả lời).xlsx": "30dff38d9c1d9b1d9af67253a256b525c5a019eb89c0cca8341402095bb8bba4"
+  },
+  "uat": {
+    "responses": 30,
+    "completion_self_report": {
+      "Hoàn thành có người hỗ trợ": 1,
+      "Hoàn thành độc lập": 29
+    },
+    "sus_mean": 85.0,
+    "sus_median": 87.5,
+    "sus_min": 72.5,
+    "sus_max": 92.5,
+    "sus_at_least_80": 23
+  },
+  "context": {
+    "responses": 18,
+    "organization_strings_raw": 10,
+    "organization_strings_trimmed": 9
+  },
+  "limitations": [
+    "No verified date for UAT responses",
+    "No retest data included",
+    "Organization strings are self-declared and not verified entity IDs"
+  ]
+}
