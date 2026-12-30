@@ -1,0 +1,95 @@
+{
+  "method": "Exact 12-token matches within paragraphs after lowercasing and tokenization; local template comparison only",
+  "report_sha256": "30562b05dd3df2320a98615d7cf96d376c9d37a0cd8f10f3ec50b60f6b81ae9c",
+  "comparisons": [
+    {
+      "template": "BaoCao-Mau-ThayPhung.docx",
+      "sha256": "e82ea4ede049081034b271e6969806599596c629d53b99f3b2e624404918f3d2",
+      "paragraphs_with_matches": 8,
+      "matches": [
+        {
+          "paragraph_index_1_based": 106,
+          "matched_12_token_sequences": 4
+        },
+        {
+          "paragraph_index_1_based": 133,
+          "matched_12_token_sequences": 2
+        },
+        {
+          "paragraph_index_1_based": 164,
+          "matched_12_token_sequences": 1
+        },
+        {
+          "paragraph_index_1_based": 832,
+          "matched_12_token_sequences": 3
+        },
+        {
+          "paragraph_index_1_based": 876,
+          "matched_12_token_sequences": 1
+        },
+        {
+          "paragraph_index_1_based": 1453,
+          "matched_12_token_sequences": 2
+        },
+        {
+          "paragraph_index_1_based": 2041,
+          "matched_12_token_sequences": 1
+        },
+        {
+          "paragraph_index_1_based": 2106,
+          "matched_12_token_sequences": 2
+        }
+      ]
+    },
+    {
+      "template": "BaoCaoTomTat_Mẫu.docx",
+      "sha256": "a5b3c60a5d08d0861316a48028d79ec5fed8d9cafe7df57315ec5eb3e1c000c0",
+      "paragraphs_with_matches": 0,
+      "matches": []
+    },
+    {
+      "template": "Mau-5-TrinhBay-BaoCao.docx",
+      "sha256": "3e39f059bb8d9a38e3f3f6a23664f684f7d3fe72b9299ff9bde47d0f5e7ec16d",
+      "paragraphs_with_matches": 9,
+      "matches": [
+        {
+          "paragraph_index_1_based": 45,
+          "matched_12_token_sequences": 13
+        },
+        {
+          "paragraph_index_1_based": 46,
+          "matched_12_token_sequences": 7
+        },
+        {
+          "paragraph_index_1_based": 47,
+          "matched_12_token_sequences": 8
+        },
+        {
+          "paragraph_index_1_based": 48,
+          "matched_12_token_sequences": 8
+        },
+        {
+          "paragraph_index_1_based": 49,
+          "matched_12_token_sequences": 4
+        },
+        {
+          "paragraph_index_1_based": 56,
+          "matched_12_token_sequences": 1
+        },
+        {
+          "paragraph_index_1_based": 83,
+          "matched_12_token_sequences": 4
+        },
+        {
+          "paragraph_index_1_based": 89,
+          "matched_12_token_sequences": 2
+        },
+        {
+          "paragraph_index_1_based": 93,
+          "matched_12_token_sequences": 1
+        }
+      ]
+    }
+  ],
+  "limitation": "No external corpus, no official similarity percentage, no plagiarism verdict"
+}

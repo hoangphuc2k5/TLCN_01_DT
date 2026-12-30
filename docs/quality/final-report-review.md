@@ -23,6 +23,8 @@ Không cần thêm tài liệu chỉ để đủ số lượng. Khi sửa nội 
 
 ## Chốt báo cáo trùng lặp
 
+Đã bổ sung [so sánh văn bản với ba mẫu cục bộ](assistant-acceptance-review.md#rà-văn-bản-với-mẫu-cục-bộ). Phép so xác định các chuỗi nguyên văn với mẫu; chưa có kho đối chiếu luận văn/bài báo bên ngoài và không đưa ra tỷ lệ chính thức.
+
 1. Khóa bản DOCX/PDF cuối cùng và lưu SHA-256 để xác định đúng tài liệu được đo.
 2. Dùng hệ thống kiểm tra được Khoa/GVHD chấp nhận. Lưu ngày chạy, tên công cụ, quy tắc loại trừ và bản báo cáo đầy đủ trong kho nhóm.
 3. Rà từng đoạn trùng, kiểm tra trích dẫn và sửa diễn đạt khi cần; chạy lại nếu sửa bản nộp.

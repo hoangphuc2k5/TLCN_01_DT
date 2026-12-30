@@ -20,6 +20,7 @@
 - [Luồng nghiệp vụ chính và truy vết test](quality/school-workflows.md)
 - [Phiếu ghi nhận UAT chạy tại máy](quality/uat-session.html)
 - [Rà soát báo cáo và chốt hồ sơ](quality/final-report-review.md)
+- [Lượt kiểm tra kỹ thuật do trợ lý và so mẫu cục bộ](quality/assistant-acceptance-review.md)
 
 Tài liệu mới cần được đặt theo mục đích sử dụng thay vì theo thời điểm tạo.
 

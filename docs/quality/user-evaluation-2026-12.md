@@ -49,6 +49,8 @@ Danh sách [mã người tham gia đã ẩn danh](user-evaluation-participants.c
 
 ## Hồ sơ cần lưu cùng kết quả
 
+Sau khi chuẩn bị hồ sơ, trợ lý đã thực hiện [4 ca kiểm tra kỹ thuật menu](assistant-acceptance-review.md), tất cả pass. Lượt này dùng tài khoản fixture và tự động hóa; không bổ sung người vào mẫu khảo sát hoặc tạo điểm SUS lượt sau.
+
 - Lưu workbook gốc trong kho nội bộ có giới hạn quyền; không commit bản có thông tin nhận dạng.
 - Bổ sung ngày, cách tuyển người tham gia và biên bản buổi thử.
 - Xác nhận nhóm người dùng mục tiêu, kịch bản và tiêu chí đạt của từng tác vụ.
