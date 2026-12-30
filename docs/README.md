@@ -13,6 +13,8 @@
 - [Danh sách lỗi và trạng thái kiểm tra lại](quality/defect-register.md)
 - [Báo cáo phân tích mã và quét secret](quality/static-analysis-and-secret-scan.md)
 - [Lịch sử CI/CD và Vercel preview](deployment/ci-cd-evidence.md)
+- [Kết quả khảo sát sử dụng EduMoet](quality/user-evaluation-2026-12.md)
+- [Khảo sát thực trạng tại đơn vị giáo dục](quality/school-context-survey.md)
 
 Tài liệu mới cần được đặt theo mục đích sử dụng thay vì theo thời điểm tạo.
 

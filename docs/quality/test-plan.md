@@ -60,4 +60,4 @@ Mã `KT-*` dùng trong hồ sơ này. Mỗi dòng ghi điều kiện nghiệp v�
 - Kiểm tra local trên Node.js 22.24.0 với cùng baseline đạt 623/623 test backend, 49/49 test frontend và build production. Ngân sách JavaScript đạt với 29.240 byte entry và 497.063 byte cho entry cộng modulepreload.
 - Có 78 tệp backend `*.test.js`, 12 tệp unit frontend và 39 tệp Playwright `*.spec.js` được Git theo dõi ở baseline. Đây là số tệp, không dùng làm mẫu số cho tỷ lệ tự động hóa của toàn dự án.
 - [Báo cáo coverage 100%](business-coverage-100.md) ghi tỷ lệ và mẫu số ở mốc lịch sử 20/12/2026. Lần CI ngày 30/12 xác nhận qua ngưỡng hiện hành, không gán các tỷ lệ nhánh/hàm của mốc cũ cho `3679163`.
-- Các lượt triển khai và smoke check có ở [sổ minh chứng CI/CD](../deployment/ci-cd-evidence.md). UAT/SUS và tỷ lệ tự động hóa trên danh mục gồm cả ca thủ công chưa có số liệu tổng hợp từ các nguồn này.
+- Các lượt triển khai và smoke check có ở [sổ minh chứng CI/CD](../deployment/ci-cd-evidence.md). Kết quả khảo sát SUS và tự báo hoàn thành được tổng hợp trong [báo cáo người dùng](user-evaluation-2026-12.md); tỷ lệ tự động hóa trên danh mục gồm cả ca thủ công chưa có mẫu số để tính.
