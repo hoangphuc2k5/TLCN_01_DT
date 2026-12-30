@@ -13,11 +13,24 @@ Nguồn là workbook `PHIẾU KHẢO SÁT THỰC TRẠNG_TLCN_01_ĐT (Câu trả
 - Phiếu hỏi quy mô đơn vị, công cụ đang dùng, hạ tầng, mức độ thành thạo công nghệ, mức sẵn sàng chuyển đổi và ưu tiên chức năng.
 - Phiếu có 10 khối câu hỏi về hiện trạng, khó khăn và kỳ vọng. Có 180/180 ô hiện trạng được trả lời; 70/180 ô khó khăn và 63/180 ô kỳ vọng có nội dung.
 
-## Giới hạn khi chuyển thành quy trình as-is
+## Ánh xạ suy ra từ câu trả lời
 
-Trong bản Excel, tên cột cho 10 khối lặp chỉ phân biệt bằng hậu tố 1–10; không có nhãn tên quy trình trong header. Không thể gán chắc chắn nội dung từng khối cho tuyển sinh, điểm danh hay nghiệp vụ cụ thể chỉ từ header. Cần đối chiếu thứ tự câu hỏi trong biểu mẫu gốc hoặc hỏi lại người phụ trách trước khi vẽ BPMN/Activity as-is.
+Tên cột chỉ ghi khối 1–10. Bảng dưới đây suy ra chủ đề từ câu trả lời hiện trạng và được dùng làm nhãn làm việc; đây không phải tên câu hỏi gốc đã xác minh.
 
-Phản hồi khảo sát giúp mô tả bối cảnh và nhu cầu, nhưng tự nó chưa thay cho biên bản xác nhận quy trình, vai trò phê duyệt và ngoại lệ của từng luồng. Cũng cần bổ sung đối chiếu giải pháp hiện có và bộ KPI đã được nhóm/GVHD thống nhất để hoàn thiện TC1.
+| Khối | Chủ đề suy ra | Căn cứ tổng hợp trong 18 câu trả lời | Độ chắc chắn |
+| ---: | --- | --- | --- |
+| 1 | Tài khoản và quản lý người dùng | 14 câu trả lời chọn hệ thống quản lý tài khoản riêng; 4 chọn Excel/file dùng chung. | Cao |
+| 2 | Xếp thời khóa biểu | 10 nói dùng công cụ xếp lịch; 5 nói xếp thủ công bằng Excel/giấy. | Cao |
+| 3 | Điểm danh | 11 nói giáo viên tự theo dõi; 6 nói dùng Excel/ứng dụng nội bộ. | Cao |
+| 4 | Quản lý điểm và học bạ | 17 nói có phần mềm quản lý điểm/học bạ điện tử; 1 nói nhập điểm và tính trung bình thủ công. | Cao |
+| 5 | Học liệu và bài tập trực tuyến | Câu trả lời xoay quanh gửi qua nhóm chat/email và việc chưa triển khai học liệu/bài tập trực tuyến. | Khá cao |
+| 6 | Kiểm tra và thi | 16 nói chỉ kiểm tra trên giấy; 2 nói có dùng công cụ trực tuyến rời rạc. | Cao |
+| 7 | Học phí và thanh toán | 11 nói có kênh thanh toán trực tuyến; 7 nói đối chiếu chuyển khoản bằng Excel. | Cao |
+| 8 | Thư viện/cơ sở vật chất | Câu trả lời gộp hai mảng trong cùng lựa chọn; chưa đủ căn cứ để tách thành hai quy trình. | Trung bình |
+| 9 | Liên lạc và thông báo | 13 nói dùng Zalo/SMS/điện thoại; 3 nói có kênh thông báo tự động. | Cao |
+| 10 | Báo cáo và dashboard | 9 nói có báo cáo/biểu đồ tự động; 8 nói tổng hợp bằng Excel. | Cao |
+
+Có thể dùng ánh xạ này để sắp xếp và tổng hợp câu trả lời. Trước khi đưa sơ đồ as-is vào hồ sơ chính thức, nhóm/GVHD nên xác nhận tên khối, đặc biệt khối 8. Câu trả lời khảo sát chưa mô tả đầy đủ các bước, người phê duyệt và ngoại lệ; cần hỏi bổ sung các chi tiết đó để vẽ quy trình chính xác. Cũng cần bổ sung đối chiếu giải pháp hiện có và bộ KPI đã thống nhất để hoàn thiện TC1.
 
 ## Cách dùng an toàn
 
