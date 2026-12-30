@@ -26,6 +26,12 @@ Số liệu tự báo hoàn thành là tỷ lệ người trả lời nói họ 
 
 SUS trung bình 85,0 vượt ngưỡng 80 trong rubric TC2.7 Mức 5. Tuy nhiên, workbook không có ngày thực hiện, mã người tham gia, danh sách ẩn danh riêng hay biên bản buổi thử. Nó cũng chưa chứng minh nhóm đã triển khai một vòng cải tiến rồi đo lại. Chỉ nên chốt mức rubric sau khi bổ sung các minh chứng này và xác nhận 30 người đều thuộc nhóm người dùng mục tiêu.
 
+## Ước lượng thời điểm khảo sát
+
+Workbook được lưu lần cuối vào **25/12/2026 lúc 13:40 giờ Việt Nam** theo metadata của tệp. Một số góp ý về cách sắp xếp menu và thời gian tải danh sách có chủ đề gần với các commit sau đó: `5e5828b` ngày 26/12 lúc 09:02 sắp xếp mục thời khóa biểu trong sidebar; `47abb98` ngày 27/12 lúc 23:47 thêm phân trang học phí và căn chỉnh số liệu dashboard.
+
+Từ hai tín hiệu này, nhóm có thể ghi **khoảng ước tính 23–25/12/2026, độ tin cậy thấp** nếu phù hợp với trí nhớ của người tổ chức. Đây chỉ là suy luận: thời điểm lưu workbook không chứng minh thời điểm trả lời, còn nội dung commit không liên kết trực tiếp tới buổi khảo sát. Không ghi giờ test hoặc trình bày khoảng này như ngày đã xác minh.
+
 Danh sách [mã người tham gia đã ẩn danh](user-evaluation-participants.csv) được tạo theo thứ tự dòng trong workbook, không chứa tên/liên hệ. Mã này giúp truy vết phép tính trong bảng nguồn nhưng không thay cho biên bản thu thập hoặc xác nhận nhóm người dùng mục tiêu.
 
 ## Hồ sơ cần lưu cùng kết quả
