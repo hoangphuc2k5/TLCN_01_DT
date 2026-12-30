@@ -15,6 +15,8 @@
 - [Lịch sử CI/CD và Vercel preview](deployment/ci-cd-evidence.md)
 - [Kết quả khảo sát sử dụng EduMoet](quality/user-evaluation-2026-12.md)
 - [Khảo sát thực trạng tại đơn vị giáo dục](quality/school-context-survey.md)
+- [Mẫu lượt UAT sau cải tiến](quality/user-evaluation-retest-template.md)
+- [Trạng thái 12 hồ sơ rubric](quality/rubric-evidence-status.md)
 
 Tài liệu mới cần được đặt theo mục đích sử dụng thay vì theo thời điểm tạo.
 
