@@ -7,6 +7,13 @@
 - `planning/`: kế hoạch triển khai và lịch sử tiến độ.
 - `quality/`: QA, review, regression và checklist sẵn sàng demo.
 
+## Hồ sơ minh chứng kiểm thử và triển khai
+
+- [Test Plan và bộ ca kiểm thử](quality/test-plan.md)
+- [Danh sách lỗi và trạng thái kiểm tra lại](quality/defect-register.md)
+- [Báo cáo phân tích mã và quét secret](quality/static-analysis-and-secret-scan.md)
+- [Lịch sử CI/CD và Vercel preview](deployment/ci-cd-evidence.md)
+
 Tài liệu mới cần được đặt theo mục đích sử dụng thay vì theo thời điểm tạo.
 
 Xem [cấu trúc repository](architecture/project-structure.md) để biết trách nhiệm của từng thư mục.
