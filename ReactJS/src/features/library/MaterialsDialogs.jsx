@@ -40,6 +40,7 @@ const MaterialsDialogs = ({ downloads, setDownloads, open, setOpen, saving, setS
         <Form
           form={form}
           name="material-editor"
+          scrollToFirstError={{ focus: true }}
           layout="vertical"
           disabled={saving || scope.blocked}
           initialValues={{ isShared: true }}

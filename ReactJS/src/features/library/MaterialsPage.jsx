@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Card, Form, Input, Popconfirm, Space, Switch, Table, Tag, Typography, message } from 'antd';
+import { Alert, Button, Card, Form, Input, Popconfirm, Skeleton, Space, Switch, Table, Tag, Typography, message } from 'antd';
 import { EyeOutlined } from '@ant-design/icons';
 import { useSelector } from 'react-redux';
 import {
@@ -26,6 +26,8 @@ const MaterialsPage = ({ course, selectedId, activityOnly = false, onChanged, cr
     || [ROLES.SUPER_ADMIN, ROLES.CLUSTER_ADMIN, ROLES.SCHOOL_ADMIN, ROLES.ACADEMIC_AFFAIRS].includes(user?.role)
   );
   const [rows, setRows] = useState([]);
+  const [materialsLoading, setMaterialsLoading] = useState(true);
+  const [materialsError, setMaterialsError] = useState('');
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [open, setOpen] = useState(false);
@@ -127,12 +129,14 @@ const MaterialsPage = ({ course, selectedId, activityOnly = false, onChanged, cr
 
 
   const load = useCallback(async () => {
+    setMaterialsLoading(true);
+    setMaterialsError('');
     const materials = getMaterialsApi(course ? { classId: course.classId, subjectId: course.subjectId } : undefined).then(res => {
       if (res?.EC === 0) setRows(res.data || []);
-      else message.error('Không tải được danh sách học liệu. Vui lòng thử tải lại trang.');
+      else setMaterialsError(res?.EM || 'Không tải được danh sách học liệu');
     }).catch(() => {
-      message.error('Không tải được danh sách học liệu. Vui lòng thử tải lại trang.');
-    });
+      setMaterialsError('Không tải được danh sách học liệu');
+    }).finally(() => setMaterialsLoading(false));
     const storage = canManage && user?.schoolId
       ? getFileUsageApi().then(res => setUsage(res?.EC === 0 ? res.data : null)).catch(() => setUsage(null))
       : setUsage(null);
@@ -199,7 +203,7 @@ const MaterialsPage = ({ course, selectedId, activityOnly = false, onChanged, cr
             {can(user, 'materials', 'delete') && ownsMaterial(focusedMaterial) && <Popconfirm title="Xóa học liệu?" okText="Xóa" cancelText="Hủy" onConfirm={() => removeMaterial(focusedMaterial)}><Button danger>Xóa</Button></Popconfirm>}
           </Space>
         </Space>
-      </Card> : <Table
+      </Card> : materialsLoading ? <Skeleton active /> : materialsError ? <Alert type="error" message={materialsError} /> : <Table
         rowKey="_id"
         scroll={{ x: 'max-content' }}
         dataSource={selectedId ? rows.filter(row => String(row._id) === String(selectedId)) : rows}

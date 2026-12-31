@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Button, Form, Select, Space, message } from 'antd';
+import { Alert, Button, Form, Select, Skeleton, Space, message } from 'antd';
 import ImportExcelButton from '../../components/ImportExcelButton';
 import GradeEntryPanel from './GradeEntryPanel';
 import GradeResultsTable from './GradeResultsTable';
 
-const GradebookPanel = ({ course, onEditStateChange, canEnter, canExportGrades, onImportDone, onExport, years, classes, subjects, displayRows, getClassificationTag, filterClass, setFilterClass, filterSubject, setFilterSubject, filterSemester, setFilterSemester }) => {
+const GradebookPanel = ({ course, onEditStateChange, canEnter, canExportGrades, onImportDone, onExport, years, classes, subjects, displayRows, getClassificationTag, filterClass, setFilterClass, filterSubject, setFilterSubject, filterSemester, setFilterSemester, filterYear, setFilterYear, page, setPage, hasNext, loading, error }) => {
   const [showAll, setShowAll] = useState(false);
   const [form] = Form.useForm();
   if (canEnter && !showAll) return <GradeEntryPanel course={course} onEditStateChange={onEditStateChange} form={form} years={years} classes={classes} subjects={subjects} load={onImportDone} onShowAll={() => setShowAll(true)} canExportGrades={canExportGrades} onExport={onExport} getClassificationTag={getClassificationTag} />;
@@ -37,6 +37,9 @@ const GradebookPanel = ({ course, onEditStateChange, canEnter, canExportGrades, 
 
                 <Space wrap style={{ marginBottom: 16 }}>
                   {!course && <>
+                  <Select allowClear aria-label="Lọc theo năm học" placeholder="Lọc theo năm học"
+                    style={{ width: 160 }} value={filterYear} onChange={setFilterYear}
+                    options={years.map(year => ({ value: year._id, label: year.name }))} />
                   <Select
                     allowClear
                     aria-label="Lọc theo lớp" placeholder="Lọc theo Lớp"
@@ -65,12 +68,13 @@ const GradebookPanel = ({ course, onEditStateChange, canEnter, canExportGrades, 
                       { value: 2, label: 'Học kỳ 2' },
                     ]}
                   />
-                  {(filterClass || filterSubject || filterSemester) && (
+                  {(filterClass || filterSubject || filterSemester || filterYear) && (
                     <Button
                       onClick={() => {
                         setFilterClass(null);
                         setFilterSubject(null);
                         setFilterSemester(null);
+                        setFilterYear(null);
                       }}
                     >
                       Xóa bộ lọc
@@ -78,7 +82,14 @@ const GradebookPanel = ({ course, onEditStateChange, canEnter, canExportGrades, 
                   )}
                 </Space>
 
-                <GradeResultsTable rows={displayRows} />
+                {loading ? <Skeleton active /> : error ? <Alert type="error" message={error} /> : <>
+                  <GradeResultsTable key={page} rows={displayRows} />
+                  {!filterClass && !course && (hasNext || page > 1) && <Space wrap>
+                    <Button disabled={page === 1} onClick={() => setPage(page - 1)}>Nhóm trước</Button>
+                    <span>Nhóm kết quả {page}</span>
+                    <Button disabled={!hasNext} onClick={() => setPage(page + 1)}>Nhóm tiếp theo</Button>
+                  </Space>}
+                </>}
   </>
   );
 };

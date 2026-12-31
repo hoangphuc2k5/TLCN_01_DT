@@ -1,3 +1,5 @@
+const { effectiveFeeStatusExpression } = require('../../../utils/common/payments/fee-status.util');
+
 function createDashboardAnalyticsService(dependencies) {
   const persistence = dependencies.persistence;
   const { ATTENDANCE_STATUS, FEE_STATUS } = require("../../../config/constants/status.config");
@@ -10,6 +12,7 @@ function createDashboardAnalyticsService(dependencies) {
   
   const percent = (part, total) => total ? Math.round((part / total) * 1000) / 10 : 0;
   const clauses = (...items) => ({ $and: items.filter(Boolean) });
+  const teacherOwner = actor => actor.role === ROLES.SUBJECT_TEACHER ? { teacherId: actor._id } : null;
   
   const scopedStudentIds = (actor, memo) => {
     if (!memo.has('studentIds')) {
@@ -34,7 +37,7 @@ function createDashboardAnalyticsService(dependencies) {
     if (personalRoles.has(actor.role)) return { document: base, studentIds: await scopedStudentIds(actor, memo) };
     if (teacherRoles.has(actor.role)) {
       return {
-        document: clauses(base, await getTeacherScope(actor, 'attendance', memo), { teacherId: actor._id }),
+        document: clauses(base, await getTeacherScope(actor, 'attendance', memo), teacherOwner(actor)),
         studentIds: null,
       };
     }
@@ -44,7 +47,7 @@ function createDashboardAnalyticsService(dependencies) {
   const gradeFilter = async (actor, memo) => {
     const base = await getSchoolScope(actor, memo);
     if (personalRoles.has(actor.role)) return clauses(base, { studentId: { $in: await scopedStudentIds(actor, memo) } });
-    if (teacherRoles.has(actor.role)) return clauses(base, await getTeacherScope(actor, 'grades', memo), { teacherId: actor._id });
+    if (teacherRoles.has(actor.role)) return clauses(base, await getTeacherScope(actor, 'grades', memo), teacherOwner(actor));
     return base;
   };
   
@@ -113,7 +116,7 @@ function createDashboardAnalyticsService(dependencies) {
       absentExcused: counts[ATTENDANCE_STATUS.ABSENT_EXCUSED] || 0,
       absentUnexcused: counts[ATTENDANCE_STATUS.ABSENT_UNEXCUSED] || 0,
       late: counts[ATTENDANCE_STATUS.LATE] || 0,
-      attendanceRate: percent((counts[ATTENDANCE_STATUS.PRESENT] || 0) + (counts[ATTENDANCE_STATUS.LATE] || 0), total),
+      attendanceRate: total ? percent((counts[ATTENDANCE_STATUS.PRESENT] || 0) + (counts[ATTENDANCE_STATUS.LATE] || 0), total) : null,
       trend: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-30),
     };
   };
@@ -121,7 +124,7 @@ function createDashboardAnalyticsService(dependencies) {
   const buildFees = async (actor, memo) => {
     const rows = await persistence.rowsAggregate([
       { $match: await feeFilter(actor, memo) },
-      { $group: { _id: '$status', count: { $sum: 1 }, amount: { $sum: '$amount' }, paidAmount: { $sum: '$paidAmount' } } },
+      { $group: { _id: effectiveFeeStatusExpression(new Date()), count: { $sum: 1 }, amount: { $sum: '$amount' }, paidAmount: { $sum: '$paidAmount' } } },
     ]);
     const byStatus = new Map(rows.map(row => [row._id, row]));
     const statuses = feeStatuses.map(status => {

@@ -73,14 +73,14 @@ const roleContent = {
   [ROLES.SCHOOL_ADMIN]: {
     subtitle: 'Điều hành hoạt động nhà trường',
     metrics: [['students', 'Số học sinh', 'học sinh', 'HS'], ['attendanceRate', 'Chuyên cần hôm nay', '', 'CC', 'attendance'], ['classes', 'Số lớp học', 'lớp', 'LH'], ['teachers', 'Giáo viên', 'người', 'GV']],
-    primary: 'attendance', primaryTitle: 'Chuyên cần 7 ngày qua', secondaryTitle: 'Cần quan tâm',
+    primary: 'attendance', primaryTitle: 'Chuyên cần trong 7 ngày gần nhất', secondaryTitle: 'Cần quan tâm',
     highlights: [['pendingLeave', 'Đơn xin nghỉ chờ duyệt', 'Đơn nghỉ phép'], ['unpaid', 'Công nợ học phí', 'Học phí'], ['teachers', 'Nhân sự toàn trường', 'Giáo viên & nhân viên']],
     quickLinks: [['Điểm danh', '/attendance'], ['Đơn xin nghỉ', '/leave'], ['Học phí', '/fees'], ['Lớp & môn', '/classes']],
   },
   [ROLES.ACADEMIC_AFFAIRS]: {
     subtitle: 'Theo dõi hồ sơ và tiến độ học vụ',
     metrics: [['students', 'Học sinh', 'học sinh', 'HS'], ['classes', 'Lớp học', 'lớp', 'LH'], ['pendingLeave', 'Đơn chờ duyệt', 'đơn', 'DX'], ['assignments', 'Bài tập', 'bài đang mở', 'BT', 'assignments']],
-    primary: 'attendance', primaryTitle: 'Chuyên cần 7 ngày qua', secondaryTitle: 'Nghiệp vụ cần xử lý',
+    primary: 'attendance', primaryTitle: 'Chuyên cần trong 7 ngày gần nhất', secondaryTitle: 'Nghiệp vụ cần xử lý',
     highlights: [['pendingLeave', 'Đơn xin nghỉ chờ duyệt', 'Hồ sơ cần kiểm tra'], ['pendingUploads', 'Bài tập chờ tải lên', 'Tình trạng đồng bộ', 'assignments'], ['assignments', 'Bài tập đang mở', 'Theo dữ liệu học vụ', 'assignments']],
     quickLinks: [['Hồ sơ học sinh', '/student-documents'], ['Lớp & môn', '/classes'], ['Thi online', '/exams'], ['Bài tập', '/assignments']],
   },
@@ -110,7 +110,7 @@ const roleContent = {
     metrics: [['books', 'Đầu sách', 'đầu sách', 'DS'], ['loans', 'Đang mượn', 'lượt', 'DM'], ['facilities', 'Yêu cầu CSVC', 'chờ duyệt', 'CS']],
     primary: 'library', primaryTitle: 'Hoạt động thư viện', secondaryTitle: 'Cần xử lý',
     highlights: [['facilities', 'Yêu cầu CSVC chờ duyệt', 'Mở danh sách yêu cầu'], ['loans', 'Sách đang được mượn', 'Theo dõi hạn trả'], ['books', 'Tổng đầu sách', 'Danh mục thư viện']],
-    quickLinks: [['Thư viện', '/library'], ['Mượn / trả sách', '/library'], ['Cơ sở vật chất', '/facilities'], ['Yêu cầu chờ duyệt', '/facilities']],
+    quickLinks: [['Thư viện', '/library'], ['Mượn / trả sách', '/library'], ['Cơ sở vật chất', '/facilities'], ['Yêu cầu chờ duyệt', '/facilities?status=PENDING']],
   },
   [ROLES.STUDENT]: {
     subtitle: 'Học tập, chuyên cần và các khoản cần theo dõi',
@@ -132,9 +132,17 @@ const readStat = (stats, key) => stats.find((item) => item.key === key)?.value;
 const formatNumber = (value) => (value == null ? '—' : numberFormatter.format(value));
 const formatMoney = (value) => moneyFormatter.format(value || 0);
 const statusText = (status) => ({ PAID: 'Đã thanh toán', PARTIAL: 'Đã thanh toán một phần', OVERDUE: 'Quá hạn' }[status] || 'Chưa thanh toán');
+const localDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' });
 
-const metricValue = (metric, stats, analytics) => {
-  if (metric[4] === 'attendance') return analytics.attendance?.attendanceRate;
+function dailyAttendance(trend, today) {
+  const firstDay = new Date(`${today}T00:00:00Z`);
+  firstDay.setUTCDate(firstDay.getUTCDate() - 6);
+  const start = firstDay.toISOString().slice(0, 10);
+  return trend.filter(row => row.date >= start && row.date <= today && row.total > 0);
+}
+
+const metricValue = (metric, stats, analytics, todayRate) => {
+  if (metric[4] === 'attendance') return metric[1] === 'Chuyên cần hôm nay' ? todayRate : analytics.attendance?.attendanceRate;
   if (metric[4] === 'assignments') return analytics.assignments?.[metric[0]];
   return readStat(stats, metric[0]);
 };
@@ -142,10 +150,23 @@ const metricValue = (metric, stats, analytics) => {
 const DashboardContent = ({ data, role, user, analytics = {}, activities = [], navigate }) => {
   const config = roleContent[role];
   const stats = data?.stats || [];
-  if (!config) return <div className="role-dashboard-empty"><h1>Tổng quan</h1><p>Chưa có dữ liệu dashboard cho vai trò này.</p></div>;
+  if (!config) {
+    const links = [['Môn học', '/courses'], ['Học liệu', '/materials'], ['Điểm danh', '/attendance'], ['Điểm số', '/grades'], ['Lớp & môn', '/classes'], ['Học phí', '/fees'], ['Thư viện', '/library']].filter(([, path]) => canVisit(user, path));
+    return <main className="role-dashboard">
+      <header className="dashboard-heading"><div><h1>Tổng quan</h1><p>Truy cập các chức năng theo quyền của tài khoản.</p></div></header>
+      <section className="dashboard-panel dashboard-shortcuts">
+        <h2>Truy cập nhanh</h2>
+        <div className="dashboard-shortcut-list">{links.map(([label, path]) => <button key={path} type="button" onClick={() => navigate(path)}><span>{label}</span></button>)}</div>
+        {!links.length && <EmptyState>Chưa có chức năng học vụ được cấp quyền.</EmptyState>}
+      </section>
+    </main>;
+  }
 
-  const metrics = config.metrics.map((metric) => ({ metric, value: metricValue(metric, stats, analytics) }));
-  const totalCount = (key) => readStat(stats, key);
+  const today = localDate.format(new Date());
+  const trend = dailyAttendance(analytics.attendance?.trend || [], today);
+  const todayStats = trend.find(row => row.date === today);
+  const todayRate = todayStats ? (todayStats.present + todayStats.late) * 100 / todayStats.total : null;
+  const metrics = config.metrics.map((metric) => ({ metric, value: metricValue(metric, stats, analytics, todayRate) }));
 
   const renderActivity = () => activities.length ? (
     <ol className="dashboard-activity-list">
@@ -174,10 +195,9 @@ const DashboardContent = ({ data, role, user, analytics = {}, activities = [], n
   };
 
   const renderAttendance = () => {
-    const trend = (analytics.attendance?.trend || []).slice(-7);
     if (!trend.length) return <EmptyState>Chưa có dữ liệu điểm danh trong khoảng thời gian này.</EmptyState>;
     return <div className="dashboard-chart-wrap">
-      <div className="dashboard-chart-badge">{formatNumber(analytics.attendance?.attendanceRate)}% hôm nay</div>
+      <div className="dashboard-chart-badge">{todayRate == null ? 'Hôm nay chưa có dữ liệu' : `${formatNumber(todayRate)}% hôm nay`}</div>
       <AttendanceTrendChart trend={trend} />
     </div>;
   };
@@ -199,7 +219,7 @@ const DashboardContent = ({ data, role, user, analytics = {}, activities = [], n
   const renderFees = () => {
     const fees = analytics.fees;
     if (!fees) return <EmptyState>Chưa có dữ liệu thu học phí trong phạm vi tài khoản.</EmptyState>;
-    const overdueCount = totalCount('overdue') || 0;
+    const overdueCount = fees.statuses.find(row => row.status === 'OVERDUE')?.count ?? 0;
     const collectionRate = Number(fees.collectionRate) || 0;
     const overdueRate = fees.invoiceCount ? (overdueCount / fees.invoiceCount) * 100 : 0;
     const rows = [
@@ -254,7 +274,8 @@ const DashboardContent = ({ data, role, user, analytics = {}, activities = [], n
 
   const highlights = config.highlights?.map(([key, label, detail, source]) => {
     const value = source === 'attendance' ? analytics.attendance?.attendanceRate : source === 'assignments' ? analytics.assignments?.[key] : readStat(stats, key);
-    const path = { pendingLeave: '/leave', unpaid: '/fees', overdue: '/fees', facilities: '/facilities' }[key];
+    const path = { pendingLeave: '/leave', unpaid: '/fees', overdue: '/fees?status=OVERDUE', facilities: '/facilities?status=PENDING',
+      schools: '/schools', gradeSheets: '/grades', attendanceSessions: '/attendance', attendanceRate: '/attendance', assignments: '/assignments' }[key];
     return { label, detail, value, path };
   }).filter((item) => item.value != null && (!item.path || canVisit(user, item.path))) || [];
   const invoices = [ROLES.STUDENT, ROLES.PARENT].includes(role) ? data?.invoices || [] : [];
@@ -294,7 +315,7 @@ const DashboardContent = ({ data, role, user, analytics = {}, activities = [], n
         {metrics.map(({ metric, value }) => (
           <article className="dashboard-metric" key={metric[0]}>
             <div className="dashboard-metric-label"><span className="dashboard-metric-icon" aria-hidden="true">{metricIcons[metric[0]]}</span><span>{metric[1]}</span></div>
-            <strong>{metric[0] === 'attendanceRate' ? `${formatNumber(value)}%` : formatNumber(value)}</strong>
+            <strong>{metric[0] === 'attendanceRate' ? value == null ? 'Chưa có dữ liệu' : `${formatNumber(value)}%` : formatNumber(value)}</strong>
             <small>{metric[2] || 'tỷ lệ'}</small>
           </article>
         ))}

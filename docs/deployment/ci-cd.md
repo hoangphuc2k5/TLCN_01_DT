@@ -4,7 +4,10 @@
 and both production Docker images. Pull requests build images without registry
 credentials or publishing. A push to `main` publishes the **same tested images**
 only after all four jobs succeed for that workflow commit. Manual runs check only.
-This delivers packages to GHCR; it does not deploy a server.
+This CI workflow delivers packages to GHCR. The separate
+[Vercel CD workflow](../../.github/workflows/cd.yml) deploys preview from `Develop`
+and production from `main` after successful push CI. See the
+[CI/CD evidence and preview URLs](ci-cd-evidence.md).
 
 ## GitHub setup
 

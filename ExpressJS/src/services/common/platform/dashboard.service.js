@@ -4,6 +4,7 @@ function createDashboardService(dependencies) {
   const ApiError = require("../../../utils/common/http/api-error.util");
   const cache = dependencies.services["role-permission-cache"];
   const { ROLES } = require("../../../config/constants/roles.config");
+  const { FEE_STATUS } = require('../../../config/constants/status.config');
   const { buildDashboardAnalytics } = dependencies.services["dashboard-analytics"];
   
   const statResources = {
@@ -22,6 +23,7 @@ function createDashboardService(dependencies) {
       const allowed = personal
         ? await cache.canAccess(user.role, 'own_data', 'view')
         : await cache.canAccess(user.role, resource, 'view') ||
+          (user.role === ROLES.CLUSTER_ADMIN && resource === 'schools') ||
           (!teacher && ['grades', 'attendance', 'fees'].includes(resource) && await cache.canAccess(user.role, 'reports', 'view'));
       return [resource, allowed];
     })).then(entries => new Map(entries));
@@ -37,6 +39,14 @@ function createDashboardService(dependencies) {
     dashboard.analytics = await buildDashboardAnalytics(user, Object.fromEntries(
       ['attendance', 'fees', 'grades', 'assignments'].map(resource => [resource, permissions.get(resource)])
     ));
+    if (user.role === ROLES.ACCOUNTANT && dashboard.analytics.fees) {
+      const counts = Object.fromEntries(dashboard.analytics.fees.statuses.map(row => [row.status, row.count]));
+      dashboard.stats.push(
+        { key: 'unpaid', label: 'Chưa thanh toán', value: counts[FEE_STATUS.UNPAID] },
+        { key: 'paid', label: 'Đã thanh toán', value: counts[FEE_STATUS.PAID] },
+        { key: 'overdue', label: 'Quá hạn', value: counts[FEE_STATUS.OVERDUE] },
+      );
+    }
     return dashboard;
   };
   

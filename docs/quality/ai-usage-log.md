@@ -1,4 +1,14 @@
 # NHẬT KÝ SỬ DỤNG AI & KIỂM SOÁT ĐẦU RA (AI USAGE LOG)
+
+## Bổ sung đợt hồ sơ ngày 30/12/2026
+
+- Công cụ: Codex. Yêu cầu chính của nhóm: tổng hợp minh chứng từ repo, phân tích hai workbook khảo sát đã được nhóm xác nhận là thật, chuẩn bị UAT sau cải tiến và rà báo cáo hiện có.
+- AI tạo/sửa: các tài liệu Test Plan, defect register, static/secret scan, CI/CD evidence, khảo sát và luồng chính trong `docs/quality`; phiếu `uat-session.html`; script `survey-metrics.py`; bản rà `final-report-review.md` và chỉ mục hồ sơ.
+- AI kiểm chứng: đọc nguồn trong repo và DOCX/ZIP nhóm cung cấp; chạy lại phép tính SUS và chuẩn hóa tên đơn vị; kiểm tra phiếu bằng Chromium; chạy test/build bằng công cụ. Đây là thao tác tự động của trợ lý, không ghi là sinh viên đã tự chạy hoặc review.
+- Thông tin nhóm xác nhận: dữ liệu khảo sát thật; chưa có UAT lượt sau; giấy tờ có chữ ký sẽ xin riêng và được loại khỏi đợt xử lý hiện tại. Khoảng 01–10/12 là mốc nhóm đề nghị, chưa có timestamp xác minh.
+- Phần người dùng còn thực hiện: review tài liệu, thực hiện lượt UAT thật, lấy báo cáo trùng lặp chính thức và giải thích được nội dung khi bảo vệ. Chưa ghi nhận phê duyệt của sinh viên/GVHD cho các tài liệu mới.
+- Truy vết: nhánh `refactor/consolidate-project-evidence`, từ commit `13339a7` trở đi. Các ghi nhận lịch sử phía dưới được giữ nguyên; danh tính model, vai trò sửa tay của sinh viên và các kết luận lịch sử cần nhóm tự xác minh trước khi nộp.
+
 *Minh chứng đáp ứng Tiêu chí TC2.3 (Thang điểm 5) — Rubric Đồ án CNPM*
 
 ---

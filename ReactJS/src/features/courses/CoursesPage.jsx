@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Alert, Button, Card, Collapse, Dropdown, Empty, Form, Input, InputNumber, Modal, Progress, Select, Skeleton, Space, Tag, Typography, message } from 'antd';
 import { ArrowLeftOutlined, BookOutlined, FileTextOutlined, FormOutlined, PlusOutlined, ExperimentOutlined, CheckSquareOutlined, EditOutlined } from '@ant-design/icons';
@@ -14,6 +14,7 @@ import './courses.css';
 const itemType = item => item.type === 'MATERIAL' ? 'materials' : item.type === 'ASSIGNMENT' ? 'assignments' : item.activityType === 'HOMEWORK' ? 'practice' : 'exams';
 const labels = { materials: 'Học liệu', assignments: 'Bài tập nộp file', practice: 'Bài tập câu hỏi', exams: 'Bài kiểm tra' };
 const icons = { materials: <FileTextOutlined />, assignments: <FormOutlined />, practice: <FormOutlined />, exams: <ExperimentOutlined /> };
+let lastOpenedActivity;
 
 const CourseActivity = ({ item, sections, manage, onMove, onOpen, result }) => {
   const type = itemType(item);
@@ -22,7 +23,7 @@ const CourseActivity = ({ item, sections, manage, onMove, onOpen, result }) => {
   return <div className="course-activity">
     <div className="course-activity-icon">{icons[type]}</div>
     <div className="course-activity-text">
-      <Button type="link" className="course-activity-title" onClick={() => onOpen(item)}>{item.title}</Button>
+      <Button type="link" id={'course-activity-' + item.resourceId} className="course-activity-title" onClick={() => onOpen(item)}>{item.title}</Button>
       <Typography.Text type="secondary">{labels[type]}{item.endAt ? ' · Hạn ' + dayjs(item.endAt).format('DD/MM/YYYY HH:mm') : item.topic ? ' · ' + item.topic : ''}</Typography.Text>
     </div>
     {result ? <Tag color={result.completed ? 'green' : undefined}>{result.resultStatus}{result.score !== '—' ? ' · ' + result.score : ''}</Tag> : status && <Tag color={status === 'Đang mở' ? 'green' : undefined}>{status}</Tag>}
@@ -32,6 +33,8 @@ const CourseActivity = ({ item, sections, manage, onMove, onOpen, result }) => {
 
 const CourseDetail = ({ id }) => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const navigationType = useNavigationType();
   const user = useSelector(state => state.auth.user);
   const student = user?.role === 'STUDENT';
   const [results, setResults] = useState([]);
@@ -73,6 +76,15 @@ const CourseDetail = ({ id }) => {
     finally { setBusy(false); }
   }, [id, student]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (busy || error || !course) return;
+    const fromHistory = navigationType === 'POP' && lastOpenedActivity?.locationKey === location.key;
+    const resourceId = location.state?.focusActivity || (fromHistory ? lastOpenedActivity.resourceId : null);
+    if (!resourceId) return;
+    const activity = document.getElementById('course-activity-' + resourceId);
+    activity?.scrollIntoView({ block: 'center', inline: 'nearest' });
+    activity?.focus({ preventScroll: true });
+  }, [busy, course, error, location.key, location.state, navigationType]);
   const openSection = section => {
     setEditing(section || null);
     sectionForm.resetFields();
@@ -94,7 +106,10 @@ const CourseDetail = ({ id }) => {
     if (result?.EC === 0) { message.success('Đã chuyển chương'); await load(); }
     else message.error(result?.EM || 'Không thể chuyển chương');
   };
-  const openActivity = item => navigate('/courses/' + id + '/activity/' + itemType(item) + '/' + item.resourceId);
+  const openActivity = item => {
+    lastOpenedActivity = { locationKey: location.key, resourceId: item.resourceId };
+    navigate('/courses/' + id + '/activity/' + itemType(item) + '/' + item.resourceId);
+  };
   const addActivity = (section, type) => navigate('/courses/' + id + '/section/' + (section._id || 'general') + '/new/' + type);
   const closeAcademicTool = () => {
     if (gradeEditState.saving) return;

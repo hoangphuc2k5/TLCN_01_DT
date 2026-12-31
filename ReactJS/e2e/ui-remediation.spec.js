@@ -12,6 +12,8 @@ async function login(page, account) {
 
 test('dashboard chart and school scope remain readable at different widths', async ({ page }) => {
   test.setTimeout(120000);
+  // Keep the September 1 attendance fixture in the dashboard's seven-day window.
+  await page.clock.setFixedTime(new Date('2026-09-04T08:00:00Z'));
   await login(page, 'admin0');
   for (const width of [360, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 });

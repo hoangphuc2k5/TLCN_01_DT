@@ -3,6 +3,7 @@ import { Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Radio, Sele
 import useTeachingScope from '../../hooks/useTeachingScope';
 import ActivityFormSurface from '../../components/layout/ActivityFormSurface';
 import GradeTargetField, { gradeTargetLabel } from '../../components/GradeTargetField';
+import { homeworkSubmissionError, parseHomeworkScore } from './homework-input';
 import { createHomeworkApi, updateHomeworkApi, submitHomeworkApi, uploadHomeworkAttachmentApi, getHomeworkSubmissionsApi, gradeHomeworkApi, downloadHomeworkAttachmentApi, syncHomeworkGradeApi, createRetakeRequestApi } from '../../services/api/learning.api';
 
 const RosterSurface = ({ inline, open, children, ...props }) => inline ? (open ? <div className="assignment-roster">{children}</div> : null) : <Modal open={open} {...props}>{children}</Modal>;
@@ -33,7 +34,7 @@ const AssignmentDialogs = ({ editing, course, standalone, workPage, onWorkDone, 
     gradeLock.current = true;
     setGradingSaving(true);
     try {
-      const result = await gradeHomeworkApi(gradingRow._id, { ...values, ...(gradingRow.updatedAt ? { expectedUpdatedAt: gradingRow.updatedAt } : {}) });
+      const result = await gradeHomeworkApi(gradingRow._id, { ...values, score: parseHomeworkScore(values.score), ...(gradingRow.updatedAt ? { expectedUpdatedAt: gradingRow.updatedAt } : {}) });
       if (result?.EC !== 0) return message.error(result?.EM || 'Không lưu được điểm');
       const updated = result.data;
       setSubmissions(current => current.map(row => String(row._id) === String(gradingRow._id) ? { ...row, ...updated, studentId: row.studentId, attachmentIds: row.attachmentIds } : row));
@@ -110,12 +111,15 @@ const AssignmentDialogs = ({ editing, course, standalone, workPage, onWorkDone, 
     <ActivityFormSurface inline={standalone} open={!!preview} title={'Xem trước · ' + (preview?.title || '')} onCancel={() => setPreview(null)} onOk={() => setPreview(null)} zIndex={1100}><Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>{preview?.instructions || 'Chưa có hướng dẫn'}</Typography.Paragraph><Typography.Paragraph>Bắt đầu: {formatDate(preview?.availableFrom)} · Hạn: {formatDate(preview?.dueAt)}</Typography.Paragraph><Typography.Paragraph>Điểm tối đa: {preview?.maxScore}</Typography.Paragraph><Input.TextArea rows={5} placeholder="Nội dung bài làm" /><Typography.Paragraph>Nộp file hoặc nội dung trực tuyến</Typography.Paragraph></ActivityFormSurface>
     <ActivityFormSurface inline={workPage} open={!!submitTarget} title={`Nộp bài: ${submitTarget?.title || ''}`} onCancel={() => { setSubmitTarget(null); setSubmitFile(null); if (workPage) onWorkDone?.(); }} onOk={() => submitForm.submit()} okText={workPage ? 'Nộp bài' : 'Đồng ý'} confirmLoading={submittingWork} cancelButtonProps={{ disabled: submittingWork }}>
       <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>{submitTarget?.instructions}</Typography.Paragraph>
+      {submitTarget?.submission && <Alert showIcon type="warning" message="Nộp lại sẽ thay thế nội dung văn bản của bài đã nộp." style={{ marginBottom: 12 }} />}
       <Form form={submitForm} name="homework-submission" layout="vertical" initialValues={{ submissionMode: 'WEB' }} onFinish={async values => {
         if (submitLock.current) return;
         if (values.submissionMode === 'FILE' && !submitFile) return message.error('Hãy chọn file bài làm');
         submitLock.current = true;
         setSubmittingWork(true);
         try {
+          const unavailable = homeworkSubmissionError(submitTarget);
+          if (unavailable) return message.error(unavailable);
           const result = await submitHomeworkApi(submitTarget._id, values);
           if (result?.EC !== 0) return message.error(result?.EM);
           if (values.submissionMode === 'FILE') {
@@ -129,8 +133,8 @@ const AssignmentDialogs = ({ editing, course, standalone, workPage, onWorkDone, 
           message.success(values.submissionMode === 'FILE' ? 'Đã nộp file bài làm' : 'Đã nộp bài trực tuyến');
           setSubmitTarget(null);
           setSubmitFile(null);
+          await loadHomeworks();
           if (workPage) onWorkDone?.();
-          else loadHomeworks();
         } catch (error) { message.error(error.message || 'Không nộp được bài'); }
         finally { submitLock.current = false; setSubmittingWork(false); }
       }}>
@@ -225,8 +229,13 @@ const AssignmentDialogs = ({ editing, course, standalone, workPage, onWorkDone, 
           <Space wrap>{(gradingRow.attachmentIds || []).map(file => <Button type="link" key={file._id} onClick={() => downloadHomeworkAttachmentApi(file._id, file.originalName)}>{file.originalName}</Button>)}</Space>
         </div>
         <Form form={gradeForm} layout="vertical" onFinish={saveGrading} disabled={gradingSaving}>
-          <Form.Item name="score" label="Điểm" rules={[{ required: true, type: 'number', min: 0, max: gradeTarget?.maxScore, message: 'Nhập điểm từ 0 đến ' + gradeTarget?.maxScore }]}>
-            <InputNumber min={0} max={gradeTarget?.maxScore} step={0.25} style={{ width: '100%' }} addonAfter={'/ ' + gradeTarget?.maxScore} />
+          <Form.Item name="score" label="Điểm" rules={[{ validator: async (_, input) => {
+            const score = parseHomeworkScore(input);
+            if (!Number.isFinite(score) || score < 0 || score > gradeTarget?.maxScore) {
+              throw new Error('Nhập điểm từ 0 đến ' + gradeTarget?.maxScore);
+            }
+          } }]}>
+            <Input inputMode="decimal" addonAfter={'/ ' + gradeTarget?.maxScore} />
           </Form.Item>
           <Form.Item name="feedback" label="Nhận xét"><Input.TextArea rows={3} maxLength={10000} showCount /></Form.Item>
         </Form>

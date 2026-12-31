@@ -1,7 +1,7 @@
-import { Button, Card, Col, Row, Select, Space, Statistic, Table } from 'antd';
+import { Alert, Button, Card, Col, Row, Select, Skeleton, Space, Statistic, Table } from 'antd';
 import { FileExcelOutlined } from '@ant-design/icons';
 
-const GradeSummaryPanel = ({ summaryData, classes, summaryClassId, setSummaryClassId, summarySemester, setSummarySemester, canExport, onExport, getClassificationTag }) => {
+const GradeSummaryPanel = ({ summaryData, classes, years, summaryClassId, setSummaryClassId, summarySemester, setSummarySemester, summaryYear, setSummaryYear, loading, error, canExport, onExport, getClassificationTag }) => {
   const summaryColumns = [
     { title: 'Học sinh', dataIndex: 'name', key: 'name', fixed: 'left', width: 160 },
     { title: 'Mã HS', dataIndex: 'code', key: 'code', width: 100 },
@@ -22,6 +22,11 @@ const GradeSummaryPanel = ({ summaryData, classes, summaryClassId, setSummaryCla
               <div>
                 <Space wrap style={{ marginBottom: 16 }}>
                   <Select
+                    aria-label="Năm học xem tổng kết" placeholder="Chọn năm học"
+                    style={{ width: 160 }} value={summaryYear} onChange={setSummaryYear}
+                    options={years.map(year => ({ value: year._id, label: year.name }))}
+                  />
+                  <Select
                     aria-label="Lớp xem tổng kết" placeholder="Chọn Lớp"
                     style={{ width: 180 }}
                     value={summaryClassId}
@@ -40,6 +45,7 @@ const GradeSummaryPanel = ({ summaryData, classes, summaryClassId, setSummaryCla
                   {canExport && (
                     <Button
                       icon={<FileExcelOutlined />}
+                      disabled={loading || !!error || summaryData.students.length === 0}
                       onClick={onExport}
                     >
                       Xuất bảng điểm lớp (Excel)
@@ -47,6 +53,7 @@ const GradeSummaryPanel = ({ summaryData, classes, summaryClassId, setSummaryCla
                   )}
                 </Space>
 
+                {loading ? <Skeleton active /> : error ? <Alert type="error" message={error} /> : <>
                 <Row gutter={16} style={{ marginBottom: 16 }}>
                   <Col span={6}>
                     <Card size="small">
@@ -77,6 +84,7 @@ const GradeSummaryPanel = ({ summaryData, classes, summaryClassId, setSummaryCla
                   scroll={{ x: 'max-content' }}
                   pagination={{ pageSize: 20 }}
                 />
+                </>}
               </div>
   );
 };

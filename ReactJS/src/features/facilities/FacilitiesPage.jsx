@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Button, Form, Input, Modal, Select, Space, Table, Tag, message } from 'antd';
+import { Alert, Button, Form, Input, Modal, Select, Skeleton, Space, Table, Tag, message } from 'antd';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
+import { useSearchParams } from 'react-router-dom';
 import { createFacilityApi, getFacilitiesApi, reviewFacilityApi } from '../../services/api.service';
 import { can } from '../../utils/permissions';
 import { ROLES } from '../../constants/roles';
@@ -13,18 +14,24 @@ const FacilitiesPage = () => {
   const canReview = can(user, 'facilities', 'execute') && [ROLES.LIBRARIAN, ROLES.SCHOOL_ADMIN, ROLES.ACADEMIC_AFFAIRS].includes(
     user?.role
   );
-  const [rows, setRows] = useState([]);
+  const [params, setParams] = useSearchParams();
+  const status = params.get('status') || undefined;
+  const [result, setResult] = useState(null);
+  const [revision, setRevision] = useState(0);
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm();
 
-  const load = async () => {
-    const res = await getFacilitiesApi();
-    if (res?.EC === 0) setRows(res.data || []);
-  };
+  const load = () => setRevision(value => value + 1);
 
   useEffect(() => {
-    load();
-  }, []);
+    let active = true;
+    getFacilitiesApi({ status }).then(res => {
+      if (res?.EC !== 0) throw new Error(res?.EM || 'Không tải được yêu cầu cơ sở vật chất');
+      if (active) setResult({ status, revision, rows: res.data || [] });
+    }).catch(error => { if (active) setResult({ status, revision, error: error.message }); });
+    return () => { active = false; };
+  }, [status, revision]);
+  const loading = result?.status !== status || result?.revision !== revision;
 
   return (
     <div>
@@ -33,9 +40,12 @@ const FacilitiesPage = () => {
           Đăng ký mượn
         </Button>
       )}
-      <Table
+      <Select allowClear aria-label="Lọc trạng thái yêu cầu" placeholder="Tất cả trạng thái" value={status} style={{ minWidth: 190, marginBottom: 16 }}
+        options={['PENDING', 'APPROVED', 'REJECTED', 'RETURNED'].map(value => ({ value, label: value === 'PENDING' ? 'Chờ duyệt' : enumLabel(value) }))}
+        onChange={value => setParams(current => { const next = new URLSearchParams(current); if (value) next.set('status', value); else next.delete('status'); return next; })} />
+      {loading ? <Skeleton active /> : result.error ? <Alert type="error" message={result.error} /> : <Table
         rowKey="_id"
-        dataSource={rows}
+        dataSource={result.rows}
         columns={[
           { title: 'Loại', dataIndex: 'itemType', render: enumLabel },
           { title: 'Tên', dataIndex: 'itemName' },
@@ -108,7 +118,7 @@ const FacilitiesPage = () => {
               }
             : {},
         ].filter((c) => c.title)}
-      />
+      />}
       <Modal open={open} title="Mượn phòng / thiết bị" onCancel={() => setOpen(false)} onOk={() => form.submit()}>
         <Form
           form={form}

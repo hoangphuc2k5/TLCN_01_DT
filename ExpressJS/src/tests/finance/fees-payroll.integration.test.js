@@ -80,4 +80,66 @@ test('creates a server-calculated multi-item invoice and allocates partial payme
   assert.equal(invalid.status, 400);
 });
 
+test('pages more than 200 scoped invoices and agrees with dashboard counts for overdue debt', async () => {
+  const campus = await School.create({ name: 'Invoice Pagination', code: 'FPP', subdomain: 'fpp' });
+  const academicYear = await Year.create({ schoolId: campus._id, name: '2026', startDate: '2026-01-01', endDate: '2026-12-31' });
+  const account = (name, role, extra = {}) => User.create({
+    name, role, email: `${name}@fpp.invalid`, schoolId: campus._id, ...extra,
+  });
+  const [payer, peer, clerk, principal] = await Promise.all([
+    account('payer', 'STUDENT'), account('peer', 'STUDENT'),
+    account('clerk', 'ACCOUNTANT'), account('principal', 'SCHOOL_ADMIN'),
+  ]);
+  const guardian = await account('guardian', 'PARENT', { parentOf: [payer._id] });
+  const past = new Date(Date.now() - 86400000);
+  const future = new Date(Date.now() + 86400000);
+  const base = {
+    schoolId: campus._id, academicYearId: academicYear._id, amount: 100,
+    dueDate: past, createdAt: past, paidAmount: 10, status: 'PARTIAL',
+  };
+  const overdueRows = await FeeInvoice.insertMany(Array.from({ length: 202 }, (_, index) => ({
+    ...base, studentId: index === 0 ? payer._id : peer._id, title: `Overdue ${index}`,
+  })));
+  await FeeInvoice.insertMany([
+    { ...base, studentId: payer._id, title: 'Paid past invoice', paidAmount: 100 },
+    { ...base, studentId: payer._id, title: 'Future invoice', dueDate: future, paidAmount: 0, status: 'OVERDUE' },
+  ]);
+
+  const pages = [];
+  for (const page of [1, 2, 3]) {
+    const response = await request('GET', `/fees?status=OVERDUE&page=${page}&limit=100`, clerk);
+    assert.equal(response.status, 200);
+    const { rows, total } = response.data.data;
+    assert.deepEqual({ total, page: response.data.data.page, limit: response.data.data.limit }, { total: 202, page, limit: 100 });
+    assert.equal(rows.length, page === 3 ? 2 : 100);
+    assert.ok(rows.every(row => row.status === 'OVERDUE'));
+    pages.push(...rows.map(row => row._id));
+  }
+  assert.deepEqual(pages, overdueRows.map(row => String(row._id)).sort().reverse());
+  const last = await request('GET', '/fees?status=OVERDUE&page=999&limit=200', clerk);
+  assert.equal(last.data.data.page, 3);
+  assert.equal(last.data.data.limit, 100);
+  const unfiltered = await request('GET', '/fees?page=21&limit=10', clerk);
+  assert.equal(unfiltered.data.data.total, 204);
+  assert.equal(unfiltered.data.data.rows.length, 4);
+  for (const query of ['page=0', 'limit=1.5', 'page=1&page=2']) {
+    assert.equal((await request('GET', `/fees?${query}`, clerk)).status, 400);
+  }
+
+  for (const [actor, count, total] of [[clerk, 202, 204], [principal, 202, 204], [payer, 1, 3], [guardian, 1, 3]]) {
+    const { data: { data: dashboard } } = await request('GET', '/dashboard', actor);
+    const { fees } = dashboard.analytics;
+    assert.equal(fees.invoiceCount, total);
+    assert.equal(fees.statuses.find(row => row.status === 'OVERDUE').count, count);
+    assert.equal(fees.statuses.find(row => row.status === 'UNPAID').count, 1);
+  }
+  for (const actor of [payer, guardian]) {
+    const personal = await request('GET', '/fees?status=OVERDUE&page=1', actor);
+    assert.equal(personal.data.data.total, 1);
+    assert.equal(personal.data.data.rows[0]._id, String(overdueRows[0]._id));
+    const foreign = await request('GET', `/fees?studentId=${peer._id}&page=1`, actor);
+    assert.deepEqual(foreign.data.data, { rows: [], total: 0, page: 1, limit: 10 });
+  }
+});
+
 test('payroll requires a second person to approve and validates tenant and amounts', async () => { const created = await request('POST', '/payroll', accountant, { employeeId: accountant._id, period: '2026-09', baseSalary: 15000000, allowances: 1000000, deductions: 500000, note: 'Monthly payroll' }); assert.equal(created.status, 201); assert.equal(created.data.data.netAmount, 15500000); const id = created.data.data._id; assert.equal((await request('POST', '/payroll', accountant, { employeeId: accountant._id, period: '2026-10', baseSalary: 10, status: 'APPROVED' })).status, 400); assert.equal((await request('PATCH', `/payroll/${id}/status`, accountant, { status: 'PAID' })).status, 409); assert.equal((await request('PATCH', `/payroll/${id}/status`, accountant, { status: 'APPROVED' })).status, 403); assert.equal((await request('PATCH', `/payroll/${id}/status`, approver, { status: 'APPROVED' })).status, 200); assert.equal((await request('PATCH', `/payroll/${id}/status`, approver, { status: 'PAID' })).status, 403); assert.equal((await request('PATCH', `/payroll/${id}/status`, accountant, { status: 'PAID' })).status, 200); assert.equal((await PayrollRecord.findById(id)).status, 'PAID'); assert.equal((await request('POST', '/payroll', accountant, { employeeId: student._id, period: '2026-11', baseSalary: 1 })).status, 400); assert.equal((await request('POST', '/payroll', accountant, { employeeId: accountant._id, period: '2026-12', baseSalary: 10, deductions: 20 })).status, 400); });
